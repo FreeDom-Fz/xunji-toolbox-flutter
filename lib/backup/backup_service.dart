@@ -152,10 +152,7 @@ class BackupService {
       throw BackupException('文件不见了，可能被移走了');
     }
     final Uint8List bytes = await file.readAsBytes();
-    final Map<String, Object?> decoded = await _runWithProgress(
-      (SendPort? progress) async => _openBackupInIsolate(bytes, password, progress),
-      onProgress,
-    );
+    final Map<String, Object?> decoded = await _runWithProgress(_makeOpenJob(bytes, password), onProgress);
     _throwIfPackedError(decoded);
     onProgress?.call(const BackupProgress('done'));
     return _snapshotFromPacked(decoded);
@@ -381,14 +378,22 @@ Future<Map<String, Object?>> _runPacking(
   String password,
   BackupProgressListener? onProgress,
 ) {
-  return _runWithProgress((SendPort? progress) => _packBackupInIsolate(inputs, password, progress), onProgress);
+  return _runWithProgress(_makePackJob(inputs, password), onProgress);
+}
+
+Future<Map<String, Object?>> Function(SendPort?) _makePackJob(Map<String, Object?> inputs, String password) {
+  return (SendPort? progress) => _packBackupInIsolate(inputs, password, progress);
+}
+
+Future<Map<String, Object?>> Function(SendPort?) _makeOpenJob(Uint8List bytes, String password) {
+  return (SendPort? progress) async => _openBackupInIsolate(bytes, password, progress);
 }
 
 /// 在后台 isolate 执行 [job]，并把它通过 [SendPort] 发回的阶段消息转成回调。
 /// 没有监听者时不建端口，维持原有 `Isolate.run` 的最小开销。
 Future<T> _runWithProgress<T>(Future<T> Function(SendPort? progress) job, BackupProgressListener? onProgress) async {
   if (onProgress == null) {
-    return Isolate.run(() => job(null));
+    return _spawnInIsolate(job, null);
   }
   final ReceivePort port = ReceivePort();
   final StreamSubscription<dynamic> subscription = port.listen((Object? message) {
@@ -401,7 +406,7 @@ Future<T> _runWithProgress<T>(Future<T> Function(SendPort? progress) job, Backup
   });
   try {
     final SendPort sendPort = port.sendPort;
-    final T result = await Isolate.run(() => job(sendPort));
+    final T result = await _spawnInIsolate(job, sendPort);
     // 让端口里已经排队的阶段消息先跑完，再关闭监听。
     await Future<void>.delayed(Duration.zero);
     return result;
@@ -409,6 +414,12 @@ Future<T> _runWithProgress<T>(Future<T> Function(SendPort? progress) job, Backup
     await subscription.cancel();
     port.close();
   }
+}
+
+/// 闭包只能在这个函数里创建：它的上下文只有 [job] 和 [progress]，
+/// 不会把调用方的页面状态、Timer 或回调链一起捕获进 isolate 消息。
+Future<T> _spawnInIsolate<T>(Future<T> Function(SendPort? progress) job, SendPort? progress) {
+  return Isolate.run(() => job(progress));
 }
 
 void _sendProgress(SendPort? progress, String stage, {int? done, int? total}) {

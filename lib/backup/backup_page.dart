@@ -605,11 +605,13 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  void _onBackupProgress(BackupProgress progress) {
+  void _onSnapshotProgress(BackupProgress progress) => _onBackupProgress(progress, prefix: '保存恢复前快照');
+
+  void _onBackupProgress(BackupProgress progress, {String? prefix}) {
     if (!mounted || !_busy) return;
     final String stage = _backupStageLabel(progress.stage);
     setState(() {
-      _busyStage = stage;
+      _busyStage = prefix == null ? stage : '$prefix · $stage';
       _busyDone = progress.done;
       _busyTotal = progress.total;
     });
@@ -883,7 +885,7 @@ class _BackupPageState extends State<BackupPage> {
     StoredBackup? saved;
     final bool done = await _runBusy('恢复备份', () async {
       // 先留全量快照再写回；快照写失败就中止，避免恢复后没有退路。
-      saved = await BackupService.snapshotBeforeRestore(password: password, onProgress: _onBackupProgress);
+      saved = await BackupService.snapshotBeforeRestore(password: password, onProgress: _onSnapshotProgress);
       restored = await BackupService.restore(snapshot!, moduleIds: selected, onProgress: _onBackupProgress);
       await _reloadStores();
       try {

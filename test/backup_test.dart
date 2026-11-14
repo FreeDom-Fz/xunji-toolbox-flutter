@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -209,10 +210,16 @@ void main() {
 
     expect(() => BackupService.open(path: file.path, password: 'wrong-pass'), throwsA(isA<BackupCryptoException>()));
     final List<String> stages = <String>[];
+    // Timer 不可跨 isolate 发送；用它模拟页面状态被闭包带进 isolate 的旧问题。
+    final Timer unsendableGuard = Timer(const Duration(days: 1), () {});
+    addTearDown(unsendableGuard.cancel);
     final BackupSnapshot opened = await BackupService.open(
       path: file.path,
       password: 'backup-pass-1',
-      onProgress: (BackupProgress progress) => stages.add(progress.stage),
+      onProgress: (BackupProgress progress) {
+        stages.add(progress.stage);
+        unsendableGuard.cancel();
+      },
     );
     expect(stages, containsAll(<String>['decrypting', 'unpacking', 'done']));
     expect(opened.imageCount, 0);
