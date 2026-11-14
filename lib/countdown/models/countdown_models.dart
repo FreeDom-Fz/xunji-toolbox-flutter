@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+
+/// 重复规则：不重复 / 每天 / 每周 / 每月 / 每年（公历）/ 每年（农历）
+enum CountdownRepeat { none, everyDay, everyWeek, everyMonth, everyYear, lunarYear }
+
+extension CountdownRepeatLabel on CountdownRepeat {
+  String get label {
+    switch (this) {
+      case CountdownRepeat.none:
+        return '不重复';
+      case CountdownRepeat.everyDay:
+        return '每天';
+      case CountdownRepeat.everyWeek:
+        return '每周';
+      case CountdownRepeat.everyMonth:
+        return '每月';
+      case CountdownRepeat.everyYear:
+        return '每年';
+      case CountdownRepeat.lunarYear:
+        return '每年农历';
+    }
+  }
+}
+
+/// 展示口径：未来日期看「还剩几天」，过去日期看「已过几天」
+enum CountdownMode { countdown, countUp }
+
+extension CountdownModeLabel on CountdownMode {
+  String get label => this == CountdownMode.countdown ? '倒计时' : '正计时';
+}
+
+/// 一目了然的时长单位（详情页可切换）
+enum CountdownUnit { day, week, month, year }
+
+extension CountdownUnitLabel on CountdownUnit {
+  String get label {
+    switch (this) {
+      case CountdownUnit.day:
+        return '天';
+      case CountdownUnit.week:
+        return '周';
+      case CountdownUnit.month:
+        return '月';
+      case CountdownUnit.year:
+        return '年';
+    }
+  }
+}
+
+/// 分类：名称 + 颜色（颜色只影响左侧色条与分类 chip，不改全局主题）
+class CountdownCategory {
+  const CountdownCategory({required this.id, required this.name, required this.colorValue});
+
+  final String id;
+  final String name;
+  final int colorValue;
+
+  Color get color => Color(colorValue);
+
+  Map<String, Object?> toJson() => <String, Object?>{'id': id, 'name': name, 'color': colorValue};
+
+  static CountdownCategory? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final String id = '${raw['id'] ?? ''}';
+    if (id.isEmpty) return null;
+    return CountdownCategory(
+      id: id,
+      name: '${raw['name'] ?? '未命名'}',
+      colorValue: (raw['color'] as num?)?.toInt() ?? 0xFF4A7DFF,
+    );
+  }
+
+  CountdownCategory copyWith({String? name, int? colorValue}) =>
+      CountdownCategory(id: id, name: name ?? this.name, colorValue: colorValue ?? this.colorValue);
+}
+
+/// 一条倒计时 / 纪念日
+class CountdownEvent {
+  const CountdownEvent({
+    required this.id,
+    required this.title,
+    required this.target,
+    this.note = '',
+    this.hasTime = false,
+    this.mode = CountdownMode.countdown,
+    this.repeat = CountdownRepeat.none,
+    this.categoryId = 'life',
+    this.archived = false,
+    this.sortIndex = 0,
+    this.remindBeforeDays = -1,
+    this.remindOnDay = false,
+    this.remindHour = 9,
+    this.remindMinute = 0,
+    this.inclusiveDay = false,
+    this.workdayMode = false,
+    this.createdAt,
+  });
+
+  final String id;
+  final String title;
+
+  /// 目标日期（含时分，hasTime 为 false 时时分恒为 0）
+  final DateTime target;
+  final String note;
+  final bool hasTime;
+  final CountdownMode mode;
+  final CountdownRepeat repeat;
+  final String categoryId;
+  final bool archived;
+
+  /// 手动排序用：越小越靠前
+  final int sortIndex;
+
+  /// 提前几天提醒；-1 表示关闭
+  final int remindBeforeDays;
+
+  /// 当天是否提醒
+  final bool remindOnDay;
+
+  /// 当天提醒的时刻（只取时分）
+  final int remindHour;
+  final int remindMinute;
+
+  /// 计数是否含当天（生日当天算不算已满一年这类纠结）
+  final bool inclusiveDay;
+
+  /// 是否按「工作日」计数（排除周末与法定节假日，含调休上班日）
+  final bool workdayMode;
+
+  final DateTime? createdAt;
+
+  bool get repeating => repeat != CountdownRepeat.none;
+
+  bool get hasAnyReminder => remindBeforeDays >= 0 || remindOnDay;
+
+  CountdownEvent copyWith({
+    String? title,
+    DateTime? target,
+    String? note,
+    bool? hasTime,
+    CountdownMode? mode,
+    CountdownRepeat? repeat,
+    String? categoryId,
+    bool? archived,
+    int? sortIndex,
+    int? remindBeforeDays,
+    bool? remindOnDay,
+    int? remindHour,
+    int? remindMinute,
+    bool? inclusiveDay,
+    bool? workdayMode,
+  }) {
+    return CountdownEvent(
+      id: id,
+      title: title ?? this.title,
+      target: target ?? this.target,
+      note: note ?? this.note,
+      hasTime: hasTime ?? this.hasTime,
+      mode: mode ?? this.mode,
+      repeat: repeat ?? this.repeat,
+      categoryId: categoryId ?? this.categoryId,
+      archived: archived ?? this.archived,
+      sortIndex: sortIndex ?? this.sortIndex,
+      remindBeforeDays: remindBeforeDays ?? this.remindBeforeDays,
+      remindOnDay: remindOnDay ?? this.remindOnDay,
+      remindHour: remindHour ?? this.remindHour,
+      remindMinute: remindMinute ?? this.remindMinute,
+      inclusiveDay: inclusiveDay ?? this.inclusiveDay,
+      workdayMode: workdayMode ?? this.workdayMode,
+      createdAt: createdAt,
+    );
+  }
+
+  /// 当天提醒时刻对应的 DateTime（同一天）
+  DateTime get remindAtSameDay => DateTime(target.year, target.month, target.day, remindHour, remindMinute);
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'id': id,
+    'title': title,
+    'target': target.toIso8601String(),
+    'note': note,
+    'hasTime': hasTime,
+    'mode': mode.name,
+    'repeat': repeat.name,
+    'categoryId': categoryId,
+    'archived': archived,
+    'sortIndex': sortIndex,
+    'remindBeforeDays': remindBeforeDays,
+    'remindOnDay': remindOnDay,
+    'remindHour': remindHour,
+    'remindMinute': remindMinute,
+    'inclusiveDay': inclusiveDay,
+    'workdayMode': workdayMode,
+    'createdAt': createdAt?.toIso8601String(),
+  };
+
+  static CountdownEvent? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final String id = '${raw['id'] ?? ''}';
+    final String title = '${raw['title'] ?? ''}';
+    final DateTime? target = DateTime.tryParse('${raw['target'] ?? ''}');
+    if (id.isEmpty || target == null) return null;
+    return CountdownEvent(
+      id: id,
+      title: title.isEmpty ? '未命名' : title,
+      target: target,
+      note: '${raw['note'] ?? ''}',
+      hasTime: raw['hasTime'] == true,
+      mode: CountdownMode.values.firstWhere(
+        (CountdownMode m) => m.name == raw['mode'],
+        orElse: () => CountdownMode.countdown,
+      ),
+      repeat: CountdownRepeat.values.firstWhere(
+        (CountdownRepeat r) => r.name == raw['repeat'],
+        orElse: () => CountdownRepeat.none,
+      ),
+      categoryId: '${raw['categoryId'] ?? 'life'}',
+      archived: raw['archived'] == true,
+      sortIndex: (raw['sortIndex'] as num?)?.toInt() ?? 0,
+      remindBeforeDays: (raw['remindBeforeDays'] as num?)?.toInt() ?? -1,
+      remindOnDay: raw['remindOnDay'] == true,
+      remindHour: (raw['remindHour'] as num?)?.toInt() ?? 9,
+      remindMinute: (raw['remindMinute'] as num?)?.toInt() ?? 0,
+      inclusiveDay: raw['inclusiveDay'] == true,
+      workdayMode: raw['workdayMode'] == true,
+      createdAt: DateTime.tryParse('${raw['createdAt'] ?? ''}'),
+    );
+  }
+}

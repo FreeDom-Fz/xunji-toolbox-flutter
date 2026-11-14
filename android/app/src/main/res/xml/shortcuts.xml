@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 记账的桌面快捷方式：长按图标直接记一笔 / 看本月账单 -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="ledger_expense"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_expense">
+        <intent
+            android:action="com.example.studyapp.SHORTCUT"
+            android:targetPackage="com.example.studyapp"
+            android:targetClass="com.example.studyapp.MainActivity">
+            <extra android:name="shortcut" android:value="expense" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="ledger_income"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_income">
+        <intent
+            android:action="com.example.studyapp.SHORTCUT"
+            android:targetPackage="com.example.studyapp"
+            android:targetClass="com.example.studyapp.MainActivity">
+            <extra android:name="shortcut" android:value="income" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="ledger_month"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_month">
+        <intent
+            android:action="com.example.studyapp.SHORTCUT"
+            android:targetPackage="com.example.studyapp"
+            android:targetClass="com.example.studyapp.MainActivity">
+            <extra android:name="shortcut" android:value="month" />
+        </intent>
+    </shortcut>
+</shortcuts>

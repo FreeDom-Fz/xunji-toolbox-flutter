@@ -1,0 +1,91 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studyapp/backup/backup_page.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('备份页：范围写全，导出与恢复的入口都能打开，口令校验拦得住', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'mistake_book_v1': jsonEncode(<String, Object?>{'version': 1, 'items': <Object?>[]}),
+    });
+    const MethodChannel transfer = MethodChannel('com.example.studyapp/transfer');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, (
+      MethodCall call,
+    ) async {
+      if (call.method == 'pickDocument') {
+        return <String, String>{'name': 'backup.xbk', 'path': 'backup.xbk'};
+      }
+      return null;
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: BackupPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('备份与迁移'), findsOneWidget);
+    expect(find.text('一份文件装下九个模块'), findsOneWidget);
+    for (final String module in <String>['错题本', '账本', '工时', '专注', '体重训练', '便签', '认知树', '倒计时', '计算器']) {
+      expect(find.text(module), findsWidgets, reason: '缺少模块 $module');
+    }
+    final Finder scrollable = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(find.text('本机备份'), 200, scrollable: scrollable);
+    expect(find.text('本机备份'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('还没有本机备份'), 200, scrollable: scrollable);
+    expect(find.text('还没有本机备份'), findsOneWidget);
+    await tester.ensureVisible(find.text('保留设置').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('保留设置').first);
+    await tester.pumpAndSettle();
+    expect(find.text('手动备份保留份数'), findsOneWidget);
+    expect(find.text('恢复前快照保留份数'), findsOneWidget);
+    expect(find.text('本机备份总容量上限'), findsOneWidget);
+    for (final String option in <String>['3 份', '5 份', '8 份', '10 份', '2 份', '50 MB', '100 MB', '200 MB', '500 MB']) {
+      expect(find.text(option), findsWidgets, reason: '保留设置缺少档位 $option');
+    }
+    Navigator.pop(tester.element(find.text('手动备份保留份数')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('没有口令就没有数据'), 200, scrollable: scrollable);
+    expect(find.textContaining('没有口令就没有数据'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('导出加密备份'), -200, scrollable: scrollable);
+
+    await tester.tap(find.text('导出加密备份'));
+    await tester.pumpAndSettle();
+    expect(find.text('设置备份口令'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, '1234');
+    await tester.tap(find.text('生成并分享'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('太短的口令'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'backup-pass-1');
+    await tester.enterText(find.byType(TextField).last, 'backup-pass-2');
+    await tester.tap(find.text('生成并分享'));
+    await tester.pumpAndSettle();
+    expect(find.text('两次输入不一致'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, 'backup-pass-1');
+    await tester.pumpAndSettle();
+    expect(find.text('两次输入不一致'), findsNothing);
+
+    Navigator.pop(tester.element(find.text('设置备份口令')));
+    await tester.pumpAndSettle();
+    expect(find.text('设置备份口令'), findsNothing);
+
+    await tester.ensureVisible(find.text('从备份恢复'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('从备份恢复'));
+    await tester.pumpAndSettle();
+    expect(find.text('输入备份口令'), findsOneWidget);
+
+    Navigator.pop(tester.element(find.text('输入备份口令')));
+    await tester.pumpAndSettle();
+    expect(find.text('输入备份口令'), findsNothing);
+    expect(find.text('备份与迁移'), findsOneWidget);
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, null);
+  });
+}

@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studyapp/countdown/data/countdown_store.dart';
+import 'package:studyapp/countdown/models/countdown_models.dart';
+import 'package:studyapp/data/tree_models.dart';
+import 'package:studyapp/data/tree_repository.dart';
+import 'package:studyapp/fit/data/fit_store.dart';
+import 'package:studyapp/focus/data/focus_store.dart';
+import 'package:studyapp/focus/models/focus_models.dart';
+import 'package:studyapp/ledger/data/ledger_store.dart';
+import 'package:studyapp/ledger/models/ledger_models.dart';
+import 'package:studyapp/memo/data/memo_store.dart';
+import 'package:studyapp/memo/models/memo_models.dart';
+import 'package:studyapp/search/search_models.dart';
+import 'package:studyapp/search/search_page.dart';
+import 'package:studyapp/search/search_service.dart';
+import 'package:studyapp/search/today_page.dart';
+import 'package:studyapp/theme/app_theme.dart';
+import 'package:studyapp/work/data/work_store.dart';
+
+/// build33：全局搜索与今日复盘
+///
+/// 这里把八个模块各塞一条「今天」的记录，再验证三件事：
+/// 1. 索引覆盖到八个模块，标题与正文都能命中；
+/// 2. 多关键词要同时满足，标题命中排在正文命中之前；
+/// 3. 今日复盘只算当天，汇总值与模块口径一致（休息段不进统计这件事在专注测试里已锁）。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final DateTime day = DateTime(2026, 11, 14, 12);
+  final DateTime other = DateTime(2026, 11, 13, 21, 30);
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await MemoStore.instance.load();
+    await LedgerStore.instance.load(force: true);
+    await FocusStore.instance.load(force: true);
+    await WorkStore.instance.load(force: true);
+    await FitStore.instance.load(force: true);
+    await CountdownStore.instance.load();
+    await TreeRepository.instance.init();
+
+    // 便签：一条随手记 + 一条今天完成的待办
+    await MemoStore.instance.upsert(
+      MemoItem(
+        id: 's_memo_1',
+        kind: MemoKind.quick,
+        text: '今天复习了 Flutter 状态管理\n顺手把搜索页的画法想了一遍',
+        createdAt: DateTime(2026, 11, 14, 9, 10),
+        updatedAt: DateTime(2026, 11, 14, 9, 10),
+      ),
+    );
+    await MemoStore.instance.upsert(
+      MemoItem(
+        id: 's_todo_1',
+        kind: MemoKind.todo,
+        text: '交作业',
+        createdAt: DateTime(2026, 11, 14, 8, 0),
+        updatedAt: DateTime(2026, 11, 20, 20),
+        done: true,
+        doneAt: DateTime(2026, 11, 14, 20, 0),
+      ),
+    );
+
+    // 认知树：一篇正文里带「搜索」「八个模块」的笔记
+    final String treeId = TreeRepository.instance.defaultTreeId;
+    final TreeNode node = await TreeRepository.instance.addNode(treeId, null, TreeNode.typeFile, '搜索索引笔记');
+    await TreeRepository.instance.updateFile(treeId, node.id, '搜索索引笔记', '搜索要覆盖八个模块，标题与正文都进索引。');
+
+    // 记账：一笔支出 + 一笔收入，同一本账
+    final LedgerStore ledger = LedgerStore.instance;
+    final String accountId = ledger.allAccounts.first.id;
+    final String foodId = ledger.categories
+        .firstWhere((LedgerCategory c) => c.name == '餐饮', orElse: () => ledger.categories.first)
+        .id;
+    await ledger.addEntry(
+      type: EntryType.expense,
+      amountCents: 1250,
+      accountId: accountId,
+      categoryId: foodId,
+      time: DateTime(2026, 11, 14, 12, 30),
+      note: '食堂午饭',
+    );
+    await ledger.addEntry(
+      type: EntryType.income,
+      amountCents: 10000,
+      accountId: accountId,
+      time: DateTime(2026, 11, 14, 18, 10),
+      note: '周末兼职',
+    );
+
+    // 专注：今天一轮，另加一轮昨天的（用来验证今日只算当天）
+    await FocusStore.instance.addSession(
+      startedAt: DateTime(2026, 11, 14, 9, 30),
+      minutes: 25,
+      subject: FocusSubject.code,
+      note: '写搜索页',
+    );
+    await FocusStore.instance.addSession(startedAt: other, minutes: 30, subject: FocusSubject.math, note: '昨天的数学');
+
+    // 工时：今天一个白班
+    await WorkStore.instance.addShift(
+      day: DateTime(2026, 11, 14),
+      startMinute: 8 * 60,
+      endMinute: 18 * 60,
+      breakMinutes: 60,
+      note: '白班',
+    );
+
+    // 体重与训练
+    await FitStore.instance.addWeight(day: DateTime(2026, 11, 14), tenthKg: 604, note: '早起称');
+    await FitStore.instance.addWorkout(day: DateTime(2026, 11, 14), name: '卧推', sets: 4, reps: 10, weightTenthKg: 400);
+
+    // 倒计时：今天正好到点
+    await CountdownStore.instance.upsert(
+      CountdownEvent(id: 'c_demo', title: '校赛答辩', target: DateTime(2026, 11, 14, 9), hasTime: true, note: '带上笔记本'),
+    );
+  });
+
+  group('搜索索引', () {
+    test('八个模块的内容都进索引', () async {
+      final List<SearchDoc> docs = await SearchService.collect();
+      Set<SearchModule> modules = docs.map((SearchDoc d) => d.module).toSet();
+      expect(modules.contains(SearchModule.memo), isTrue);
+      expect(modules.contains(SearchModule.cognition), isTrue);
+      expect(modules.contains(SearchModule.ledger), isTrue);
+      expect(modules.contains(SearchModule.focus), isTrue);
+      expect(modules.contains(SearchModule.work), isTrue);
+      expect(modules.contains(SearchModule.fit), isTrue);
+      expect(modules.contains(SearchModule.countdown), isTrue);
+
+      // 认知树的正文按纯文本抽出来，不是原始序列化串
+      final SearchDoc note = docs.firstWhere((SearchDoc d) => d.title == '搜索索引笔记');
+      expect(note.body.contains('标题与正文都进索引'), isTrue);
+      expect(note.body.contains('#xunji:doc:'), isFalse);
+    });
+
+    test('标题命中排在正文命中之前', () async {
+      final List<SearchDoc> docs = await SearchService.collect();
+      final List<SearchDoc> hits = SearchService.search(docs, '搜索');
+      expect(hits.length >= 2, isTrue);
+      // 标题含「搜索」的笔记应排在前
+      expect(hits.first.title.contains('搜索'), isTrue);
+    });
+
+    test('空格分词：每个词都要命中', () async {
+      final List<SearchDoc> docs = await SearchService.collect();
+      final List<SearchDoc> hits = SearchService.search(docs, '搜索 八个模块');
+      expect(hits.length, 1);
+      expect(hits.single.title, '搜索索引笔记');
+      expect(SearchService.search(docs, '搜索 不存在的词').isEmpty, isTrue);
+    });
+
+    test('空关键词不返回结果，大小写不敏感', () async {
+      final List<SearchDoc> docs = await SearchService.collect();
+      expect(SearchService.search(docs, '   ').isEmpty, isTrue);
+      expect(SearchService.search(docs, 'FLUTTER').isNotEmpty, isTrue);
+    });
+  });
+
+  group('今日复盘', () {
+    test('汇总与各模块口径一致', () {
+      final TodaySnapshot snap = SearchService.today(day: day);
+      expect(snap.focusMinutes, 25);
+      expect(snap.expenseCents, 1250);
+      expect(snap.incomeCents, 10000);
+      expect(snap.workMinutes, 540);
+      expect(snap.workPayCents > 0, isTrue);
+      expect(snap.workoutSets, 4);
+      expect(snap.weightText, '60.4 kg');
+      expect(snap.todoDone, 1);
+    });
+
+    test('只收当天的记录，时间线按时间正序', () {
+      final TodaySnapshot snap = SearchService.today(day: day);
+      expect(snap.entries.any((TodayEntry e) => e.text.contains('昨天的数学')), isFalse);
+
+      final List<DateTime?> times = snap.entries.map((TodayEntry e) => e.time).toList();
+      for (int i = 1; i < times.length; i++) {
+        final DateTime? a = times[i - 1];
+        final DateTime? b = times[i];
+        if (a == null || b == null) continue;
+        expect(a.isAfter(b), isFalse);
+      }
+
+      expect(snap.entries.any((TodayEntry e) => e.text.contains('食堂午饭')), isTrue);
+      expect(snap.entries.any((TodayEntry e) => e.text.contains('校赛答辩')), isTrue);
+      expect(snap.entries.any((TodayEntry e) => e.text.contains('完成待办：交作业')), isTrue);
+    });
+
+    test('没有记录的一天是空复盘', () {
+      final TodaySnapshot snap = SearchService.today(day: DateTime(2020, 1, 1));
+      expect(snap.isEmpty, isTrue);
+      expect(snap.focusMinutes, 0);
+      expect(snap.expenseCents, 0);
+    });
+  });
+
+  group('页面', () {
+    Widget app(Widget child) => MaterialApp(
+      theme: buildAppTheme(AppPalette.fromSeed(const Color(0xFF4A7DFF), Brightness.light), Brightness.light),
+      home: child,
+    );
+
+    testWidgets('搜索页输入关键词后出现结果，点开能看详情', (WidgetTester tester) async {
+      await tester.pumpWidget(app(const SearchPage()));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byKey(const ValueKey<String>('global_search_input')), '食堂');
+      await tester.pumpAndSettle();
+
+      expect(find.text('食堂午饭'), findsOneWidget);
+      expect(find.textContaining('找到 1 条'), findsOneWidget);
+
+      await tester.tap(find.text('食堂午饭'));
+      await tester.pumpAndSettle();
+      expect(find.text('打开记账'), findsOneWidget);
+    });
+
+    testWidgets('今日复盘页显示汇总与流水', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      expect(find.text('今天'), findsOneWidget);
+      expect(find.text('专注'), findsOneWidget);
+      expect(find.text('支出'), findsOneWidget);
+      expect(find.textContaining('食堂午饭'), findsWidgets);
+    });
+  });
+}

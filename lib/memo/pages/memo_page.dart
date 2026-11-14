@@ -1,0 +1,652 @@
+import 'package:flutter/material.dart';
+
+import '../../theme/app_theme.dart';
+import '../../widgets/spring_reorder_list.dart';
+import '../data/memo_export.dart';
+import '../data/memo_store.dart';
+import '../engine/memo_engine.dart';
+import '../models/memo_models.dart';
+import '../services/memo_native.dart';
+import '../services/memo_reminder.dart';
+import '../widgets/memo_widgets.dart';
+import 'memo_calendar_sheet.dart';
+import 'memo_compose_sheet.dart';
+import 'memo_detail_page.dart';
+import 'memo_diary_page.dart';
+import 'memo_quick_page.dart';
+import 'memo_trash_page.dart';
+
+/// 便签主页：一条按自然日期倒序的时间轴，外加类型 / 时间 / 排序三处筛选
+///
+/// - 类型选「待办」时切成待办清单视图：未完成排在上方可长按拖拽，已完成沉底；
+/// - 时间区间选到月 / 年时，控件行下面出现该周期的汇总统计；
+/// - 三个筛选都收在一行下拉胶囊里，列表顶部不摆一排 chip。
+class MemoPage extends StatefulWidget {
+  const MemoPage({super.key});
+
+  @override
+  State<MemoPage> createState() => _MemoPageState();
+}
+
+class _MemoPageState extends State<MemoPage> {
+  final MemoStore _store = MemoStore.instance;
+
+  MemoKind? _type;
+  MemoRange _range = const MemoRange.all();
+  MemoSort _sort = MemoSort.updated;
+
+  bool get _todoMode => _type == MemoKind.todo;
+
+  @override
+  void initState() {
+    super.initState();
+    // 记录一变就重排待办闹钟（内容没变时内部比对签名后直接返回）
+    _store.addListener(_scheduleSync);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      MemoReminder.sync(_store, force: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_scheduleSync);
+    super.dispose();
+  }
+
+  void _scheduleSync() {
+    MemoReminder.sync(_store);
+  }
+
+  List<MemoItem> get _filtered {
+    final List<MemoItem> list = _store.activeItems;
+    if (_type == null) return list.where((MemoItem e) => _range.contains(e.createdAt)).toList();
+    return list.where((MemoItem e) => e.kind == _type && _range.contains(e.createdAt)).toList();
+  }
+
+  // ---------- 筛选面板 ----------
+
+  Future<void> _openTypeSheet() async {
+    final AppPalette palette = paletteOf(context);
+    final Object? picked = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: palette.sheetBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (BuildContext context) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _grabber(palette),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('记录类型', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_type_all'),
+              label: '全部',
+              subtitle: '三类记录混在一条时间轴上',
+              checked: _type == null,
+              onTap: () => Navigator.of(context).pop('all'),
+            ),
+            for (final MemoKind kind in MemoKind.values)
+              MemoSheetChoice(
+                key: ValueKey<String>('memo_type_${kind.name}'),
+                label: kind.label,
+                color: Color(kind.colorValue),
+                subtitle: _typeSubtitle(kind),
+                checked: _type == kind,
+                onTap: () => Navigator.of(context).pop(kind),
+              ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+    // 下滑取消时 picked 为 null，保持原筛选不动
+    if (!mounted || picked == null) return;
+    setState(() => _type = picked is MemoKind ? picked : null);
+  }
+
+  String _typeSubtitle(MemoKind kind) {
+    switch (kind) {
+      case MemoKind.quick:
+        return '随手速记，纯文本实时保存';
+      case MemoKind.todo:
+        return '清单视图，可勾选、可拖拽排序';
+      case MemoKind.diary:
+        return '独立编辑页，可选标题';
+    }
+  }
+
+  Future<void> _openRangeSheet() async {
+    final AppPalette palette = paletteOf(context);
+    final Object? picked = await showModalBottomSheet<Object>(
+      context: context,
+      backgroundColor: palette.sheetBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (BuildContext context) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _grabber(palette),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('时间范围', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_range_all'),
+              label: '全部时间',
+              checked: _range.isAll,
+              onTap: () => Navigator.of(context).pop(const MemoRange.all()),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_range_today'),
+              label: '今天',
+              subtitle: MemoEngine.dateText(DateTime.now()),
+              checked:
+                  _range.kind == MemoRangeKind.day &&
+                  _range.anchor != null &&
+                  MemoEngine.dateText(_range.anchor!) == MemoEngine.dateText(DateTime.now()),
+              onTap: () => Navigator.of(context).pop(MemoRange.day(DateTime.now())),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_range_month'),
+              label: '本月',
+              subtitle: '${DateTime.now().year} 年 ${DateTime.now().month} 月 · 带月度汇总',
+              checked: _range.kind == MemoRangeKind.month,
+              onTap: () => Navigator.of(context).pop(MemoRange.month(DateTime.now())),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_range_year'),
+              label: '本年',
+              subtitle: '${DateTime.now().year} 年 · 带年度汇总',
+              checked: _range.kind == MemoRangeKind.year,
+              onTap: () => Navigator.of(context).pop(MemoRange.year(DateTime.now())),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_range_calendar'),
+              label: '按日历选日期…',
+              subtitle: '有记录的日期带圆点，点日期直达当日',
+              onTap: () => Navigator.of(context).pop('calendar'),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (picked == 'calendar') {
+      final MemoRange? pickedDay = await showMemoCalendar(
+        context,
+        current: _range,
+        daysWithRecords: MemoEngine.daysWithRecords(_store.allItems),
+      );
+      if (pickedDay != null && mounted) setState(() => _range = pickedDay);
+      return;
+    }
+    if (picked is MemoRange) setState(() => _range = picked);
+  }
+
+  Future<void> _openSortSheet() async {
+    final AppPalette palette = paletteOf(context);
+    final MemoSort? picked = await showModalBottomSheet<MemoSort>(
+      context: context,
+      backgroundColor: palette.sheetBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (BuildContext context) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _grabber(palette),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('排序方式', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_sort_updated'),
+              label: '最近修改',
+              subtitle: '按最后修改时间倒序，刚动过的在最上面',
+              checked: _sort == MemoSort.updated,
+              onTap: () => Navigator.of(context).pop(MemoSort.updated),
+            ),
+            MemoSheetChoice(
+              key: const ValueKey<String>('memo_sort_created'),
+              label: '创建时间',
+              subtitle: '按创建时间倒序，只看写下那一刻的先后',
+              checked: _sort == MemoSort.created,
+              onTap: () => Navigator.of(context).pop(MemoSort.created),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _sort = picked);
+  }
+
+  Future<void> _openExportSheet() async {
+    final AppPalette palette = paletteOf(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: palette.sheetBg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (BuildContext context) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            _grabber(palette),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('导出', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            ),
+            MemoSheetChoice(
+              label: 'JSON 备份',
+              subtitle: '完整字段，含回收站；导出文件是明文',
+              onTap: () async {
+                Navigator.of(context).pop();
+                final String? path = await MemoExport.shareBackup(_store);
+                if (path == null && mounted) _toast('导出没成功，稍后再试');
+              },
+            ),
+            MemoSheetChoice(
+              label: 'CSV 表格',
+              subtitle: '给表格工具看，类型 / 内容 / 时间列',
+              onTap: () async {
+                Navigator.of(context).pop();
+                final String? path = await MemoExport.shareCsv(_store);
+                if (path == null && mounted) _toast('导出没成功，稍后再试');
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _grabber(AppPalette palette) => Center(
+    child: Container(
+      margin: const EdgeInsets.only(top: 10),
+      width: 36,
+      height: 4,
+      decoration: BoxDecoration(
+        color: palette.textTertiary.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(999),
+      ),
+    ),
+  );
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // ---------- 新建 ----------
+
+  Future<void> _newQuick() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoQuickPage()));
+  }
+
+  Future<void> _newDiary() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoDiaryPage()));
+  }
+
+  Future<void> _newTodo() async {
+    final MemoTodoDraft? draft = await showMemoTodoSheet(context);
+    if (draft == null) return;
+    final DateTime now = DateTime.now();
+    final MemoItem item = MemoItem(
+      id: MemoEngine.newId(),
+      kind: MemoKind.todo,
+      text: draft.text,
+      createdAt: now,
+      updatedAt: now,
+      dueAt: draft.dueAt,
+    );
+    await _store.upsert(item, touch: false);
+    if (draft.dueAt != null) await _ensureNotifPermission();
+  }
+
+  /// 待办要发系统通知，第一次设截止时间时顺手问一次权限
+  Future<void> _ensureNotifPermission() async {
+    final bool granted = await MemoNative.hasNotificationPermission();
+    if (granted) return;
+    final bool asked = await MemoNative.requestNotificationPermission();
+    if (!mounted) return;
+    if (!asked) _toast('通知权限没开，到点不会弹提醒；可在系统设置里给「寻烬工具箱」打开通知');
+  }
+
+  Future<void> _openTrash() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoTrashPage()));
+  }
+
+  void _openCalendar() async {
+    final MemoRange? picked = await showMemoCalendar(
+      context,
+      current: _range,
+      daysWithRecords: MemoEngine.daysWithRecords(_store.allItems),
+    );
+    if (picked != null && mounted) setState(() => _range = picked);
+  }
+
+  void _openDetail(MemoItem item) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: item.id)));
+  }
+
+  // ---------- 待办清单视图 ----------
+
+  void _onTodoReorder(int from, int to) {
+    final List<MemoItem> undone = _store.todos.where((MemoItem e) => !e.done).toList();
+    if (from < 0 || from >= undone.length) return;
+    final MemoItem moved = undone.removeAt(from);
+    undone.insert(to.clamp(0, undone.length), moved);
+    final List<String> order = <String>[
+      ...undone.map((MemoItem e) => e.id),
+      ..._store.todos.where((MemoItem e) => e.done).map((MemoItem e) => e.id),
+    ];
+    _store.reorderTodos(order);
+  }
+
+  Future<void> _clearDone() async {
+    final int count = _store.todos.where((MemoItem e) => e.done).length;
+    if (count == 0) return;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: Text('清空 $count 条已完成待办？'),
+        content: const Text('清空后这些待办会直接消失，不进回收站。'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('清空')),
+        ],
+      ),
+    );
+    if (ok == true) await _store.clearDoneTodos();
+  }
+
+  Widget _todoList(AppPalette palette) {
+    final List<MemoItem> items = _store.todos;
+    if (items.isEmpty) {
+      return const MemoEmpty(text: '还没有待办\n点下方「待办」新建一条，长按可以拖动排序', icon: Icons.checklist_rounded);
+    }
+    final List<MemoItem> undone = items.where((MemoItem e) => !e.done).toList();
+    final List<MemoItem> done = items.where((MemoItem e) => e.done).toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: <Widget>[
+        if (undone.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6, left: 2),
+            child: Text(
+              '长按拖动调整顺序 · ${undone.length} 条未完成',
+              style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+            ),
+          ),
+          SpringReorderList<MemoItem>(
+            items: undone,
+            idOf: (MemoItem e) => e.id,
+            rowExtent: 76,
+            onReorder: _onTodoReorder,
+            rowBuilder: (BuildContext context, MemoItem e, bool lifted) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: MemoCard(
+                  item: e,
+                  dragging: lifted,
+                  onTap: () => _openDetail(e),
+                  onToggle: () => _store.toggleDone(e.id),
+                ),
+              );
+            },
+          ),
+        ],
+        if (done.isNotEmpty) ...<Widget>[
+          Padding(
+            padding: EdgeInsets.fromLTRB(2, undone.isEmpty ? 4 : 14, 2, 6),
+            child: Row(
+              children: <Widget>[
+                Text('已完成 ${done.length} 条', style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                const Spacer(),
+                TextButton(
+                  key: const ValueKey<String>('memo_clear_done'),
+                  onPressed: _clearDone,
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    foregroundColor: palette.textSecondary,
+                  ),
+                  child: const Text('清空已完成'),
+                ),
+              ],
+            ),
+          ),
+          for (final MemoItem e in done)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: MemoCard(item: e, onTap: () => _openDetail(e), onToggle: () => _store.toggleDone(e.id)),
+            ),
+        ],
+      ],
+    );
+  }
+
+  // ---------- 时间轴视图 ----------
+
+  Widget _timeline(AppPalette palette) {
+    final List<MemoDayGroup> groups = MemoEngine.group(_filtered, _sort);
+    if (groups.isEmpty) {
+      return MemoEmpty(
+        text: _range.isAll && _type == null ? '还没有记录\n用下方三个按钮开始写第一条' : '这个范围里没有${_type == null ? '记录' : _type!.label}',
+        icon: Icons.event_note_rounded,
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      itemCount: groups.length,
+      itemBuilder: (BuildContext context, int index) {
+        final MemoDayGroup group = groups[index];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(2, index == 0 ? 0 : 10, 2, 6),
+              child: Row(
+                children: <Widget>[
+                  Text(
+                    MemoEngine.dayHeadline(group.date),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${MemoEngine.dateText(group.date)} ${MemoEngine.weekdayLabel(group.date)}',
+                    style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                  ),
+                  const Spacer(),
+                  Text('${group.items.length} 条', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                ],
+              ),
+            ),
+            for (final MemoItem e in group.items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: MemoCard(
+                  item: e,
+                  onTap: () => _openDetail(e),
+                  onToggle: e.kind == MemoKind.todo ? () => _store.toggleDone(e.id) : null,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Scaffold(
+      backgroundColor: palette.surface,
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: _store,
+          builder: (BuildContext context, Widget? _) {
+            final MemoStats stats = MemoEngine.stats(_store.allItems, _range);
+            final bool showStats = _range.kind == MemoRangeKind.month || _range.kind == MemoRangeKind.year;
+            final Color? dot = _type == null ? null : Color(_type!.colorValue);
+            return Column(
+              children: <Widget>[
+                MemoTopBar(
+                  title: '便签',
+                  subtitle: '${_store.activeCount} 条记录 · 本地加密',
+                  actions: <Widget>[
+                    MemoIconAction(icon: Icons.calendar_month_rounded, tooltip: '日历', onTap: _openCalendar),
+                    MemoIconAction(icon: Icons.restore_from_trash_outlined, tooltip: '回收站', onTap: _openTrash),
+                    MemoIconAction(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _openExportSheet),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Row(
+                    children: <Widget>[
+                      MemoPill(
+                        key: const ValueKey<String>('memo_type_pill'),
+                        label: _type?.label ?? '全部',
+                        dotColor: dot,
+                        onTap: _openTypeSheet,
+                      ),
+                      const SizedBox(width: 8),
+                      MemoPill(
+                        key: const ValueKey<String>('memo_range_pill'),
+                        label: _range.label,
+                        icon: Icons.event_outlined,
+                        onTap: _openRangeSheet,
+                      ),
+                      const SizedBox(width: 8),
+                      MemoPill(
+                        key: const ValueKey<String>('memo_sort_pill'),
+                        label: _sort.label,
+                        icon: Icons.sort_rounded,
+                        onTap: _openSortSheet,
+                      ),
+                    ],
+                  ),
+                ),
+                if (showStats)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: palette.surfaceContainer,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: palette.cardStroke),
+                      ),
+                      child: Text(
+                        '${_range.label} · ${stats.line}',
+                        key: const ValueKey<String>('memo_stats'),
+                        style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+                      ),
+                    ),
+                  ),
+                Expanded(child: _todoMode ? _todoList(palette) : _timeline(palette)),
+                _bottomActions(palette),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _bottomActions(AppPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: _ActionButton(
+              key: const ValueKey<String>('memo_new_quick'),
+              icon: Icons.edit_note_rounded,
+              label: '随手记',
+              color: Color(MemoKind.quick.colorValue),
+              onTap: _newQuick,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ActionButton(
+              key: const ValueKey<String>('memo_new_todo'),
+              icon: Icons.checklist_rounded,
+              label: '待办',
+              color: Color(MemoKind.todo.colorValue),
+              onTap: _newTodo,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _ActionButton(
+              key: const ValueKey<String>('memo_new_diary'),
+              icon: Icons.book_outlined,
+              label: '日记',
+              color: Color(MemoKind.diary.colorValue),
+              onTap: _newDiary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({super.key, required this.icon, required this.label, required this.color, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        height: 42,
+        decoration: BoxDecoration(
+          color: palette.surfaceContainer,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: palette.cardStroke),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            Icon(icon, size: 17, color: color),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

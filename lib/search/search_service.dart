@@ -1,0 +1,547 @@
+import '../countdown/data/countdown_store.dart';
+import '../countdown/engine/countdown_engine.dart';
+import '../countdown/models/countdown_models.dart';
+import '../data/note_doc.dart';
+import '../data/tree_models.dart';
+import '../data/tree_repository.dart';
+import '../fit/data/fit_store.dart';
+import '../fit/models/fit_models.dart';
+import '../focus/data/focus_store.dart';
+import '../focus/models/focus_models.dart';
+import '../ledger/data/ledger_store.dart';
+import '../ledger/models/ledger_models.dart';
+import '../memo/data/memo_store.dart';
+import '../memo/models/memo_models.dart';
+import '../mistake/data/mistake_store.dart';
+import '../mistake/engine/mistake_engine.dart';
+import '../mistake/models/mistake_models.dart';
+import '../work/data/work_store.dart';
+import '../work/engine/work_engine.dart';
+import '../work/models/work_models.dart';
+import 'search_models.dart';
+
+/// 把八个模块的数据读成一份「可搜 + 可复盘」的只读视图
+///
+/// 这里不写任何模块的存储，也不改它们的模型：
+/// - 搜索侧每次进页面重建索引（数据量在几千条量级，重建比维护增量索引省事）；
+/// - 今日侧只按当天过滤，口径直接沿用各模块自己的字段（分钟、分、组）。
+class SearchService {
+  SearchService._();
+
+  /// 先保证各 store 都已加载，再收集索引
+  static Future<List<SearchDoc>> collect() async {
+    await _ensureLoaded();
+    final List<SearchDoc> docs = <SearchDoc>[];
+
+    _collectCognition(docs);
+    _collectMemo(docs);
+    _collectLedger(docs);
+    _collectFocus(docs);
+    _collectWork(docs);
+    _collectFit(docs);
+    _collectCountdown(docs);
+    _collectMistake(docs);
+
+    return docs;
+  }
+
+  static Future<void> _ensureLoaded() async {
+    // init 只在真没加载过时调：它内部不清空列表，重复调用会把同一棵树叠两遍
+    if (TreeRepository.instance.trees.isEmpty) {
+      await TreeRepository.instance.init();
+    }
+    if (!MemoStore.instance.loaded) await MemoStore.instance.load();
+    if (!LedgerStore.instance.loaded) await LedgerStore.instance.load();
+    if (!FocusStore.instance.loaded) await FocusStore.instance.load();
+    if (!WorkStore.instance.loaded) await WorkStore.instance.load();
+    if (!FitStore.instance.loaded) await FitStore.instance.load();
+    if (!CountdownStore.instance.loaded) await CountdownStore.instance.load();
+    if (!MistakeStore.instance.loaded) await MistakeStore.instance.load();
+  }
+
+  /// 关键词检索：空格分词，全部命中才算；标题命中排在正文命中之前，同档按时间新→旧
+  static List<SearchDoc> search(List<SearchDoc> docs, String query) {
+    final String q = query.trim().toLowerCase();
+    if (q.isEmpty) return const <SearchDoc>[];
+    final List<String> tokens = q.split(RegExp(r'\s+'));
+
+    final List<SearchDoc> titleHits = <SearchDoc>[];
+    final List<SearchDoc> bodyHits = <SearchDoc>[];
+
+    for (final SearchDoc doc in docs) {
+      final String title = doc.title.toLowerCase();
+      final String hay =
+          '$title ${doc.body.toLowerCase()} ${doc.meta.toLowerCase()} '
+          '${doc.module.label.toLowerCase()}';
+      bool all = true;
+      for (final String token in tokens) {
+        if (!hay.contains(token)) {
+          all = false;
+          break;
+        }
+      }
+      if (!all) continue;
+      bool inTitle = true;
+      for (final String token in tokens) {
+        if (!title.contains(token)) {
+          inTitle = false;
+          break;
+        }
+      }
+      (inTitle ? titleHits : bodyHits).add(doc);
+    }
+
+    int byTime(SearchDoc a, SearchDoc b) {
+      final DateTime? ta = a.time;
+      final DateTime? tb = b.time;
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return 1;
+      if (tb == null) return -1;
+      return tb.compareTo(ta);
+    }
+
+    titleHits.sort(byTime);
+    bodyHits.sort(byTime);
+    return <SearchDoc>[...titleHits, ...bodyHits];
+  }
+
+  // ---------- 索引收集 ----------
+
+  static void _collectCognition(List<SearchDoc> out) {
+    for (final TreeItem tree in TreeRepository.instance.trees) {
+      _walkTree(tree, tree.nodes, '', out);
+    }
+  }
+
+  static void _walkTree(TreeItem tree, List<TreeNode> nodes, String path, List<SearchDoc> out) {
+    for (final TreeNode node in nodes) {
+      final String title = node.title.trim().isEmpty ? TreeNode.untitled : node.title.trim();
+      final String plain = node.isFolder ? '' : NoteDoc.fromContent(node.content).toPlainText().trim();
+      out.add(
+        SearchDoc(
+          module: SearchModule.cognition,
+          title: title,
+          body: plain,
+          meta: '${tree.name}${path.isEmpty ? '' : ' / $path'} · ${node.isFolder ? '文件夹' : '笔记'}',
+          time: DateTime.fromMillisecondsSinceEpoch(node.updatedAt),
+          detail: plain,
+        ),
+      );
+      if (node.children.isNotEmpty) {
+        _walkTree(tree, node.children, path.isEmpty ? title : '$path / $title', out);
+      }
+    }
+  }
+
+  static void _collectMemo(List<SearchDoc> out) {
+    for (final MemoItem item in MemoStore.instance.activeItems) {
+      final String title = item.displayTitle;
+      final String rest = item.remainder;
+      final String status = item.kind == MemoKind.todo ? (item.done ? '已完成' : '未完成') : '';
+      out.add(
+        SearchDoc(
+          module: SearchModule.memo,
+          title: title,
+          body: item.text,
+          meta: <String>[item.kind.label, if (status.isNotEmpty) status, L.dayShort(item.createdAt)].join(' · '),
+          time: item.createdAt,
+          detail: item.kind == MemoKind.diary && item.title.trim().isNotEmpty
+              ? item.text
+              : (rest.isEmpty ? item.text : '$title\n$rest'),
+        ),
+      );
+    }
+  }
+
+  static void _collectLedger(List<SearchDoc> out) {
+    final LedgerStore store = LedgerStore.instance;
+    for (final LedgerEntry e in store.allEntries) {
+      final LedgerCategory? cat = store.categoryById(e.categoryId);
+      final String title = e.note.trim().isEmpty
+          ? (e.type == EntryType.transfer ? '转账' : (cat?.name ?? '一笔账'))
+          : e.note.trim();
+      final String kind;
+      switch (e.type) {
+        case EntryType.expense:
+          kind = '支出';
+          break;
+        case EntryType.income:
+          kind = '收入';
+          break;
+        case EntryType.transfer:
+          kind = '转账';
+          break;
+      }
+      final String sign = e.type == EntryType.income ? '+' : (e.type == EntryType.expense ? '-' : '');
+      out.add(
+        SearchDoc(
+          module: SearchModule.ledger,
+          title: title,
+          body: <String>[if (cat != null) cat.name, if (e.tags.isNotEmpty) e.tags.join(' '), e.note].join(' '),
+          meta:
+              '${store.bookNameOf(e.bookId)} · $kind $sign${L.money(e.amountCents)} · '
+              '${L.dayShort(e.time)} ${L.time(e.time)}',
+          time: e.time,
+          detail: <String>[
+            '$kind $sign${L.money(e.amountCents)}',
+            if (cat != null) '分类：${cat.name}',
+            '账本：${store.bookNameOf(e.bookId)}',
+            '时间：${L.dayLabel(e.time)} ${L.time(e.time)}',
+            if (e.tags.isNotEmpty) '标签：${e.tags.join('、')}',
+            if (e.note.trim().isNotEmpty) '备注：${e.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  static void _collectFocus(List<SearchDoc> out) {
+    for (final FocusSession s in FocusStore.instance.sessions) {
+      final String subject = focusSubjectLabel(s.subject);
+      out.add(
+        SearchDoc(
+          module: SearchModule.focus,
+          title: '$subject · ${s.minutes} 分钟',
+          body: s.note,
+          meta: '${L.dayLabel(s.startedAt)} ${L.time(s.startedAt)}',
+          time: s.startedAt,
+          detail: <String>[
+            '科目：$subject',
+            '时长：${s.minutes} 分钟',
+            '开始：${L.dayLabel(s.startedAt)} ${L.time(s.startedAt)}',
+            if (s.note.trim().isNotEmpty) '备注：${s.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  static void _collectWork(List<SearchDoc> out) {
+    final WorkStore store = WorkStore.instance;
+    for (final WorkShift s in store.shifts) {
+      final int minutes = WorkEngine.minutesOf(s);
+      final int pay = WorkEngine.payCents(s, overtimePercent: store.settings.overtimePercent);
+      final String title = s.note.trim().isEmpty
+          ? '${shiftKindLabel(s.kind)} · ${WorkEngine.durationText(minutes)}'
+          : s.note.trim();
+      out.add(
+        SearchDoc(
+          module: SearchModule.work,
+          title: title,
+          body: s.note,
+          meta: '${L.dayShort(s.day)} ${WorkEngine.spanText(s)} · ${L.money(pay)}',
+          time: s.day.add(Duration(minutes: s.startMinute)),
+          detail: <String>[
+            '日期：${L.dayLabel(s.day)}',
+            '时段：${WorkEngine.spanText(s)}',
+            '时长：${WorkEngine.durationText(minutes)}（休息 ${s.breakMinutes} 分钟）',
+            '类型：${shiftKindLabel(s.kind)}',
+            '时薪：${L.money(s.hourlyCents)}',
+            '工资：${L.money(pay)}',
+            if (s.note.trim().isNotEmpty) '备注：${s.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  static void _collectFit(List<SearchDoc> out) {
+    for (final WeightRecord w in FitStore.instance.weights) {
+      out.add(
+        SearchDoc(
+          module: SearchModule.fit,
+          title: '体重 ${_kg(w.tenthKg)}',
+          body: w.note,
+          meta: '${L.dayShort(w.day)} · 称重',
+          time: w.day,
+          detail: <String>[
+            '体重：${_kg(w.tenthKg)}',
+            '日期：${L.dayLabel(w.day)}',
+            if (w.note.trim().isNotEmpty) '备注：${w.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+    for (final WorkoutRecord t in FitStore.instance.workouts) {
+      out.add(
+        SearchDoc(
+          module: SearchModule.fit,
+          title: t.name,
+          body: t.note,
+          meta: '${L.dayShort(t.day)} · ${_setsText(t)}',
+          time: t.day,
+          detail: <String>[
+            t.name,
+            _setsText(t),
+            if (t.minutes > 0) '用时：${t.minutes} 分钟',
+            if (t.weightTenthKg > 0) '单组重量：${_kg(t.weightTenthKg)} · 总容量 ${_kg(t.volumeTenthKg)}',
+            if (t.note.trim().isNotEmpty) '备注：${t.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  static void _collectCountdown(List<SearchDoc> out) {
+    final CountdownStore store = CountdownStore.instance;
+    for (final CountdownEvent e in store.allEvents) {
+      final DateTime target = e.target;
+      final String dayText = CountdownEngine.sameDay(target, DateTime.now())
+          ? '今天'
+          : '${CountdownEngine.dateTextOf(target)}（${CountdownEngine.weekdayLabel(target)}）';
+      out.add(
+        SearchDoc(
+          module: SearchModule.countdown,
+          title: e.title,
+          body: <String>[e.note, if (e.archived) '已归档'].join(' '),
+          meta: '$dayText${e.hasTime ? ' ${CountdownEngine.timeText(target)}' : ''}',
+          time: target,
+          detail: <String>[
+            if (e.mode == CountdownMode.countdown) '目标：$dayText' else '起始：$dayText',
+            if (e.hasTime) '时刻：${CountdownEngine.timeText(target)}',
+            if (e.repeating) '重复：每年',
+            if (e.archived) '状态：已归档',
+            if (e.note.trim().isNotEmpty) '备注：${e.note.trim()}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  static void _collectMistake(List<SearchDoc> out) {
+    final DateTime now = DateTime.now();
+    for (final MistakeItem item in MistakeStore.instance.allItems) {
+      final String status = MistakeEngine.statusText(item, now);
+      final String title = item.title.trim().isEmpty ? '未命名错题' : item.title.trim();
+      out.add(
+        SearchDoc(
+          module: SearchModule.mistake,
+          title: title,
+          body: <String>[item.question, item.answerText, item.note, item.tags.join(' '), item.cause.label].join(' '),
+          meta: <String>[
+            if (item.subject.trim().isNotEmpty) item.subject.trim(),
+            if (item.chapter.trim().isNotEmpty) item.chapter.trim(),
+            item.cause.label,
+            status,
+          ].join(' · '),
+          time: item.createdAt,
+          detail: <String>[
+            if (item.subject.trim().isNotEmpty || item.chapter.trim().isNotEmpty)
+              '归类：${<String>[item.subject.trim(), item.chapter.trim()].where((String e) => e.isNotEmpty).join(' · ')}',
+            '错因：${item.cause.label}',
+            '状态：$status',
+            if (item.tags.isNotEmpty) '标签：${item.tags.join('、')}',
+            if (item.question.trim().isNotEmpty) '题干：${item.question.trim()}',
+            if (item.answerText.trim().isNotEmpty) '答案：${item.answerText.trim()}',
+            if (item.note.trim().isNotEmpty) '复盘：${item.note.trim()}',
+            '录入：${L.dayLabel(item.createdAt)} ${L.time(item.createdAt)}',
+          ].join('\n'),
+        ),
+      );
+    }
+  }
+
+  // ---------- 今日复盘 ----------
+
+  /// 当天汇总 + 时间线；[day] 只取年月日，测试可直接传固定日期
+  static TodaySnapshot today({DateTime? day}) {
+    final DateTime now = day ?? DateTime.now();
+    final DateTime start = DateTime(now.year, now.month, now.day);
+    final DateTime end = start.add(const Duration(days: 1));
+    bool inDay(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+
+    final List<TodayEntry> entries = <TodayEntry>[];
+
+    // 专注
+    int focusMinutes = 0;
+    for (final FocusSession s in FocusStore.instance.sessions) {
+      if (!inDay(s.startedAt)) continue;
+      focusMinutes += s.minutes;
+      entries.add(
+        TodayEntry(
+          module: SearchModule.focus,
+          text: '专注 ${s.minutes} 分钟 · ${focusSubjectLabel(s.subject)}',
+          meta: s.note.trim(),
+          time: s.startedAt,
+          amountText: '${s.minutes} 分钟',
+        ),
+      );
+    }
+
+    // 记账（当前账本，与记账页同口径）
+    final LedgerStore ledger = LedgerStore.instance;
+    int expenseCents = 0;
+    int incomeCents = 0;
+    for (final LedgerEntry e in ledger.entries) {
+      if (!inDay(e.time)) continue;
+      if (e.type == EntryType.expense) expenseCents += e.amountCents;
+      if (e.type == EntryType.income) incomeCents += e.amountCents;
+      final LedgerCategory? cat = ledger.categoryById(e.categoryId);
+      final String kind = e.type == EntryType.income ? '收入' : (e.type == EntryType.expense ? '支出' : '转账');
+      final String sign = e.type == EntryType.income ? '+' : (e.type == EntryType.expense ? '-' : '');
+      entries.add(
+        TodayEntry(
+          module: SearchModule.ledger,
+          text: e.note.trim().isEmpty ? (cat?.name ?? kind) : e.note.trim(),
+          meta: '$kind${cat != null && e.note.trim().isNotEmpty ? ' · ${cat.name}' : ''}',
+          time: e.time,
+          amountText: '$sign${L.money(e.amountCents)}',
+          good: e.type == EntryType.income,
+        ),
+      );
+    }
+
+    // 工时
+    int workMinutes = 0;
+    int workPay = 0;
+    for (final WorkShift s in WorkStore.instance.shifts) {
+      if (!inDay(s.day)) continue;
+      final int m = WorkEngine.minutesOf(s);
+      final int pay = WorkEngine.payCents(s, overtimePercent: WorkStore.instance.settings.overtimePercent);
+      workMinutes += m;
+      workPay += pay;
+      entries.add(
+        TodayEntry(
+          module: SearchModule.work,
+          text: '上班 ${WorkEngine.spanText(s)}${s.note.trim().isEmpty ? '' : ' · ${s.note.trim()}'}',
+          meta: '${shiftKindLabel(s.kind)} · ${WorkEngine.durationText(m)}',
+          time: s.day.add(Duration(minutes: s.startMinute)),
+          amountText: L.money(pay),
+        ),
+      );
+    }
+
+    // 体重与训练
+    int workoutSets = 0;
+    String weightText = '';
+    for (final WeightRecord w in FitStore.instance.weights) {
+      if (!inDay(w.day)) continue;
+      weightText = _kg(w.tenthKg);
+      entries.add(TodayEntry(module: SearchModule.fit, text: '称重 ${_kg(w.tenthKg)}', meta: w.note.trim(), time: w.day));
+    }
+    for (final WorkoutRecord t in FitStore.instance.workouts) {
+      if (!inDay(t.day)) continue;
+      workoutSets += t.sets;
+      entries.add(TodayEntry(module: SearchModule.fit, text: t.name, meta: _setsText(t), time: t.day));
+    }
+
+    // 便签：今天写的 / 今天完成或到期的待办
+    int todoDone = 0;
+    int todoOpen = 0;
+    for (final MemoItem item in MemoStore.instance.activeItems) {
+      if (item.kind == MemoKind.todo) {
+        if (item.done && item.doneAt != null && inDay(item.doneAt!)) {
+          todoDone++;
+          entries.add(
+            TodayEntry(
+              module: SearchModule.memo,
+              text: '完成待办：${item.text.trim()}',
+              meta: '待办',
+              time: item.doneAt,
+              good: true,
+            ),
+          );
+        } else if (!item.done && item.dueAt != null && item.dueAt!.isBefore(end)) {
+          todoOpen++;
+          entries.add(
+            TodayEntry(module: SearchModule.memo, text: '待办到期：${item.text.trim()}', meta: '待办', time: item.dueAt),
+          );
+        }
+      }
+      if (inDay(item.createdAt) && item.kind != MemoKind.todo) {
+        entries.add(
+          TodayEntry(
+            module: SearchModule.memo,
+            text: '${item.kind.label}：${item.displayTitle}',
+            meta: '',
+            time: item.createdAt,
+          ),
+        );
+      }
+    }
+
+    // 错题本：今天录的、今天重做的；到期数按此刻算
+    int mistakeAdded = 0;
+    int mistakeReviewed = 0;
+    int mistakeKnown = 0;
+    final MistakeStore mistakes = MistakeStore.instance;
+    for (final MistakeItem item in mistakes.allItems) {
+      if (!inDay(item.createdAt)) continue;
+      mistakeAdded++;
+      entries.add(
+        TodayEntry(
+          module: SearchModule.mistake,
+          text: '录入错题：${item.title.trim().isEmpty ? '未命名错题' : item.title.trim()}',
+          meta: <String>[if (item.subject.trim().isNotEmpty) item.subject.trim(), item.cause.shortLabel].join(' · '),
+          time: item.createdAt,
+        ),
+      );
+    }
+    for (final ReviewLog log in mistakes.logs) {
+      if (!inDay(log.at)) continue;
+      mistakeReviewed++;
+      if (log.known) mistakeKnown++;
+      final MistakeItem? item = mistakes.itemById(log.itemId);
+      entries.add(
+        TodayEntry(
+          module: SearchModule.mistake,
+          text: '重做错题：${item == null || item.title.trim().isEmpty ? '已删除的题' : item.title.trim()}',
+          meta: log.known ? '会了' : '还错',
+          time: log.at,
+          good: log.known,
+        ),
+      );
+    }
+    final int mistakeDue = mistakes.due(now: now).length;
+
+    // 倒计时：今天正好是目标日 / 纪念日
+    for (final CountdownEvent e in CountdownStore.instance.allEvents) {
+      if (e.archived) continue;
+      if (!CountdownEngine.sameDay(e.target, start)) continue;
+      entries.add(
+        TodayEntry(
+          module: SearchModule.countdown,
+          text: e.title,
+          meta: e.mode == CountdownMode.countdown ? '今天到点' : '今天是纪念日',
+          time: DateTime(start.year, start.month, start.day, e.hasTime ? e.remindHour : 0),
+          good: true,
+        ),
+      );
+    }
+
+    entries.sort((TodayEntry a, TodayEntry b) {
+      final DateTime? ta = a.time;
+      final DateTime? tb = b.time;
+      if (ta == null && tb == null) return 0;
+      if (ta == null) return 1;
+      if (tb == null) return -1;
+      return ta.compareTo(tb);
+    });
+
+    return TodaySnapshot(
+      day: start,
+      focusMinutes: focusMinutes,
+      expenseCents: expenseCents,
+      incomeCents: incomeCents,
+      workMinutes: workMinutes,
+      workPayCents: workPay,
+      workoutSets: workoutSets,
+      weightText: weightText,
+      todoDone: todoDone,
+      todoOpen: todoOpen,
+      mistakeAdded: mistakeAdded,
+      mistakeDue: mistakeDue,
+      mistakeReviewed: mistakeReviewed,
+      mistakeKnown: mistakeKnown,
+      entries: entries,
+    );
+  }
+
+  static String _kg(int tenthKg) => '${(tenthKg / 10).toStringAsFixed(1)} kg';
+
+  static String _setsText(WorkoutRecord t) {
+    final String sets = '${t.sets} 组 × ${t.reps} 次';
+    if (t.weightTenthKg <= 0) return '$sets（自重）';
+    return '$sets · ${_kg(t.weightTenthKg)}';
+  }
+}

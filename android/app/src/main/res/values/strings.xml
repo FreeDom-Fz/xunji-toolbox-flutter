@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_expense">记支出</string>
+    <string name="shortcut_income">记收入</string>
+    <string name="shortcut_month">本月账单</string>
+    <string name="countdown_widget_1_desc">1×1 小组件：显示最近的一条倒计时</string>
+    <string name="countdown_widget_2_desc">2×2 小组件：显示最近的三条倒计时</string>
+    <string name="countdown_widget_4_desc">4×2 小组件：显示最近五条倒计时</string>
+    <string name="countdown_alarm_label">倒计时提醒</string>
+</resources>

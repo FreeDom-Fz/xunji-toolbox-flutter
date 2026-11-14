@@ -1,0 +1,94 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'data/tree_repository.dart';
+import 'focus/focus_router.dart';
+import 'focus/services/focus_native.dart';
+import 'ledger/data/ledger_store.dart';
+import 'ledger/ledger_router.dart';
+import 'ledger/services/ledger_native.dart';
+import 'mistake/data/mistake_store.dart';
+import 'mistake/mistake_router.dart';
+import 'mistake/services/mistake_native.dart';
+import 'mistake/services/mistake_reminder.dart';
+import 'pages/main_page.dart';
+import 'theme/app_theme.dart';
+import 'theme/seed_store.dart';
+import 'theme/theme_store.dart';
+
+/// 全局导航键：桌面快捷方式（记收入 / 记支出 / 本月账单）要把对应页面直接压上来
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await ThemeStore.instance.load();
+  await SeedStore.instance.load();
+  await TreeRepository.instance.init();
+  // 快捷方式与账本锁都要先知道账本状态，冷启动时读一次
+  await LedgerStore.instance.load();
+  // 错题本：首页、全局搜索、今日复盘、复习提醒都要用到题库
+  await MistakeStore.instance.load();
+  await MistakeReminder.sync(MistakeStore.instance);
+  runApp(const XunjiApp());
+
+  // 运行中再点快捷方式：MainActivity 的 onNewIntent 会从这里转发过来
+  LedgerNative.listenShortcut((String shortcut) {
+    LedgerRouter.openFromShortcut(appNavigatorKey.currentState, shortcut);
+  });
+  // 番茄到点提醒被点开：冷启动与运行中都直接落到专注页，不先回首页
+  FocusNative.listenOpenFocus(() {
+    FocusRouter.openFromRoot(appNavigatorKey);
+  });
+  // 错题复习提醒被点开：直达「重做」，不用先回首页再找入口
+  MistakeNative.listenOpen(() {
+    MistakeBookRouter.openReviewFromRoot(appNavigatorKey);
+  });
+  // 冷启动带进来的快捷方式：等首帧渲染完再压路由，避免导航器尚未就绪
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    final String? shortcut = await LedgerNative.takePendingShortcut();
+    if (shortcut != null) {
+      LedgerRouter.openFromShortcut(appNavigatorKey.currentState, shortcut);
+    }
+    if (await FocusNative.takePendingOpen()) {
+      await FocusRouter.openFromRoot(appNavigatorKey);
+    }
+    if (await MistakeNative.takePendingOpen()) {
+      await MistakeBookRouter.openReviewFromRoot(appNavigatorKey);
+    }
+  });
+}
+
+class XunjiApp extends StatelessWidget {
+  const XunjiApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // 外观档位与种子色任一变化，整套 ThemeData 都重新派生 —— 换种子是全站换色
+    return ListenableBuilder(
+      listenable: Listenable.merge([ThemeStore.instance.mode, SeedStore.instance.seed]),
+      builder: (context, _) {
+        final Color seed = SeedStore.instance.seed.value;
+        return MaterialApp(
+          title: '寻烬工具箱',
+          debugShowCheckedModeBanner: false,
+          theme: buildAppTheme(AppPalette.fromSeed(seed, Brightness.light), Brightness.light),
+          darkTheme: buildAppTheme(AppPalette.fromSeed(seed, Brightness.dark), Brightness.dark),
+          themeMode: ThemeStore.instance.mode.value,
+          // 全站中文：选区工具条装不下时那个折叠按钮、系统弹层文案都取这套 delegate
+          locale: const Locale('zh', 'CN'),
+          supportedLocales: const [Locale('zh', 'CN')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          // 换肤本身由 MainPage 的圆形裁剪完成；这里禁用主题自带的渐变，
+          // 保证提交那一刻配色是瞬间切换的，扩散铺满后不会再多一段 200ms 的补渐变
+          themeAnimationDuration: Duration.zero,
+          navigatorKey: appNavigatorKey,
+          home: const MainPage(),
+        );
+      },
+    );
+  }
+}

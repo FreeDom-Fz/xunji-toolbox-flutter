@@ -1,0 +1,154 @@
+import 'package:flutter/material.dart';
+
+/// 全局搜索与今日复盘共用的模型
+///
+/// 这两个页面是「横切」的：只读八个模块已有的 store，不接管它们的写入，
+/// 所以这里只有「一条可搜的索引」和「今天的一条流水」两种轻量结构，
+/// 不复制任何模块自己的业务模型。
+
+/// 九个模块（搜索结果的来源标签）
+enum SearchModule { cognition, memo, ledger, focus, work, fit, countdown, calc, mistake }
+
+extension SearchModuleX on SearchModule {
+  String get label {
+    switch (this) {
+      case SearchModule.cognition:
+        return '认知树';
+      case SearchModule.memo:
+        return '极简便签';
+      case SearchModule.ledger:
+        return '记账';
+      case SearchModule.focus:
+        return '学习专注';
+      case SearchModule.work:
+        return '工时与工资';
+      case SearchModule.fit:
+        return '体重与训练';
+      case SearchModule.countdown:
+        return '倒计时与纪念日';
+      case SearchModule.calc:
+        return '计算器';
+      case SearchModule.mistake:
+        return '错题本';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case SearchModule.cognition:
+        return Icons.account_tree_rounded;
+      case SearchModule.memo:
+        return Icons.edit_note_rounded;
+      case SearchModule.ledger:
+        return Icons.receipt_long_rounded;
+      case SearchModule.focus:
+        return Icons.timer_rounded;
+      case SearchModule.work:
+        return Icons.engineering_rounded;
+      case SearchModule.fit:
+        return Icons.monitor_weight_rounded;
+      case SearchModule.countdown:
+        return Icons.event_note_rounded;
+      case SearchModule.calc:
+        return Icons.calculate_rounded;
+      case SearchModule.mistake:
+        return Icons.menu_book_rounded;
+    }
+  }
+}
+
+/// 索引里的一条：标题用于显示与优先命中，正文参与匹配，meta 是模块内的附加信息
+@immutable
+class SearchDoc {
+  const SearchDoc({
+    required this.module,
+    required this.title,
+    this.body = '',
+    this.meta = '',
+    this.time,
+    this.detail = '',
+  });
+
+  final SearchModule module;
+  final String title;
+  final String body;
+
+  /// 列表右侧那行灰字（时间、金额、所属账本这类）
+  final String meta;
+  final DateTime? time;
+
+  /// 详情弹层里的完整正文（缺省用 body）
+  final String detail;
+
+  String get plainDetail => detail.trim().isEmpty ? body : detail;
+}
+
+/// 今日时间线上的一条
+@immutable
+class TodayEntry {
+  const TodayEntry({
+    required this.module,
+    required this.text,
+    this.meta = '',
+    this.time,
+    this.amountText = '',
+    this.good = false,
+  });
+
+  final SearchModule module;
+  final String text;
+  final String meta;
+  final DateTime? time;
+
+  /// 金额 / 时长这类右对齐的数字，空串表示不显示
+  final String amountText;
+
+  /// 收入、完成待办这类正向事件用绿色（这里只给页面一个标记，颜色由页面决定）
+  final bool good;
+}
+
+/// 今日复盘的一份快照
+@immutable
+class TodaySnapshot {
+  const TodaySnapshot({
+    required this.day,
+    required this.focusMinutes,
+    required this.expenseCents,
+    required this.incomeCents,
+    required this.workMinutes,
+    required this.workPayCents,
+    required this.workoutSets,
+    required this.weightText,
+    required this.todoDone,
+    required this.todoOpen,
+    this.mistakeAdded = 0,
+    this.mistakeDue = 0,
+    this.mistakeReviewed = 0,
+    this.mistakeKnown = 0,
+    required this.entries,
+  });
+
+  final DateTime day;
+  final int focusMinutes;
+  final int expenseCents;
+  final int incomeCents;
+  final int workMinutes;
+  final int workPayCents;
+  final int workoutSets;
+
+  /// 今天称重的读数（如「60.4 kg」），没称就是空串
+  final String weightText;
+
+  final int todoDone;
+  final int todoOpen;
+
+  /// 错题本：今天新录 / 当前到期 / 今天重做次数 / 其中「会了」的次数
+  final int mistakeAdded;
+  final int mistakeDue;
+  final int mistakeReviewed;
+  final int mistakeKnown;
+
+  final List<TodayEntry> entries;
+
+  bool get isEmpty => entries.isEmpty;
+}
