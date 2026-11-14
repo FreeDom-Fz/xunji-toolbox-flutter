@@ -94,10 +94,15 @@ class BackupDraft {
     final Archive archive = Archive();
     archive.addFile(ArchiveFile('manifest.json', manifest.length, manifest));
     for (final BackupArchiveImage image in noteImages) {
-      archive.addFile(ArchiveFile('notes/${image.name}', image.bytes.length, image.bytes));
+      // 大图通常是 JPEG / PNG，本身已压缩，再 deflate 只会白烧 CPU；小图仍压，避免无谓膨胀。
+      final ArchiveFile entry = ArchiveFile('notes/${image.name}', image.bytes.length, image.bytes)
+        ..compress = image.bytes.length < 4096;
+      archive.addFile(entry);
     }
     for (final BackupArchiveImage image in mistakeImages) {
-      archive.addFile(ArchiveFile('mistakes/${image.name}', image.bytes.length, image.bytes));
+      final ArchiveFile entry = ArchiveFile('mistakes/${image.name}', image.bytes.length, image.bytes)
+        ..compress = image.bytes.length < 4096;
+      archive.addFile(entry);
     }
     final List<int>? encoded = ZipEncoder().encode(archive);
     if (encoded == null || encoded.isEmpty) {
@@ -262,9 +267,32 @@ Future<BackupDraft> buildBackupDraft({
   DateTime? now,
 }) async {
   final SharedPreferences prefs = preferences ?? await SharedPreferences.getInstance();
-  final Map<String, dynamic> captured = <String, dynamic>{};
+  final Map<String, Object?> values = <String, Object?>{};
   for (final String key in kBackupPrefKeys) {
     final Object? value = prefs.get(key);
+    if (value != null) values[key] = value;
+  }
+  return buildBackupDraftFromValues(
+    noteImagesDir: noteImagesDir,
+    mistakeImagesDir: mistakeImagesDir,
+    values: values,
+    now: now,
+  );
+}
+
+/// 从已经取出的 prefs 原始值构建草稿。
+///
+/// 这个入口不碰 [SharedPreferences]，只依赖可跨 isolate 传递的 Map，
+/// 导出与恢复前快照因此可以把图片读取、JSON 计数、zip 与加密放到后台。
+Future<BackupDraft> buildBackupDraftFromValues({
+  required String noteImagesDir,
+  required String mistakeImagesDir,
+  required Map<String, Object?> values,
+  DateTime? now,
+}) async {
+  final Map<String, dynamic> captured = <String, dynamic>{};
+  for (final String key in kBackupPrefKeys) {
+    final Object? value = values[key];
     if (value == null) continue;
     captured[key] = _encodePref(value);
   }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,17 @@ class BackupService {
   BackupService._();
 
   static Future<BackupDraft> captureDraft({DateTime? now}) async {
+    final Map<String, Object?> inputs = await _captureInputs(now: now);
+    return buildBackupDraftFromValues(
+      noteImagesDir: inputs['noteImagesDir'] as String,
+      mistakeImagesDir: inputs['mistakeImagesDir'] as String,
+      values: Map<String, Object?>.from(inputs['prefs'] as Map),
+      now: DateTime.parse(inputs['createdAt'] as String),
+    );
+  }
+
+  /// 取出导出所需的目录与 prefs 原始值，不在这里做图片读取、压缩或加密。
+  static Future<Map<String, Object?>> _captureInputs({DateTime? now}) async {
     final String? notesDir = await TransferService.noteImagesDir();
     final String? mistakeDir = await MistakeNative.imagesDir();
     if (notesDir == null || notesDir.isEmpty) {
@@ -31,14 +43,30 @@ class BackupService {
     }
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.reload();
-    return buildBackupDraft(noteImagesDir: notesDir, mistakeImagesDir: mistakeDir, preferences: prefs, now: now);
+    final Map<String, Object?> values = <String, Object?>{};
+    for (final String key in kBackupPrefKeys) {
+      final Object? value = prefs.get(key);
+      if (value != null) values[key] = value;
+    }
+    return <String, Object?>{
+      'noteImagesDir': notesDir,
+      'mistakeImagesDir': mistakeDir,
+      'prefs': values,
+      'createdAt': (now ?? DateTime.now()).toIso8601String(),
+    };
   }
 
   /// 生成加密备份并放到缓存目录；返回文件路径与体积。分享由页面决定。
+  ///
+  /// 图片读取、JSON 计数、zip、PBKDF2 与 AES-GCM 全部在后台 isolate 执行，
+  /// UI isolate 只负责最后写文件与更新页面，避免大备份把界面冻住。
   static Future<BackupExportResult> export({required String password, DateTime? now}) async {
-    final BackupDraft draft = await captureDraft(now: now);
-    final Uint8List zip = draft.toZipBytes();
-    final Uint8List encrypted = BackupCrypto.encrypt(zip, password: password);
+    final Map<String, Object?> inputs = await _captureInputs(now: now);
+    final Map<String, Object?> packed = await Isolate.run(() => _packBackupInIsolate(inputs, password));
+    _throwIfPackedError(packed);
+
+    final Uint8List encrypted = packed['bytes'] as Uint8List;
+    final DateTime createdAt = DateTime.parse(packed['createdAt'] as String);
     final String? cache = await TransferService.cacheDir();
     if (cache == null || cache.isEmpty) {
       throw BackupException('拿不到缓存目录，备份没地方落');
@@ -47,22 +75,22 @@ class BackupService {
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
-    final File file = File('${dir.path}${Platform.pathSeparator}${backupFileName(now ?? draft.createdAt)}');
+    final File file = File('${dir.path}${Platform.pathSeparator}${backupFileName(createdAt)}');
     await file.writeAsBytes(encrypted, flush: true);
 
     // 缓存文件只负责本次保存 / 分享；再留一份在本机备份目录，系统清缓存时不会丢。
     // 留档失败不阻断本次导出，页面会明确提示「本机留档没成功」。
     StoredBackup? stored;
     try {
-      stored = await BackupStore.save(encrypted, createdAt: draft.createdAt, auto: false);
+      stored = await BackupStore.save(encrypted, createdAt: createdAt, auto: false);
     } catch (_) {}
 
     return BackupExportResult(
       path: file.path,
       bytes: encrypted.length,
-      imageCount: draft.imageCount,
-      counts: draft.counts,
-      createdAt: draft.createdAt,
+      imageCount: (packed['imageCount'] as num?)?.toInt() ?? 0,
+      counts: _readIntMap(packed['counts']),
+      createdAt: createdAt,
       stored: stored,
     );
   }
@@ -73,20 +101,25 @@ class BackupService {
   /// 这里不立即清理旧快照：如果用户正在从某份本机快照恢复，先清理可能把那个
   /// 源文件删掉。页面会在恢复完成、源文件已读进内存后再统一 prune。
   static Future<StoredBackup> snapshotBeforeRestore({required String password, DateTime? now}) async {
-    final BackupDraft draft = await captureDraft(now: now);
-    final Uint8List encrypted = BackupCrypto.encrypt(draft.toZipBytes(), password: password);
-    return BackupStore.save(encrypted, createdAt: draft.createdAt, auto: true, pruneNow: false);
+    final Map<String, Object?> inputs = await _captureInputs(now: now);
+    final Map<String, Object?> packed = await Isolate.run(() => _packBackupInIsolate(inputs, password));
+    _throwIfPackedError(packed);
+    final Uint8List encrypted = packed['bytes'] as Uint8List;
+    final DateTime createdAt = DateTime.parse(packed['createdAt'] as String);
+    return BackupStore.save(encrypted, createdAt: createdAt, auto: true, pruneNow: false);
   }
 
-  /// 读一个 .xbk 并解密解压；任何一步失败都不碰现有数据
+  /// 读一个 .xbk 并解密解压；任何一步失败都不碰现有数据。
+  /// 解密、解压与 manifest 迁移都在后台 isolate 执行。
   static Future<BackupSnapshot> open({required String path, required String password}) async {
     final File file = File(path);
     if (!await file.exists()) {
       throw BackupException('文件不见了，可能被移走了');
     }
     final Uint8List bytes = await file.readAsBytes();
-    final Uint8List plain = BackupCrypto.decrypt(bytes, password: password);
-    return BackupSnapshot.fromZipBytes(plain);
+    final Map<String, Object?> decoded = await Isolate.run(() => _openBackupInIsolate(bytes, password));
+    _throwIfPackedError(decoded);
+    return _snapshotFromPacked(decoded);
   }
 
   /// 把解密后的快照写回本机。
@@ -144,14 +177,14 @@ class BackupService {
         final Directory notes = Directory(notesDir!);
         if (!await notes.exists()) await notes.create(recursive: true);
         for (final BackupArchiveImage image in snapshot.noteImages) {
-          await File('${notes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+          await File('${notes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes);
         }
       }
       if (restoreMistakes) {
         final Directory mistakes = Directory(mistakesDir!);
         if (!await mistakes.exists()) await mistakes.create(recursive: true);
         for (final BackupArchiveImage image in snapshot.mistakeImages) {
-          await File('${mistakes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+          await File('${mistakes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes);
         }
       }
 
@@ -286,6 +319,120 @@ class BackupService {
       _rewriteNodeList(node['children'], notesDir);
     }
   }
+}
+
+Future<Map<String, Object?>> _packBackupInIsolate(Map<String, Object?> inputs, String password) async {
+  try {
+    final String notesDir = inputs['noteImagesDir'] as String;
+    final String mistakeDir = inputs['mistakeImagesDir'] as String;
+    final DateTime createdAt = DateTime.parse(inputs['createdAt'] as String);
+    final Map<String, Object?> values = Map<String, Object?>.from(inputs['prefs'] as Map);
+    final BackupDraft draft = await buildBackupDraftFromValues(
+      noteImagesDir: notesDir,
+      mistakeImagesDir: mistakeDir,
+      values: values,
+      now: createdAt,
+    );
+    final Uint8List encrypted = BackupCrypto.encrypt(draft.toZipBytes(), password: password);
+    return <String, Object?>{
+      'ok': true,
+      'bytes': encrypted,
+      'counts': draft.counts,
+      'imageCount': draft.imageCount,
+      'createdAt': draft.createdAt.toIso8601String(),
+    };
+  } catch (error) {
+    return _packedError(error);
+  }
+}
+
+Map<String, Object?> _openBackupInIsolate(Uint8List bytes, String password) {
+  try {
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(BackupCrypto.decrypt(bytes, password: password));
+    return <String, Object?>{
+      'ok': true,
+      'createdAt': snapshot.createdAt.toIso8601String(),
+      'prefs': snapshot.prefs,
+      'counts': snapshot.counts,
+      'moduleCounts': snapshot.moduleCounts,
+      'sourceVersion': snapshot.sourceVersion,
+      'formatVersion': snapshot.formatVersion,
+      'missingNoteImages': snapshot.missingNoteImages,
+      'compressedBytes': snapshot.compressedBytes,
+      'noteImages': <Map<String, Object?>>[
+        for (final BackupArchiveImage image in snapshot.noteImages)
+          <String, Object?>{'name': image.name, 'bytes': image.bytes},
+      ],
+      'mistakeImages': <Map<String, Object?>>[
+        for (final BackupArchiveImage image in snapshot.mistakeImages)
+          <String, Object?>{'name': image.name, 'bytes': image.bytes},
+      ],
+    };
+  } catch (error) {
+    return _packedError(error);
+  }
+}
+
+Map<String, Object?> _packedError(Object error) {
+  return <String, Object?>{
+    'ok': false,
+    'kind': error is BackupCryptoException ? 'crypto' : 'backup',
+    'code': error is BackupCryptoException ? error.code.index : null,
+    'message': error.toString(),
+  };
+}
+
+void _throwIfPackedError(Map<String, Object?> data) {
+  if (data['ok'] != false) return;
+  final String message = (data['message'] as String?) ?? '备份处理失败';
+  if (data['kind'] == 'crypto') {
+    final Object? rawCode = data['code'];
+    final BackupCryptoError code = rawCode is int && rawCode >= 0 && rawCode < BackupCryptoError.values.length
+        ? BackupCryptoError.values[rawCode]
+        : BackupCryptoError.wrongPasswordOrCorrupt;
+    throw BackupCryptoException(code, message);
+  }
+  throw BackupException(message);
+}
+
+BackupSnapshot _snapshotFromPacked(Map<String, Object?> data) {
+  return BackupSnapshot(
+    createdAt: DateTime.parse(data['createdAt'] as String),
+    prefs: Map<String, dynamic>.from(data['prefs'] as Map),
+    noteImages: _readPackedImages(data['noteImages']),
+    mistakeImages: _readPackedImages(data['mistakeImages']),
+    counts: _readIntMap(data['counts']),
+    moduleCounts: _readIntMap(data['moduleCounts']),
+    sourceVersion: (data['sourceVersion'] as num).toInt(),
+    formatVersion: (data['formatVersion'] as num).toInt(),
+    missingNoteImages: (data['missingNoteImages'] as num).toInt(),
+    compressedBytes: (data['compressedBytes'] as num).toInt(),
+  );
+}
+
+List<BackupArchiveImage> _readPackedImages(Object? raw) {
+  final List<BackupArchiveImage> result = <BackupArchiveImage>[];
+  if (raw is! List) return result;
+  for (final Object? item in raw) {
+    if (item is! Map) continue;
+    final Object? name = item['name'];
+    final Object? bytes = item['bytes'];
+    if (name is String && bytes is Uint8List) {
+      result.add(BackupArchiveImage(name: name, bytes: bytes));
+    }
+  }
+  return result;
+}
+
+Map<String, int> _readIntMap(Object? raw) {
+  final Map<String, int> result = <String, int>{};
+  if (raw is! Map) return result;
+  for (final MapEntry<Object?, Object?> entry in raw.entries) {
+    final Object? key = entry.key;
+    final Object? value = entry.value;
+    if (key is String && value is num) result[key] = value.toInt();
+  }
+  return result;
 }
 
 String backupFileName(DateTime at) {

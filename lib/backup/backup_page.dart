@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../countdown/data/countdown_store.dart';
@@ -35,6 +37,9 @@ enum _StoredAction { restore, save, share, lock, delete }
 
 class _BackupPageState extends State<BackupPage> {
   bool _busy = false;
+  String _busyLabel = '';
+  int _busySeconds = 0;
+  Timer? _busyTicker;
   List<StoredBackup> _stored = const <StoredBackup>[];
   BackupRetention _retention = BackupRetention.defaults;
 
@@ -42,6 +47,12 @@ class _BackupPageState extends State<BackupPage> {
   void initState() {
     super.initState();
     _loadStored();
+  }
+
+  @override
+  void dispose() {
+    _busyTicker?.cancel();
+    super.dispose();
   }
 
   @override
@@ -114,7 +125,12 @@ class _BackupPageState extends State<BackupPage> {
                             child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
                           ),
                           const SizedBox(width: 12),
-                          Text('正在处理，先别离开这一页', style: TextStyle(fontSize: 12.5, color: scheme.onSurface)),
+                          Text(
+                            _busyLabel.isEmpty
+                                ? '正在处理，先别离开这一页'
+                                : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
+                            style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+                          ),
                         ],
                       ),
                     ),
@@ -523,7 +539,15 @@ class _BackupPageState extends State<BackupPage> {
 
   Future<bool> _runBusy(String label, Future<void> Function() task) async {
     if (_busy) return false;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyLabel = label;
+      _busySeconds = 0;
+    });
+    _busyTicker?.cancel();
+    _busyTicker = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (mounted && _busy) setState(() => _busySeconds++);
+    });
     try {
       await task();
       return true;
@@ -531,7 +555,15 @@ class _BackupPageState extends State<BackupPage> {
       if (mounted) await _showError('$label没完成', _errorText(error));
       return false;
     } finally {
-      if (mounted) setState(() => _busy = false);
+      _busyTicker?.cancel();
+      _busyTicker = null;
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyLabel = '';
+          _busySeconds = 0;
+        });
+      }
     }
   }
 

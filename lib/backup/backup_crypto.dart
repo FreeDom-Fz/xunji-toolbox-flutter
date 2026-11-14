@@ -58,7 +58,10 @@ class BackupCrypto {
     final GCMBlockCipher cipher = GCMBlockCipher(AESEngine())
       ..init(true, AEADParameters(KeyParameter(key), tagBits, nonce, header));
     final Uint8List encrypted = cipher.process(plain);
-    return Uint8List.fromList(<int>[...header, ...encrypted]);
+    final Uint8List result = Uint8List(headerLength + encrypted.length);
+    result.setRange(0, headerLength, header);
+    result.setRange(headerLength, result.length, encrypted);
+    return result;
   }
 
   /// 加密文件字节 → 明文；口令不对 / 文件被改 / 版本不认识都抛异常
