@@ -1533,7 +1533,7 @@ test/backup_ui_test.dart                    # 1 → 2 项
 5. 恢复后回读：账本回到 195.24，0.99 那笔消失；主题仍是深色，未选的外观设置未被覆盖。选中写回与未选保持现状双向都成立。
 6. 恢复前快照生成后本机备份从 1 份变 2 份、2.21 MB；列表同时出现「恢复前快照 / 自动」与「手动备份」。
 
-截图在 `C:\Users\zjf08\AppData\Local\Temp\flutter_shots\`：`b38_scope_dialog.png`、`b38_scope_scrolled.png`、`b38_scope_empty.png`、`b38_only_ledger.png`、`b38_restore_done.png`、`b38_after_restore_ledger.png`、`b38_dark.png`、`b38_ledger_added2.png`。
+截图在 `C:\Users\zjf08\AppData\Local\Temp\flutter_shots\`：`b38_scope_dialog.png`、`b38_scope_scrolled.png`、`b38_scope_empty.png`、`b38_only_ledger.png`、`b38_restore_done.png`、`b38_after_restore_ledger.png`、`b38_dark.png`、`b38_ledger_added2.png`；最终包复验另有 `b38final_backup.png`（操作区新文案）与 `b38final_scope.png`（恢复预览滚动到外观设置与底部警告）。
 
 端上踩坑两条：
 
