@@ -144,6 +144,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('首页滚到底再换肤，扩散层不会从顶部起跳', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    final finder = find.byKey(const ValueKey<String>('home_scroll'), skipOffstage: false);
+    // 静止态只挂基础场景；目标场景在扩散半径 > 0 时才真正进入树
+    expect(finder, findsOneWidget);
+    final ScrollController base = tester.widget<SingleChildScrollView>(finder).controller!;
+
+    base.jumpTo(base.position.maxScrollExtent);
+    await tester.pump();
+    expect(base.offset, greaterThan(0));
+
+    await tester.tap(find.byType(ThemeButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final List<ScrollController> mid = tester
+        .widgetList<SingleChildScrollView>(finder)
+        .map((w) => w.controller!)
+        .toList();
+    expect(mid, hasLength(2), reason: '扩散时两层都应挂载');
+    for (final ScrollController c in mid) {
+      expect(c.offset, closeTo(base.offset, 0.5), reason: '扩散中两层都不能回到顶部');
+    }
+
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+    final List<ScrollController> end = tester
+        .widgetList<SingleChildScrollView>(finder)
+        .map((w) => w.controller!)
+        .toList();
+    expect(end, isNotEmpty);
+    for (final ScrollController c in end) {
+      expect(c.offset, greaterThan(0), reason: '主题提交后仍应停在底部');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('认知树主页能看到根层节点，并可进入文件夹', (tester) async {
     final repo = TreeRepository.instance;
     final treeId = repo.defaultTreeId;

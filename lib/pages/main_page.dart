@@ -40,6 +40,9 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   int _index = 0;
   bool _revealing = false;
 
+  /// 首页模块列表的滚动偏移。换肤时新旧两套场景共用这个值，避免扩散层从顶部起跳。
+  final ValueNotifier<double> _homeOffset = ValueNotifier<double>(0);
+
   /// 按钮自身的形态（true = 深色态 / 太阳）。点击瞬间就翻，不等主题提交。
   bool? _iconDarkOverride;
 
@@ -84,6 +87,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   @override
   void dispose() {
     SeedStore.instance.seed.removeListener(_onSeedChanged);
+    _homeOffset.dispose();
     _reveal.dispose();
     super.dispose();
   }
@@ -110,7 +114,14 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
           body: Stack(
             children: [
               Positioned.fill(
-                child: IndexedStack(index: _index, children: const [HomePage(), TodayPage(), MinePage()]),
+                child: IndexedStack(
+                  index: _index,
+                  children: [
+                    HomePage(homeOffset: _homeOffset),
+                    const TodayPage(),
+                    const MinePage(),
+                  ],
+                ),
               ),
               Positioned(
                 left: 0,

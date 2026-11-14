@@ -16,10 +16,66 @@ import 'cognition_tree_page.dart';
 ///
 /// 主题按钮不在这里画：换肤时它必须浮在圆形裁剪层之上，所以由 `MainPage` 摆在
 /// 同一位置（右边距 16、标题栏正中）。这里只留一个 44×44 的空位。
-class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+class HomePage extends StatefulWidget {
+  const HomePage({super.key, this.homeOffset});
+
+  /// 换肤时旧场景与新场景各有一份首页。两条滚动位置通过同一个 notifier 同步，
+  /// 否则扩散层会从顶部起跳，主题提交后再跳回原来的底部位置。
+  final ValueNotifier<double>? homeOffset;
 
   static const double themeButtonSlot = 44;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  late final ScrollController _scroll = ScrollController(initialScrollOffset: widget.homeOffset?.value ?? 0);
+  bool _applyingExternal = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.homeOffset?.addListener(_applyExternalOffset);
+    _scroll.addListener(_reportOffset);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.homeOffset != widget.homeOffset) {
+      oldWidget.homeOffset?.removeListener(_applyExternalOffset);
+      widget.homeOffset?.addListener(_applyExternalOffset);
+    }
+  }
+
+  void _reportOffset() {
+    if (_applyingExternal || widget.homeOffset == null) return;
+    final double value = _scroll.offset;
+    if ((widget.homeOffset!.value - value).abs() > 0.5) {
+      widget.homeOffset!.value = value;
+    }
+  }
+
+  void _applyExternalOffset() {
+    final ValueNotifier<double>? source = widget.homeOffset;
+    if (source == null || !mounted || !_scroll.hasClients) return;
+    final ScrollPosition position = _scroll.position;
+    if (!position.hasContentDimensions) return;
+    final double target = source.value.clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
+    if ((position.pixels - target).abs() < 0.5) return;
+    _applyingExternal = true;
+    _scroll.jumpTo(target);
+    _applyingExternal = false;
+  }
+
+  @override
+  void dispose() {
+    widget.homeOffset?.removeListener(_applyExternalOffset);
+    _scroll.removeListener(_reportOffset);
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +117,7 @@ class HomePage extends StatelessWidget {
                     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                     padding: EdgeInsets.zero,
                   ),
-                  const SizedBox(width: themeButtonSlot, height: themeButtonSlot),
+                  const SizedBox(width: HomePage.themeButtonSlot, height: HomePage.themeButtonSlot),
                 ],
               ),
             ),
@@ -69,6 +125,8 @@ class HomePage extends StatelessWidget {
           // 九张入口卡：窄屏或大字号下会撑不下，所以卡片区改为可滚动
           Expanded(
             child: SingleChildScrollView(
+              key: const ValueKey<String>('home_scroll'),
+              controller: _scroll,
               padding: const EdgeInsets.only(bottom: 100),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
