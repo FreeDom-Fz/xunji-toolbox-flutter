@@ -1601,7 +1601,7 @@ build39 按用户确认的顺序做两件事：先补记账 / 错题本 / 便签
 - 新增 `test/mistake_export_test.dart` 2 项：错题 CSV 带 BOM、固定列序、引号转义、图片只写文件名；错题 JSON 保留全部字段与重做日志。
 - 新增 `test/data_export_page_test.dart` 1 项：导出页显示四类模块、CSV / JSON 按钮 key 与明文说明；测试视口 600px 放不下第四张卡，先查前三张，`drag(ListView, Offset(0,-700))` 后查错题本与规则卡。
 - `test/search_test.dart` 新增「每条索引都带条目 id」1 项，并把页面测试改成点「打开这一条」后断言出现 `2026-11-14 12:30`，验证直达账本详情弹层。
-- 全量 `flutter test` **444 项通过**，`flutter analyze lib test` No issues found。日志 `C:\dev\test39_full2.log`、`C:\dev\analyze39_final.log`。
+- 全量 `flutter test` **444 项通过**，`flutter analyze lib test` No issues found。日志 `C:\dev\test39_final.log`、`C:\dev\analyze39_final.log`。
 - 端上（模拟器 1080×2400）从「我的 → 导出数据」逐个点了 8 个按钮，系统分享面板显示的文件名分别为 `寻烬-记账-20261114-1009.csv`、`寻烬-记账备份-20261114-1009.json`、`寻烬-便签-20261114-1011.csv`、`寻烬-便签备份-20261114-1011.json`、`寻烬-倒计时-20261114-1010.csv`、`寻烬-倒计时备份-20261114-1010.json`、`寻烬-错题本-20261114-1011.csv`、`寻烬-错题本备份-20261114-1011.json`。
 - 搜索直达端上验了三条：关键词 `2026` 命中账本后点「打开这一条」落到该笔详情（时间 2026-10-14 10:50、账户微信、备注拼多多单号）；同一关键词命中倒计时 Payday 后落到 `CountdownDetailPage`；关键词 `alarm` 命中便签 `alarmn55` 后落到 `MemoDetailPage`。当前模拟器里专注 / 工时 / 体重训练 / 错题为 0 条，这四类的点击路径由条目 id 测试与编译保证，未做无数据页面的端上点击。
 - 端上文件落在 App 私有 `cache/exports`，release 包不可 `run-as`，因此只核对了分享面板文件名与入口；BOM、列序、引号转义由单元测试钉住，未在 Excel / WPS 里二次打开。分享面板是系统 UI，导出动作本身没有新增原生通道。
