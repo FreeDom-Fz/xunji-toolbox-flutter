@@ -1459,6 +1459,7 @@ test/backup_ui_test.dart                      # 原有页面测试仍通过
 - `C:\dev\StudyAppFlutter` 已初始化为 git 仓库，首个基线提交 `cbcd00d`（`build37: 备份管理收口，重建备份页并建立版本基线`），标签 `build37`。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
+- `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
 - 每次发版额外用 `git archive` 在工程外留一份源码压缩包，目录 `C:\dev\StudyAppFlutter_snapshots`，防止本地 `.git` 损坏。
 - 回滚方式：`git restore --source=<commit> -- <path>`，或 `git checkout <commit> -- <path>`。未提交的现场不要用 `git reset --hard` 或 `git clean -fd` 清掉。
 

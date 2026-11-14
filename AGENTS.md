@@ -9,6 +9,7 @@
 - 每完成一个可编译、测试通过的小步，立即提交；不要攒到最后一次提交。
 - 发版构建通过后打标签：`build35`、`build36`、`build37` 这种格式。
 - 构建产物、APK、`.xbk`、签名文件、`key.properties` 不进版本库。
+- `.githooks/pre-commit` 已启用（`core.hooksPath=.githooks`）：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。不要用 `--no-verify` 绕过；确需大删代码时先拆成小步并说明理由。
 
 ## 2. 修改文件
 

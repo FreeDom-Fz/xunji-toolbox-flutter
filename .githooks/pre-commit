@@ -1,0 +1,29 @@
+#!/bin/sh
+# 阻止「整文件覆盖写入」把大文件截断后直接提交。
+# 规则：已跟踪的 .dart / .kt 文件，原行数 > 200，提交后行数少于原来的 60%，判定为疑似截断。
+
+fail=0
+
+for f in $(git diff --cached --name-only --diff-filter=M -- '*.dart' '*.kt'); do
+  old=$(git show "HEAD:$f" 2>/dev/null | awk 'END { print NR }')
+  new=$(git show ":$f" 2>/dev/null | awk 'END { print NR }')
+
+  case "$old" in
+    ''|*[!0-9]*) continue ;;
+  esac
+  case "$new" in
+    ''|*[!0-9]*) new=0 ;;
+  esac
+
+  if [ "$old" -gt 200 ] && [ "$new" -lt $((old * 6 / 10)) ]; then
+    echo "BLOCKED: possible truncation in $f ($old -> $new lines)." >&2
+    echo "Restore from HEAD, or split the edit into smaller changes." >&2
+    fail=1
+  fi
+done
+
+if [ "$fail" -ne 0 ]; then
+  exit 1
+fi
+
+exit 0
