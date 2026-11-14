@@ -1608,6 +1608,87 @@ build39 按用户确认的顺序做两件事：先补记账 / 错题本 / 便签
 
 build39 最终包：`75,617,511 B` / SHA256 `426B7B02A4B1DF8CEA409770FAADE2F1AAE3D0168BFD32F9179937A00ABA8B0F`，构建日志 `C:\dev\build39_final.log`。
 
+## 备份格式 v2 与旧备份迁移（build40）
+
+build40 把备份 manifest 从 v1 升到 v2，并补了一套接近上限数据量的往返测试。加密容器没有动：`BackupCrypto.version` 仍是 `1`，头结构仍是 `XJBK + version 1 B + kdf 1 B + iterations 4 B + salt 16 B + nonce 12 B`，头部继续作为 AES-256-GCM 的 AAD。容器版本决定怎么解密，manifest 版本决定解密后的 JSON 怎么读，两者分开演进。
+
+### 为什么升 v2
+
+v1 的 `manifest.counts` 用中文显示名做键：`账本`、`错题本`、`认知树`……恢复时直接按这些字符串取数。模块一旦改名、换文案或以后做多语言，旧备份的计数就会错位，甚至把「工时」的数算到「专注」上。
+
+v2 改成按模块 id 计数：
+
+```json
+"moduleCounts": {
+  "mistake": 1,
+  "ledger": 2,
+  "work": 0,
+  "focus": 0,
+  "fit": 0,
+  "memo": 0,
+  "tree": 1,
+  "countdown": 0,
+  "tax": 0
+}
+```
+
+九个 id 与 `kBackupModules` 一一对应，显示名只影响界面，不再参与持久化。
+
+### 常量与迁移器
+
+- `lib/backup/backup_format.dart` 只放 manifest 常量：`kBackupSchema = 'xunji-full-backup'`、`kBackupVersion = 2`、`kBackupMinVersion = 1`。
+- `lib/backup/backup_version.dart` 的 `BackupManifestMigrator.normalize` 负责版本判定和迁移，返回 `NormalizedBackupManifest`（`data`、`sourceVersion`、`formatVersion`、`moduleCounts`）。
+- `lib/backup/backup_exception.dart` 承载 `BackupException`，`backup_snapshot.dart` 继续 `export` 它，原来 `import backup_snapshot.dart` 的地方不用改 import。
+- `BackupModule.count` 改为接收 `Map<String, int>`，断开 `backup_modules.dart` 对 `backup_snapshot.dart` 的依赖，避免迁移器一进来就形成循环 import。
+
+迁移规则：
+
+| 输入 | 处理 |
+| --- | --- |
+| v1，带 `counts` | 按 `kBackupModules` 的 `countKey` 映射成模块 id；未知中文标签忽略 |
+| v1，无 `counts` | `moduleCounts` 保持空，由 `BackupSnapshot` 从恢复后的 prefs 重算 |
+| v2，带 `moduleCounts` | 只接受九个已知模块 id，负数与未知键忽略 |
+| 版本 0 / 缺版本号 | 拒绝，提示「备份头里没有版本号」 |
+| 版本小于 1 | 拒绝 |
+| 版本大于 2 | 拒绝，提示「当前最高支持 v2；请先升级 App」 |
+
+迁移只发生在内存里。旧备份恢复完成后，本机落盘、下一次导出、恢复前自动快照都按 v2 写。
+
+### 界面与恢复
+
+- `BackupSnapshot` 新增 `moduleCounts`、`sourceVersion`、`formatVersion`、`migrated`、`versionLabel`。旧的手工构造快照测试不传新字段，默认值仍是 v2。
+- 恢复预览的元信息追加「格式 v1 → v2」或「格式 v2」。
+- 读到旧格式时，预览额外显示一行：「这份备份写成 v1，已按 v2 兼容读取；恢复后按当前格式落盘。」
+- `BackupService.restore` 统计恢复条数时优先读 `snapshot.moduleCounts[module.id]`，没有才回退旧的 `snapshot.counts[countKey]`。恢复前的勾选、覆盖、快照、失败回滚逻辑没有改。
+
+### 测试
+
+- `test/backup_test.dart` 从 13 项增加到 18 项，覆盖：v1 中文标签迁移与未知标签忽略；v1 无 counts 时按 prefs 重算并恢复；v3 未来版本拒绝；缺版本号拒绝；原有全量草稿测试补 v2 清单断言。
+- `test/backup_ui_test.dart` 新增 1 项：旧格式恢复预览显示兼容提示。
+- 新增 `test/backup_large_data_test.dart` 2 项：
+  1. v2 往返：账本 5000 笔、错题 2000 道、工时 1200、专注 1500、体重训练 1200×2、便签 500、认知树 2000 节点、倒计时 800、计算器 1200、便签图 400、错题图 200。导出 zip 后加密写临时 `.xbk`，再 `BackupService.open` 解密，恢复到新的 mock prefs 与图片目录，逐键比对字符串、逐图比对字节。最新一轮约 3.2 秒，zip 458,101 B、加密后 458,155 B。
+  2. v1 大规模迁移：5000 笔账本、2000 道错题、2000 节点认知树、150 张图片，按 v1 清单打包；迁移后计数正确，选择恢复账本后 5000 条完整、未选的工时保持原样。
+- 大规模测试里 `trees` 不能直接字符串比对：恢复会按新图片目录重写路径，JSON 内外层转义也不同；测试改为解析后把图片 `p` 统一替换成文件名再比较。
+- 全量 `flutter test` **451 项通过**，`flutter analyze lib test` No issues found。日志 `C:\dev\test40_final.log`、`C:\dev\analyze40_final.log`。
+
+### 端上验收
+
+用 `tool/make_legacy_backup.dart` 生成一份 852 B 的 v1 旧格式包（内含账本 2 笔、错题 1 道、认知树 1 个节点、便签图 1 张），推到 `/sdcard/Download/legacy_v1.xbk`，在模拟器 `emulator-5554` 上走完整恢复：
+
+- 预览显示「来源：legacy_v1.xbk」「备份创建于 2026-11-14 09:00 · 格式 v1 → v2 · 798 B · 1 张图片」，并显示兼容读取说明。
+- 九个模块计数为错题本 1、账本 2、认知树 1，其余 0。
+- 点「覆盖并恢复」后提示「已按勾选恢复 10 项内容、1 张图片；未勾选的模块保持原样」，并生成 `恢复前快照-20261114-104333.xbk`。
+- 重新启动后打开记账，列表确实出现「旧版第一笔」「旧版第二笔」两条记录。
+- 截图：`C:\Users\zjf08\AppData\Local\Temp\flutter_shots\b40_preview.png`、`b40_done.png`、`b40_ledger.png`。
+
+### 兼容边界
+
+- v2 备份对 build39 及更老版本是前向不兼容的：旧版本会报版本不认识。这是格式升级的预期结果；当前没有做「另存为 v1」的降级导出，也没有在导出完成页提示旧版本打不开。
+- 加密容器版本没有变，所以 build39 能解开 v2 文件的外壳，但会在 manifest 版本检查处拒绝，不会误读数据。
+- 本次没有改 `pubspec.yaml` 的 `version`，仍是 `1.0.0+1`。
+
+build40 最终包：`75,617,511 B` / SHA256 `A13C74B2148C72144B54C0B6523FF5B3162BFEC7D4396E8381DDFF86991948E7`，构建日志 `C:\dev\build40_final.log`。
+
 ## 版本控制（2026-11-14 补）
 
 `backup_page.dart` 被整文件覆盖后，工程一度没有任何可回滚的副本。事后补齐：
@@ -1618,6 +1699,7 @@ build39 最终包：`75,617,511 B` / SHA256 `426B7B02A4B1DF8CEA409770FAADE2F1AAE
 - build39 四类导出与搜索直达：代码提交 `dbfaffb`（`build39: 四类数据导出与搜索直达条目`，26 个文件，+1024/-125）；本轮新增 `lib/export/` 三个文件与 `lib/mistake/data/mistake_export.dart`，改造既有三个 exporter、八个搜索收集器、七个模块路由与五个详情定位页。
 - build39 文档提交 `ede189c`（`build39: README 补数据导出与搜索直达`），发布标签 `build39` 指向该提交，源码快照从标签导出。
 - build39 源码快照：`C:\dev\StudyAppFlutter_snapshots\build39-source-20261114-1035.zip`，1,051,183 B，SHA256 `C3363C3BE96344A1A4A00827D2A46A53A8D0A5464335062070FF9509E777F8EB`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build39-源码快照.zip` 同大小同哈希。
+- build40 备份格式 v2 与旧备份迁移：代码提交 `8a1c629`（12 个文件，+900/-25），新增 `lib/backup/backup_format.dart`、`backup_version.dart`、`backup_exception.dart`、`test/backup_large_data_test.dart`、`tool/make_legacy_backup.dart`，改造快照模型、恢复计数、预览元信息与旧格式提示。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
 - `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
@@ -1637,7 +1719,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 产物：`build\app\outputs\flutter-apk\app-release.apk`（交付用）/ `app-debug.apk`。
 
-当前交付包（含「倒计时与纪念日」这版 + 「模式与日期打架」修复 + 提醒自检、时刻写法、划掉后台仍能响 + 列表页视觉精简与手动排序改弹簧拖拽 + 第 5 模块「极简便签」+ 记账「导入微信账单」与「统计四口径 / Top 商户 / 碎笔 / 已退款角标 / 预算按真实消费 / 月年双视图与整页月份区间、区间可手选起止月并记忆 / 分类商户下钻 / 下钻跳流水列表且列表页自己也能筛区间」+ 本轮五项「同环比 / 商户名归一 / 固定支出自动识别与自定义并走原生每月提醒 / 备份与数据提醒 / 分类预算按『月预算 × 月数』在区间和年视图下给上限」+ 「固定支出识别条件可调」+ build28「分类规则记忆」+ build29「工时与工资 / 学习专注 / 体重与训练」三个新模块 + build30「三模块备份 / 恢复 + 工时记到账本可选账户与日期」+ build31「专注后台计时 + 一轮结束提醒」+ build32「番茄休息段 + 两档提醒 + 通知直达专注页」+ build33「全局搜索 + 今日复盘」+ build34「错题本」+ build35「全量加密备份与迁移」+ build36「备份保留与恢复前快照」+ build37「备份管理收口」+ build37.1「换肤滚动闪跳修复」+ build38「选择性恢复（按模块勾选）」+ build39「四类数据 CSV / JSON 导出与搜索直达条目」）：75,617,511 B（约 72.1 MB），SHA256 `426B7B02A4B1DF8CEA409770FAADE2F1AAE3D0168BFD32F9179937A00ABA8B0F`。桌面副本在 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-Flutter版.apk`（同一份字节，哈希一致）。体积从 67,929,211 B 到 69,977,919 B（`excel` 及其 `archive` / `xml` / `petitparser` 依赖占绝大部分，后几步只新增纯 Dart 逻辑几乎不涨），到 70,600,627 B（`LedgerAlarms.kt` 与新 receiver、通知渠道、图标，加上同环比 / 固定支出 / 分类预算三块 UI），到 70,911,923 B（识别条件面板的五个 Slider 与弹层文案，+311,296 B），到 70,944,923 B（分类规则记忆：规则面板、明细里的「改分类」按钮、导入预览的新一行，+33,000 B），到 71,600,847 B（build29 三个新模块：共用组件 `module_ui.dart` + 三个模块共 15 个 Dart 文件 + 主页三张卡，+656,000 B；三个模块都是纯 Dart 逻辑与自绘折线，没引任何新依赖，涨的部分主要是界面代码与图标字形），到 71,617,231 B（build30 备份与记账选项：新增 `module_backup.dart`、三个页面的入口与两处文案，+16,384 B；只复用已有的 `transfer` 通道，没引新依赖），到 71,781,847 B（build31 关注专注后台计时：`FocusAlarms.kt`（含两个 receiver）+ 新通知图标 + 可替换时钟与这一轮的存储 + 设置里一行自检，+164,616 B）。build32 也是 71,781,847 B（番茄休息段与两档提醒：多一个通知渠道、`silent` 贯穿原生链路、`route_focus` 深链与设置里两行开关，代码只是替换与增删，字节数恰好与 build31 相同，哈希不同）；到 71,929,547 B（build33 全局搜索 + 今日复盘：`lib/search/` 新增四个 Dart 文件（索引收集、分词匹配、今日汇总、两个页面）+ 首页加一个搜索按钮 + 「记录」Tab 换成今日复盘，+147,700 B；只读现有 store，没引新依赖、没动原生）；到 72,536,527 B（build34 错题本：`lib/mistake/` 13 个 Dart 文件（模型、排期、存储、原生桥、提醒、图片占用、裁剪 / 录入 / 首页 / 重做 / 统计五个页面、路由、缩略图）+ `MistakeAlarms.kt` 与 `MainActivity` 的图片 / zip / 深链 + `androidx.exifinterface` 依赖 + 首页第九张卡与搜索 / 今日接入，+606,980 B；其中 exifinterface 与新增通知图标、Kotlin 代码占一部分，页面代码占大头）；到 75,174,739 B（build35 全量加密备份：`lib/backup/` 4 个 Dart 文件 + 显式 `pointycastle` / `archive` 依赖 + 原生 `saveToDownloads` 与 `noteImagesDir` 通道 + 备份页与「我的」入口，+2,638,212 B；涨的主要是 `pointycastle` 的密码学实现与备份页 UI）。到 75,404,079 B（build36 备份保留与恢复前快照：新增 `lib/backup/backup_store.dart`、导出双写 `filesDir/backups`、恢复前自动快照、本机备份列表与管理弹层、原生 `backupsDir` 通道，+229,340 B；没有新增第三方依赖）。到 75,469,983 B（build37 备份管理收口：`backup_store.dart` 重写元数据 / 保留策略 / 单份锁定 / 容量清理 / `clearAll`，`backup_page.dart` 重建页面与保留设置、锁定解锁、清空全部、超限提示，+65,904 B；没有新增第三方依赖）。到 75,437,215 B（build38 选择性恢复：新增 `backup_modules.dart`、`restore_scope_dialog.dart`，改造 `backup_service.dart` 的 `restore` / `applyPrefs` 与备份页预览、完成弹层，-32,768 B；没有新增第三方依赖，体积略降来自备份页旧预览代码被新对话框替换）。到 75,617,511 B（build39 四类导出与搜索直达：新增 `lib/export/` 三个文件、`mistake_export.dart`、导出页与「我的」入口，八个搜索收集器补条目 id，七个模块路由与五个详情定位页改造，+180,296 B；没有新增第三方依赖，涨的主要是导出页与各模块定位代码）。
+当前交付包（含「倒计时与纪念日」这版 + 「模式与日期打架」修复 + 提醒自检、时刻写法、划掉后台仍能响 + 列表页视觉精简与手动排序改弹簧拖拽 + 第 5 模块「极简便签」+ 记账「导入微信账单」与「统计四口径 / Top 商户 / 碎笔 / 已退款角标 / 预算按真实消费 / 月年双视图与整页月份区间、区间可手选起止月并记忆 / 分类商户下钻 / 下钻跳流水列表且列表页自己也能筛区间」+ 本轮五项「同环比 / 商户名归一 / 固定支出自动识别与自定义并走原生每月提醒 / 备份与数据提醒 / 分类预算按『月预算 × 月数』在区间和年视图下给上限」+ 「固定支出识别条件可调」+ build28「分类规则记忆」+ build29「工时与工资 / 学习专注 / 体重与训练」三个新模块 + build30「三模块备份 / 恢复 + 工时记到账本可选账户与日期」+ build31「专注后台计时 + 一轮结束提醒」+ build32「番茄休息段 + 两档提醒 + 通知直达专注页」+ build33「全局搜索 + 今日复盘」+ build34「错题本」+ build35「全量加密备份与迁移」+ build36「备份保留与恢复前快照」+ build37「备份管理收口」+ build37.1「换肤滚动闪跳修复」+ build38「选择性恢复（按模块勾选）」+ build39「四类数据 CSV / JSON 导出与搜索直达条目」+ build40「备份格式 v2 与旧备份迁移」）：75,617,511 B（约 72.1 MB），SHA256 `A13C74B2148C72144B54C0B6523FF5B3162BFEC7D4396E8381DDFF86991948E7`。桌面副本在 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-Flutter版.apk`（同一份字节，哈希一致）。体积从 67,929,211 B 到 69,977,919 B（`excel` 及其 `archive` / `xml` / `petitparser` 依赖占绝大部分，后几步只新增纯 Dart 逻辑几乎不涨），到 70,600,627 B（`LedgerAlarms.kt` 与新 receiver、通知渠道、图标，加上同环比 / 固定支出 / 分类预算三块 UI），到 70,911,923 B（识别条件面板的五个 Slider 与弹层文案，+311,296 B），到 70,944,923 B（分类规则记忆：规则面板、明细里的「改分类」按钮、导入预览的新一行，+33,000 B），到 71,600,847 B（build29 三个新模块：共用组件 `module_ui.dart` + 三个模块共 15 个 Dart 文件 + 主页三张卡，+656,000 B；三个模块都是纯 Dart 逻辑与自绘折线，没引任何新依赖，涨的部分主要是界面代码与图标字形），到 71,617,231 B（build30 备份与记账选项：新增 `module_backup.dart`、三个页面的入口与两处文案，+16,384 B；只复用已有的 `transfer` 通道，没引新依赖），到 71,781,847 B（build31 关注专注后台计时：`FocusAlarms.kt`（含两个 receiver）+ 新通知图标 + 可替换时钟与这一轮的存储 + 设置里一行自检，+164,616 B）。build32 也是 71,781,847 B（番茄休息段与两档提醒：多一个通知渠道、`silent` 贯穿原生链路、`route_focus` 深链与设置里两行开关，代码只是替换与增删，字节数恰好与 build31 相同，哈希不同）；到 71,929,547 B（build33 全局搜索 + 今日复盘：`lib/search/` 新增四个 Dart 文件（索引收集、分词匹配、今日汇总、两个页面）+ 首页加一个搜索按钮 + 「记录」Tab 换成今日复盘，+147,700 B；只读现有 store，没引新依赖、没动原生）；到 72,536,527 B（build34 错题本：`lib/mistake/` 13 个 Dart 文件（模型、排期、存储、原生桥、提醒、图片占用、裁剪 / 录入 / 首页 / 重做 / 统计五个页面、路由、缩略图）+ `MistakeAlarms.kt` 与 `MainActivity` 的图片 / zip / 深链 + `androidx.exifinterface` 依赖 + 首页第九张卡与搜索 / 今日接入，+606,980 B；其中 exifinterface 与新增通知图标、Kotlin 代码占一部分，页面代码占大头）；到 75,174,739 B（build35 全量加密备份：`lib/backup/` 4 个 Dart 文件 + 显式 `pointycastle` / `archive` 依赖 + 原生 `saveToDownloads` 与 `noteImagesDir` 通道 + 备份页与「我的」入口，+2,638,212 B；涨的主要是 `pointycastle` 的密码学实现与备份页 UI）。到 75,404,079 B（build36 备份保留与恢复前快照：新增 `lib/backup/backup_store.dart`、导出双写 `filesDir/backups`、恢复前自动快照、本机备份列表与管理弹层、原生 `backupsDir` 通道，+229,340 B；没有新增第三方依赖）。到 75,469,983 B（build37 备份管理收口：`backup_store.dart` 重写元数据 / 保留策略 / 单份锁定 / 容量清理 / `clearAll`，`backup_page.dart` 重建页面与保留设置、锁定解锁、清空全部、超限提示，+65,904 B；没有新增第三方依赖）。到 75,437,215 B（build38 选择性恢复：新增 `backup_modules.dart`、`restore_scope_dialog.dart`，改造 `backup_service.dart` 的 `restore` / `applyPrefs` 与备份页预览、完成弹层，-32,768 B；没有新增第三方依赖，体积略降来自备份页旧预览代码被新对话框替换）。到 75,617,511 B（build39 四类导出与搜索直达：新增 `lib/export/` 三个文件、`mistake_export.dart`、导出页与「我的」入口，八个搜索收集器补条目 id，七个模块路由与五个详情定位页改造，+180,296 B；没有新增第三方依赖，涨的主要是导出页与各模块定位代码）。
 
 
 本机踩过的坑（换机器/重装环境时会再遇到）：
