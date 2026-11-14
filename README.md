@@ -1547,9 +1547,66 @@ test/backup_ui_test.dart                    # 1 → 2 项
 
 - 不做云同步、账号、口令找回；锁定只在本机有效，卸载 App 会连同留档与元数据一起清掉。
 - build37.1 及以前不做选择性恢复（只恢复某个模块），恢复是九个模块整体覆盖；build38 已支持按模块勾选，仍是模块级整体替换，不做记录级合并。
-- 不做 CSV / JSON 数据导出入口；build38 完成后这两项是下一顺位。
+- 不做 CSV / JSON 数据导出入口；build38 完成后这两项是下一顺位（build39 已补：见下一节）。
 - 容量上限只按留档文件总字节算，不含 `cache/exports` 与 Downloads 里的副本；UI 只给四档，不支持输入任意值。
 - 全部锁定导致份数或容量超限时只提示、不自动清理；要腾空间必须手动解锁或删除。
+
+## 数据导出与搜索直达（build39）
+
+build39 按用户确认的顺序做两件事：先补记账 / 错题本 / 便签 / 倒计时四类数据的 CSV 与 JSON 导出，再把全局搜索结果从「只到模块首页」改成落到对应条目。
+
+### 导出层
+
+记账、便签、倒计时原本各有 `LedgerExport` / `MemoExport` / `CountdownExport`，本轮没有重写，只把重复的落盘与分享收进 `lib/export/export_writer.dart`：
+
+- `ExportWriter.csv` 统一在每个 CSV 前加 UTF-8 BOM，单元格规则为 `"${v.replaceAll('"', '""')}"`；
+- `ExportWriter.stamp` 生成 `YYYYMMDD-HHmm`，文件名沿用 `寻烬-模块-时间.csv/json`；
+- `ExportWriter.shareText` 写入 `cacheDir/exports` 后走既有 `shareFile` 通道，失败返回 null，不抛到页面。
+
+错题本原先只有 zip 备份，没有表格导出；新增 `lib/mistake/data/mistake_export.dart`：
+
+| 格式 | 内容 | 文件名 |
+| --- | --- | --- |
+| CSV | 固定 17 列：标题 / 科目 / 章节 / 标签 / 错因 / 阶段 / 还错次数 / 录入时间 / 最后修改 / 下次复习 / 最近重做 / 题干 / 答案 / 复盘 / 题干图 / 答案图 / 编号 | `寻烬-错题本-YYYYMMDD-HHmm.csv` |
+| JSON | `format: xunjin-mistake-export`、`v: 1`、`exportedAt`、`count`、`items`、`reviewLog` | `寻烬-错题本备份-YYYYMMDD-HHmm.json` |
+
+错题 CSV 保留题干与答案里的换行，图片列只写文件名，不写绝对路径；错题 JSON 不复用 `backupJson()`，避免把恢复专用的 `savedAt` 带进导出结构。
+
+### 统一入口
+
+`lib/export/data_export_service.dart` 定义 `DataExportKind { ledger, memo, countdown, mistake }` 与 `DataExportFormat { csv, json }`，负责加载四个 store、给页面数量摘要，并把导出动作转发到四个模块的 exporter。
+
+`lib/export/data_export_page.dart` 是「我的 → 数据与迁移 → 导出数据」进入的页面，四张模块卡各带数量摘要、说明和 CSV / JSON 两个按钮；底部规则卡写明三件事：文件是明文、CSV 带 BOM、要加密或换机整体恢复走「备份与迁移」。专注、工时、体重训练这一轮不纳入，因为没有稳定的明细字段口径；直接导出会把内部字段固化成对外格式，后面改模型就会破坏兼容。
+
+### 搜索直达
+
+`SearchDoc` 新增 `entryId`、`parentId`、`entryKind`。`SearchService` 的八个 `_collect*` 全部把条目 id 带出，搜索结果不再只记模块：
+
+| 模块 | 点「打开这一条」落到 |
+| --- | --- |
+| 认知树 | 文件夹 → `FolderDetailPage`；笔记 → `FileDetailPage(treeId, nodeId)` |
+| 便签 | `MemoDetailPage(id)` |
+| 记账 | `LedgerPage(initialEntryId)`；开启锁屏时 `LedgerLockPage(initialEntryId)`，解锁后继续定位 |
+| 专注 | `FocusPage(initialSessionId)`，加载后展开科目、日期、时长、备注 |
+| 工时 | `WorkPage(initialShiftId)`，把月份切到该班次并打开编辑面板 |
+| 体重 / 训练 | `FitPage(initialRecordId, initialWeight)`，按类型切 tab 并展开详情 |
+| 倒计时 | `CountdownDetailPage(eventId)` |
+| 错题 | `MistakeBookRouter.openDetail`，有题进 `MistakeEditPage`，无题回退错题首页 |
+| 计算器 | 仍进 `CalcHubPage`，计算器没有持久化条目 |
+
+详情弹层按钮文案从「打开记账」这类模块名，改成 `doc.entryId.isEmpty ? '打开模块' : '打开这一条'`；没有 id 的旧路径仍回退模块首页。
+
+### 测试与端上验收
+
+- 新增 `test/mistake_export_test.dart` 2 项：错题 CSV 带 BOM、固定列序、引号转义、图片只写文件名；错题 JSON 保留全部字段与重做日志。
+- 新增 `test/data_export_page_test.dart` 1 项：导出页显示四类模块、CSV / JSON 按钮 key 与明文说明；测试视口 600px 放不下第四张卡，先查前三张，`drag(ListView, Offset(0,-700))` 后查错题本与规则卡。
+- `test/search_test.dart` 新增「每条索引都带条目 id」1 项，并把页面测试改成点「打开这一条」后断言出现 `2026-11-14 12:30`，验证直达账本详情弹层。
+- 全量 `flutter test` **444 项通过**，`flutter analyze lib test` No issues found。日志 `C:\dev\test39_full2.log`、`C:\dev\analyze39_final.log`。
+- 端上（模拟器 1080×2400）从「我的 → 导出数据」逐个点了 8 个按钮，系统分享面板显示的文件名分别为 `寻烬-记账-20261114-1009.csv`、`寻烬-记账备份-20261114-1009.json`、`寻烬-便签-20261114-1011.csv`、`寻烬-便签备份-20261114-1011.json`、`寻烬-倒计时-20261114-1010.csv`、`寻烬-倒计时备份-20261114-1010.json`、`寻烬-错题本-20261114-1011.csv`、`寻烬-错题本备份-20261114-1011.json`。
+- 搜索直达端上验了三条：关键词 `2026` 命中账本后点「打开这一条」落到该笔详情（时间 2026-10-14 10:50、账户微信、备注拼多多单号）；同一关键词命中倒计时 Payday 后落到 `CountdownDetailPage`；关键词 `alarm` 命中便签 `alarmn55` 后落到 `MemoDetailPage`。当前模拟器里专注 / 工时 / 体重训练 / 错题为 0 条，这四类的点击路径由条目 id 测试与编译保证，未做无数据页面的端上点击。
+- 端上文件落在 App 私有 `cache/exports`，release 包不可 `run-as`，因此只核对了分享面板文件名与入口；BOM、列序、引号转义由单元测试钉住，未在 Excel / WPS 里二次打开。分享面板是系统 UI，导出动作本身没有新增原生通道。
+
+build39 最终包：`75,617,511 B` / SHA256 `426B7B02A4B1DF8CEA409770FAADE2F1AAE3D0168BFD32F9179937A00ABA8B0F`，构建日志 `C:\dev\build39_final.log`。
 
 ## 版本控制（2026-11-14 补）
 
@@ -1558,6 +1615,7 @@ test/backup_ui_test.dart                    # 1 → 2 项
 - `C:\dev\StudyAppFlutter` 已初始化为 git 仓库，首个基线提交 `cbcd00d`（`build37: 备份管理收口，重建备份页并建立版本基线`），标签 `build37`。
 - build38 选择性恢复：代码提交 `e085ce8`（`build38: 备份恢复支持按模块勾选`，7 个文件，+797/-124）；发布标签 `build38` 打在本轮文档收尾提交上，源码快照从该标签导出。
 - build38 源码快照：`C:\dev\StudyAppFlutter_snapshots\build38-source-20261114-173843.zip`，1,036,626 B，SHA256 `98C3DEC31577CE93E01BDA9C68306EB2B9114E078459C99EC4692CB90815C2CB`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build38-源码快照.zip` 同大小同哈希。
+- build39 四类导出与搜索直达：代码提交 `dbfaffb`（`build39: 四类数据导出与搜索直达条目`，26 个文件，+1024/-125）；本轮新增 `lib/export/` 三个文件与 `lib/mistake/data/mistake_export.dart`，改造既有三个 exporter、八个搜索收集器、七个模块路由与五个详情定位页。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
 - `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
@@ -1577,7 +1635,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 产物：`build\app\outputs\flutter-apk\app-release.apk`（交付用）/ `app-debug.apk`。
 
-当前交付包（含「倒计时与纪念日」这版 + 「模式与日期打架」修复 + 提醒自检、时刻写法、划掉后台仍能响 + 列表页视觉精简与手动排序改弹簧拖拽 + 第 5 模块「极简便签」+ 记账「导入微信账单」与「统计四口径 / Top 商户 / 碎笔 / 已退款角标 / 预算按真实消费 / 月年双视图与整页月份区间、区间可手选起止月并记忆 / 分类商户下钻 / 下钻跳流水列表且列表页自己也能筛区间」+ 本轮五项「同环比 / 商户名归一 / 固定支出自动识别与自定义并走原生每月提醒 / 备份与数据提醒 / 分类预算按『月预算 × 月数』在区间和年视图下给上限」+ 「固定支出识别条件可调」+ build28「分类规则记忆」+ build29「工时与工资 / 学习专注 / 体重与训练」三个新模块 + build30「三模块备份 / 恢复 + 工时记到账本可选账户与日期」+ build31「专注后台计时 + 一轮结束提醒」+ build32「番茄休息段 + 两档提醒 + 通知直达专注页」+ build33「全局搜索 + 今日复盘」+ build34「错题本」+ build35「全量加密备份与迁移」+ build36「备份保留与恢复前快照」+ build37「备份管理收口」+ build37.1「换肤滚动闪跳修复」+ build38「选择性恢复（按模块勾选）」）：75,437,215 B（约 71.9 MB），SHA256 `B752CD529233965E987826C0CA0B0CCE0C54A545523F3DCFCEE65F61FC579EB7`。桌面副本在 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-Flutter版.apk`（同一份字节，哈希一致）。体积从 67,929,211 B 到 69,977,919 B（`excel` 及其 `archive` / `xml` / `petitparser` 依赖占绝大部分，后几步只新增纯 Dart 逻辑几乎不涨），到 70,600,627 B（`LedgerAlarms.kt` 与新 receiver、通知渠道、图标，加上同环比 / 固定支出 / 分类预算三块 UI），到 70,911,923 B（识别条件面板的五个 Slider 与弹层文案，+311,296 B），到 70,944,923 B（分类规则记忆：规则面板、明细里的「改分类」按钮、导入预览的新一行，+33,000 B），到 71,600,847 B（build29 三个新模块：共用组件 `module_ui.dart` + 三个模块共 15 个 Dart 文件 + 主页三张卡，+656,000 B；三个模块都是纯 Dart 逻辑与自绘折线，没引任何新依赖，涨的部分主要是界面代码与图标字形），到 71,617,231 B（build30 备份与记账选项：新增 `module_backup.dart`、三个页面的入口与两处文案，+16,384 B；只复用已有的 `transfer` 通道，没引新依赖），到 71,781,847 B（build31 关注专注后台计时：`FocusAlarms.kt`（含两个 receiver）+ 新通知图标 + 可替换时钟与这一轮的存储 + 设置里一行自检，+164,616 B）。build32 也是 71,781,847 B（番茄休息段与两档提醒：多一个通知渠道、`silent` 贯穿原生链路、`route_focus` 深链与设置里两行开关，代码只是替换与增删，字节数恰好与 build31 相同，哈希不同）；到 71,929,547 B（build33 全局搜索 + 今日复盘：`lib/search/` 新增四个 Dart 文件（索引收集、分词匹配、今日汇总、两个页面）+ 首页加一个搜索按钮 + 「记录」Tab 换成今日复盘，+147,700 B；只读现有 store，没引新依赖、没动原生）；到 72,536,527 B（build34 错题本：`lib/mistake/` 13 个 Dart 文件（模型、排期、存储、原生桥、提醒、图片占用、裁剪 / 录入 / 首页 / 重做 / 统计五个页面、路由、缩略图）+ `MistakeAlarms.kt` 与 `MainActivity` 的图片 / zip / 深链 + `androidx.exifinterface` 依赖 + 首页第九张卡与搜索 / 今日接入，+606,980 B；其中 exifinterface 与新增通知图标、Kotlin 代码占一部分，页面代码占大头）；到 75,174,739 B（build35 全量加密备份：`lib/backup/` 4 个 Dart 文件 + 显式 `pointycastle` / `archive` 依赖 + 原生 `saveToDownloads` 与 `noteImagesDir` 通道 + 备份页与「我的」入口，+2,638,212 B；涨的主要是 `pointycastle` 的密码学实现与备份页 UI）。到 75,404,079 B（build36 备份保留与恢复前快照：新增 `lib/backup/backup_store.dart`、导出双写 `filesDir/backups`、恢复前自动快照、本机备份列表与管理弹层、原生 `backupsDir` 通道，+229,340 B；没有新增第三方依赖）。到 75,469,983 B（build37 备份管理收口：`backup_store.dart` 重写元数据 / 保留策略 / 单份锁定 / 容量清理 / `clearAll`，`backup_page.dart` 重建页面与保留设置、锁定解锁、清空全部、超限提示，+65,904 B；没有新增第三方依赖）。到 75,437,215 B（build38 选择性恢复：新增 `backup_modules.dart`、`restore_scope_dialog.dart`，改造 `backup_service.dart` 的 `restore` / `applyPrefs` 与备份页预览、完成弹层，-32,768 B；没有新增第三方依赖，体积略降来自备份页旧预览代码被新对话框替换）。
+当前交付包（含「倒计时与纪念日」这版 + 「模式与日期打架」修复 + 提醒自检、时刻写法、划掉后台仍能响 + 列表页视觉精简与手动排序改弹簧拖拽 + 第 5 模块「极简便签」+ 记账「导入微信账单」与「统计四口径 / Top 商户 / 碎笔 / 已退款角标 / 预算按真实消费 / 月年双视图与整页月份区间、区间可手选起止月并记忆 / 分类商户下钻 / 下钻跳流水列表且列表页自己也能筛区间」+ 本轮五项「同环比 / 商户名归一 / 固定支出自动识别与自定义并走原生每月提醒 / 备份与数据提醒 / 分类预算按『月预算 × 月数』在区间和年视图下给上限」+ 「固定支出识别条件可调」+ build28「分类规则记忆」+ build29「工时与工资 / 学习专注 / 体重与训练」三个新模块 + build30「三模块备份 / 恢复 + 工时记到账本可选账户与日期」+ build31「专注后台计时 + 一轮结束提醒」+ build32「番茄休息段 + 两档提醒 + 通知直达专注页」+ build33「全局搜索 + 今日复盘」+ build34「错题本」+ build35「全量加密备份与迁移」+ build36「备份保留与恢复前快照」+ build37「备份管理收口」+ build37.1「换肤滚动闪跳修复」+ build38「选择性恢复（按模块勾选）」+ build39「四类数据 CSV / JSON 导出与搜索直达条目」）：75,617,511 B（约 72.1 MB），SHA256 `426B7B02A4B1DF8CEA409770FAADE2F1AAE3D0168BFD32F9179937A00ABA8B0F`。桌面副本在 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-Flutter版.apk`（同一份字节，哈希一致）。体积从 67,929,211 B 到 69,977,919 B（`excel` 及其 `archive` / `xml` / `petitparser` 依赖占绝大部分，后几步只新增纯 Dart 逻辑几乎不涨），到 70,600,627 B（`LedgerAlarms.kt` 与新 receiver、通知渠道、图标，加上同环比 / 固定支出 / 分类预算三块 UI），到 70,911,923 B（识别条件面板的五个 Slider 与弹层文案，+311,296 B），到 70,944,923 B（分类规则记忆：规则面板、明细里的「改分类」按钮、导入预览的新一行，+33,000 B），到 71,600,847 B（build29 三个新模块：共用组件 `module_ui.dart` + 三个模块共 15 个 Dart 文件 + 主页三张卡，+656,000 B；三个模块都是纯 Dart 逻辑与自绘折线，没引任何新依赖，涨的部分主要是界面代码与图标字形），到 71,617,231 B（build30 备份与记账选项：新增 `module_backup.dart`、三个页面的入口与两处文案，+16,384 B；只复用已有的 `transfer` 通道，没引新依赖），到 71,781,847 B（build31 关注专注后台计时：`FocusAlarms.kt`（含两个 receiver）+ 新通知图标 + 可替换时钟与这一轮的存储 + 设置里一行自检，+164,616 B）。build32 也是 71,781,847 B（番茄休息段与两档提醒：多一个通知渠道、`silent` 贯穿原生链路、`route_focus` 深链与设置里两行开关，代码只是替换与增删，字节数恰好与 build31 相同，哈希不同）；到 71,929,547 B（build33 全局搜索 + 今日复盘：`lib/search/` 新增四个 Dart 文件（索引收集、分词匹配、今日汇总、两个页面）+ 首页加一个搜索按钮 + 「记录」Tab 换成今日复盘，+147,700 B；只读现有 store，没引新依赖、没动原生）；到 72,536,527 B（build34 错题本：`lib/mistake/` 13 个 Dart 文件（模型、排期、存储、原生桥、提醒、图片占用、裁剪 / 录入 / 首页 / 重做 / 统计五个页面、路由、缩略图）+ `MistakeAlarms.kt` 与 `MainActivity` 的图片 / zip / 深链 + `androidx.exifinterface` 依赖 + 首页第九张卡与搜索 / 今日接入，+606,980 B；其中 exifinterface 与新增通知图标、Kotlin 代码占一部分，页面代码占大头）；到 75,174,739 B（build35 全量加密备份：`lib/backup/` 4 个 Dart 文件 + 显式 `pointycastle` / `archive` 依赖 + 原生 `saveToDownloads` 与 `noteImagesDir` 通道 + 备份页与「我的」入口，+2,638,212 B；涨的主要是 `pointycastle` 的密码学实现与备份页 UI）。到 75,404,079 B（build36 备份保留与恢复前快照：新增 `lib/backup/backup_store.dart`、导出双写 `filesDir/backups`、恢复前自动快照、本机备份列表与管理弹层、原生 `backupsDir` 通道，+229,340 B；没有新增第三方依赖）。到 75,469,983 B（build37 备份管理收口：`backup_store.dart` 重写元数据 / 保留策略 / 单份锁定 / 容量清理 / `clearAll`，`backup_page.dart` 重建页面与保留设置、锁定解锁、清空全部、超限提示，+65,904 B；没有新增第三方依赖）。到 75,437,215 B（build38 选择性恢复：新增 `backup_modules.dart`、`restore_scope_dialog.dart`，改造 `backup_service.dart` 的 `restore` / `applyPrefs` 与备份页预览、完成弹层，-32,768 B；没有新增第三方依赖，体积略降来自备份页旧预览代码被新对话框替换）。到 75,617,511 B（build39 四类导出与搜索直达：新增 `lib/export/` 三个文件、`mistake_export.dart`、导出页与「我的」入口，八个搜索收集器补条目 id，七个模块路由与五个详情定位页改造，+180,296 B；没有新增第三方依赖，涨的主要是导出页与各模块定位代码）。
 
 
 本机踩过的坑（换机器/重装环境时会再遇到）：
@@ -1599,8 +1657,8 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 静态与自动化：
 
-- `flutter analyze lib test`：No issues found；build38 最终日志 `C:\dev\analyze38_final.log`（build37 为 `C:\dev\analyze37_final.log`）；
-- `flutter test`：**440 项全部通过**（build38 在 build37.1 的 433 项之上又加 7 项：`test/backup_test.dart` 6 项选择性恢复，`test/backup_ui_test.dart` 1 项恢复范围对话框；build37 在 build36 的 429 项之上又加 3 项：保留设置写入并按新份数清理且 `clearAll` 返回实际删除数；锁定项跳过份数轮换与容量清理、解锁后恢复参与、`clearAll` 连锁定一起删；总容量上限至少留 1 份。build36 在 build35 的 426 项之上又加 3 项：`test/backup_store_test.dart` 验证手动 7 份只留 5、自动 5 份只留 3 且总数 8；同一秒重复保存不覆盖且 `-2` 可解析、删除只删指定一份；同一秒连续 4 份快照时 `-2/-3/-4` 排序正确、先写不清理保留 4 份、清理后留最新 3 份。build35 在 build34 的 421 项之上又加 5 项：`test/backup_test.dart` 4 项——口令容器 roundtrip 与头部结构、错口令 / 翻转密文抛异常、九模块计数与图片进包及恢复后路径改写、错口令拒绝与正确口令预览；`test/backup_ui_test.dart` 1 项——页面写全九模块、口令过短 / 两次不一致被拦、导出与恢复两个入口、关闭弹层回页。build34 在 build33 的 406 项之上又加 15 项：`test/mistake_test.dart` 10 项——三天后首次到期、两次会了进掌握、还错退回三天且错误次数 +1、掌握后重新练一轮、标题缺省、到期队列顺序、科目与错因统计、重做日志与本周统计、备份整体替换且 `reminderOn=false`、坏备份抛 `FormatException` 不清空、反复错排序；`test/mistake_ui_test.dart` 5 项——空态到录入一道且纯文字题不出现「图片缺失」、遮答案翻开会了进一周后、还错退回三天且错误次数 +1、首页第九张卡进入、错题接进全局搜索与今日复盘。build33 在 build32 的 397 项之上又加 9 项：`test/search_test.dart` 的索引汇总——八个模块都进索引、认知树正文是纯文本；匹配规则——标题优先、空格分词全中、空查询不返回、大小写不敏感；今日口径——汇总值、只收当天且时间线正序、空的一天；页面——搜索页输入后出结果并点开详情、今日复盘页渲染汇总与流水。build32 在 build31 的 391 项之上又加 6 项：`test/focus_test.dart` 的「番茄休息段与提醒口径」一组——两个开关落盘与旧备份默认、跑满自动进休息并可跳过、提前结束不进休息、关掉开关只停一轮、休息段后台过点回来归位、只震动时测试提醒带 `vibrateOnly`；build31 在 build30 的 384 项之上又加 7 项：`test/focus_test.dart` 的 `FocusRun` 剩余/暂停/继续/JSON、这一轮单独落盘且不进备份、界面里「开始落盘 + 排原生闹钟 / 暂停撤销」「锁屏跑完补记整轮」「设置里的测试提醒」；build30 新增 9 项：`test/module_backup_test.dart` 8 项（备份抬头与 `data` 段、同模块恢复、跨模块拦截并报归属、裸 store JSON 兼容、非 JSON 报结构错误、三个模块各自的「导出外壳 → 清空 → 恢复」往返）+ `test/work_test.dart` 1 项（记到账本弹层能选账户与日期，选「今天」后写入的流水账户 / 分类 / 日期 / 标签都对）；build29 新增 `test/work_test.dart` 15 项、`test/focus_test.dart` 16 项、`test/fit_test.dart` 12 项）。build28 那一批新增：`test/ledger_rules_test.dart` 10 项：学习按归一存、前缀变体命中、只学支出 / 空备注不学、规则指向的分类删掉后不命中、规则落盘后重新 load 仍在、备份带规则且清空后可恢复、`countRuleableEntries` 与 `applyCategoryRulesToEntries` 真改分类且改完一致、导入优先规则（记住「中国电信 → 娱乐」后导入不再走关键词，`ruledCount == 1`，没记过的莲洁超市仍按关键词落在日用）、widget：明细点「改分类」后 store 里记住且那笔分类变了、widget：设置页显示「已记住 1 家商户」并在面板里点行删除；另含第 5 模块便签 21 项、记账账单导入 10 项、记账口径拆分 12 项、`test/ledger_fixed_test.dart` 25 项，详见上文「极简便签」「账单导入」「固定支出」「同环比」「分类规则记忆」）。`ledger_fixed_test.dart` 覆盖：行政区前缀与前缀后不足 3 字不剥、公司后缀只削尾部且两轮以内、包含关系合并、4 字以下不当别名、`canonicalMap` 与 `of()` 两遍扫描的聚合、`merchantMatches` 等号与双向包含、`deltaText` 五种输出（含 `3999 / 4000` 才算持平）、`detect` 正样本与四个负样本（缺月 / 波动大 / 笔数多 / 太久没出现）、手动标记绕过阈值、手动排除永不出现、别名连续性（同一店两种写法仍算连续）、识别条件放宽后原本被挡住的商户能认出来（维修店 1000 / 1500 / 2000，波动 62.5%，默认 10% 不认、给到 100% 认出来且 `monthlyCents == 1500`）、收紧后原本认得出的不认（电信要 4 个月就不认）、五个条件落盘（`load(force: true)` 后 2 / 60 / 40 / 12 / 4）与 `resetFixedRules` 回默认、备份带上识别条件且恢复后仍是 5 / 80、`nextReminderDates` 三条（跨年、提醒日超出当月天数、下月同日）、备份提醒两条（从没备份要提醒 / 备份后 30 天内不提醒）、统计页六条（同环比三处文案、固定支出卡与设置面板勾选、打开识别条件面板后五条滑杆都在且把波动右拖 400px 能认出「某维修店」、区间分类预算按「月预算 × 月数」、Top 商户下钻把别名商户的流水一起列出、备份提示条点「稍后」收起）。`test/ledger_breakdown_test.dart` 里碎笔首名断言从 `吉水县莲洁超市` 改成归一后的 `莲洁超市`。
+- `flutter analyze lib test`：No issues found；build39 最终日志 `C:\dev\analyze39_final.log`（build38 为 `C:\dev\analyze38_final.log`，build37 为 `C:\dev\analyze37_final.log`）；
+- `flutter test`：**444 项全部通过**（build39 在 build38 的 440 项之上又加 4 项：`test/mistake_export_test.dart` 2 项错题 CSV / JSON 导出，`test/data_export_page_test.dart` 1 项导出页 widget，`test/search_test.dart` 1 项条目 id；build38 在 build37.1 的 433 项之上又加 7 项：`test/backup_test.dart` 6 项选择性恢复，`test/backup_ui_test.dart` 1 项恢复范围对话框；build37 在 build36 的 429 项之上又加 3 项：保留设置写入并按新份数清理且 `clearAll` 返回实际删除数；锁定项跳过份数轮换与容量清理、解锁后恢复参与、`clearAll` 连锁定一起删；总容量上限至少留 1 份。build36 在 build35 的 426 项之上又加 3 项：`test/backup_store_test.dart` 验证手动 7 份只留 5、自动 5 份只留 3 且总数 8；同一秒重复保存不覆盖且 `-2` 可解析、删除只删指定一份；同一秒连续 4 份快照时 `-2/-3/-4` 排序正确、先写不清理保留 4 份、清理后留最新 3 份。build35 在 build34 的 421 项之上又加 5 项：`test/backup_test.dart` 4 项——口令容器 roundtrip 与头部结构、错口令 / 翻转密文抛异常、九模块计数与图片进包及恢复后路径改写、错口令拒绝与正确口令预览；`test/backup_ui_test.dart` 1 项——页面写全九模块、口令过短 / 两次不一致被拦、导出与恢复两个入口、关闭弹层回页。build34 在 build33 的 406 项之上又加 15 项：`test/mistake_test.dart` 10 项——三天后首次到期、两次会了进掌握、还错退回三天且错误次数 +1、掌握后重新练一轮、标题缺省、到期队列顺序、科目与错因统计、重做日志与本周统计、备份整体替换且 `reminderOn=false`、坏备份抛 `FormatException` 不清空、反复错排序；`test/mistake_ui_test.dart` 5 项——空态到录入一道且纯文字题不出现「图片缺失」、遮答案翻开会了进一周后、还错退回三天且错误次数 +1、首页第九张卡进入、错题接进全局搜索与今日复盘。build33 在 build32 的 397 项之上又加 9 项：`test/search_test.dart` 的索引汇总——八个模块都进索引、认知树正文是纯文本；匹配规则——标题优先、空格分词全中、空查询不返回、大小写不敏感；今日口径——汇总值、只收当天且时间线正序、空的一天；页面——搜索页输入后出结果并点开详情、今日复盘页渲染汇总与流水。build32 在 build31 的 391 项之上又加 6 项：`test/focus_test.dart` 的「番茄休息段与提醒口径」一组——两个开关落盘与旧备份默认、跑满自动进休息并可跳过、提前结束不进休息、关掉开关只停一轮、休息段后台过点回来归位、只震动时测试提醒带 `vibrateOnly`；build31 在 build30 的 384 项之上又加 7 项：`test/focus_test.dart` 的 `FocusRun` 剩余/暂停/继续/JSON、这一轮单独落盘且不进备份、界面里「开始落盘 + 排原生闹钟 / 暂停撤销」「锁屏跑完补记整轮」「设置里的测试提醒」；build30 新增 9 项：`test/module_backup_test.dart` 8 项（备份抬头与 `data` 段、同模块恢复、跨模块拦截并报归属、裸 store JSON 兼容、非 JSON 报结构错误、三个模块各自的「导出外壳 → 清空 → 恢复」往返）+ `test/work_test.dart` 1 项（记到账本弹层能选账户与日期，选「今天」后写入的流水账户 / 分类 / 日期 / 标签都对）；build29 新增 `test/work_test.dart` 15 项、`test/focus_test.dart` 16 项、`test/fit_test.dart` 12 项）。build28 那一批新增：`test/ledger_rules_test.dart` 10 项：学习按归一存、前缀变体命中、只学支出 / 空备注不学、规则指向的分类删掉后不命中、规则落盘后重新 load 仍在、备份带规则且清空后可恢复、`countRuleableEntries` 与 `applyCategoryRulesToEntries` 真改分类且改完一致、导入优先规则（记住「中国电信 → 娱乐」后导入不再走关键词，`ruledCount == 1`，没记过的莲洁超市仍按关键词落在日用）、widget：明细点「改分类」后 store 里记住且那笔分类变了、widget：设置页显示「已记住 1 家商户」并在面板里点行删除；另含第 5 模块便签 21 项、记账账单导入 10 项、记账口径拆分 12 项、`test/ledger_fixed_test.dart` 25 项，详见上文「极简便签」「账单导入」「固定支出」「同环比」「分类规则记忆」）。`ledger_fixed_test.dart` 覆盖：行政区前缀与前缀后不足 3 字不剥、公司后缀只削尾部且两轮以内、包含关系合并、4 字以下不当别名、`canonicalMap` 与 `of()` 两遍扫描的聚合、`merchantMatches` 等号与双向包含、`deltaText` 五种输出（含 `3999 / 4000` 才算持平）、`detect` 正样本与四个负样本（缺月 / 波动大 / 笔数多 / 太久没出现）、手动标记绕过阈值、手动排除永不出现、别名连续性（同一店两种写法仍算连续）、识别条件放宽后原本被挡住的商户能认出来（维修店 1000 / 1500 / 2000，波动 62.5%，默认 10% 不认、给到 100% 认出来且 `monthlyCents == 1500`）、收紧后原本认得出的不认（电信要 4 个月就不认）、五个条件落盘（`load(force: true)` 后 2 / 60 / 40 / 12 / 4）与 `resetFixedRules` 回默认、备份带上识别条件且恢复后仍是 5 / 80、`nextReminderDates` 三条（跨年、提醒日超出当月天数、下月同日）、备份提醒两条（从没备份要提醒 / 备份后 30 天内不提醒）、统计页六条（同环比三处文案、固定支出卡与设置面板勾选、打开识别条件面板后五条滑杆都在且把波动右拖 400px 能认出「某维修店」、区间分类预算按「月预算 × 月数」、Top 商户下钻把别名商户的流水一起列出、备份提示条点「稍后」收起）。`test/ledger_breakdown_test.dart` 里碎笔首名断言从 `吉水县莲洁超市` 改成归一后的 `莲洁超市`。
 口径拆分 12 项覆盖：四口径数值（真实消费剔掉人情与已退款原单、资金搬运单列、区间外条目不计）、碎笔只认 5 元以下且按备注首段归商户、统计页渲染三张新卡并能展开/收起、分类与商户下钻只见本区间本项流水（别的分类、区间外的流水都不进列表）、区间筛选作用于整页（近 3 个月时概览与真实消费同步变、箭头平移窗口金额跟着变、区间预算块标题带月数）、手选起止月（3–9 月固定窗口、趋势点数按 7 个月）、记住上次区间（重开页面仍沿用跨度）、备份带上视图偏好并可恢复、主页预算按真实消费算（人情与退款原单不占额度、预算提示文案正确）、区间预算按月累计（3 个月上限 = 月预算 × 3，已用/剩余/月均逐项给出）、流水列表带区间进来只见区间内且沿用分类与商户条件（概览合计跟着筛、箭头整段平移后窗口外的行消失）、从统计页下钻点「在流水列表里看」能落到同一区间。账单导入 10 项里另有一条跨账本用例：别的账本导过同一份账单，新账本仍能导进来；同账本二次导入才跳过。其中 105 项（税务引擎 35 项、计算页交互 3 项、导出 4 项，其余为树 / 便签 / 主题 / 导入导出。税务 35 项覆盖：小规模起征点内免普票但专票照缴、超起征点全额计税、3% 减按 1%、一般纳税人留抵结转、附加税费减半与城建三档、小微 5% 与一般 25% 与高新 15%、超 300 万警示、经营所得五级累进、工资七级累进与年终奖单独/合并比选、按月累计预扣五例（首月 1 万 → 150、累计 3 万已预缴 600 → 300、累计跨 20% 档 → 5,080、按月扣社保与赡养 → 150、已预缴为 0 给补扣警示）、劳务 800 与 20% 两档减除、印花税 11 税目与证券交易不减半、利润六项指标、保本销量与边际贡献为负、双方案差额、三个反向测算、金额格式化与解析；计算页 3 项覆盖：改一个数字摘要条立刻变、明细层里能看到保本营收、单位售价低于变动成本出警示、切一般纳税人后小规模字段消失且进项字段出现；导出 4 项覆盖：CSV 带 BOM 与七列表头、参数与结果逐行落表（结果按原参数重算）、引号转义不切坏列、纯文本含免责与算式、未知计算器 id 不抛异常）；
 - `flutter test` 原有 63 项（仓库初始化、主页三 Tab 与入口卡、点按钮 880ms 仍浅色 / 900ms 后深色、扩散中两套同构内容叠放且只有一层圆形裁剪、日月只有旋转、逐帧只有一个图元、扩散中连点只提交一次、图标与扩散同帧起跑且 900ms 转满 180°、认知树根层与进入文件夹、新建文件夹全流程无断言、长按节点二次确认后删除、空文件夹引导弹窗三按钮同排一行、我的页排布齐全、切深色后整页底色换成深色 token、换种子后整页配色跟着换且选中态跟着走、换种子后主页/玻璃栏/认知树一起换色、「系统默认」跟随系统亮度；便签部分另有 NoteDoc↔Delta 互转、整篇编辑器跨段改样式、编辑控制器的图片块增删改、样式动作、中文选区菜单文案、点空白落光标六组；树导入导出 16 项：往返逐字段比对、图片改写成新路径、不带图片时正文一字节不动、两次导入 id 不撞、裸节点数组 / 裸树对象 / 陌生 schema / 高版本 / 非 JSON / 超过 200 层 / 坏 base64 各自的处理）；
 - 测试视口固定为真机尺寸（1080×2400 / dpr 2.625），否则测试默认的 800×600 宽屏会掩盖窄屏折行问题；
