@@ -1,0 +1,82 @@
+import 'backup_snapshot.dart';
+
+/// 一个可独立恢复的范围。
+///
+/// 九个数据模块与「外观设置」各自对应若干 prefs 键；认知树与错题本还分别
+/// 带 `note_images/`、`mistake_images/` 目录里的图片。恢复时只写选中范围的键与图片，
+/// 未选中的范围保持本机现状。
+class BackupModule {
+  const BackupModule({
+    required this.id,
+    required this.label,
+    required this.prefKeys,
+    this.countKey,
+    this.hint,
+    this.copyNoteImages = false,
+    this.copyMistakeImages = false,
+  });
+
+  final String id;
+  final String label;
+  final Set<String> prefKeys;
+
+  /// 预览里的计数键；外观设置没有条目计数，为 null。
+  final String? countKey;
+
+  /// 没有计数时显示的说明。
+  final String? hint;
+
+  final bool copyNoteImages;
+  final bool copyMistakeImages;
+
+  int count(BackupSnapshot snapshot) => countKey == null ? 0 : (snapshot.counts[countKey] ?? 0);
+}
+
+const List<BackupModule> kBackupModules = <BackupModule>[
+  BackupModule(
+    id: 'mistake',
+    label: '错题本',
+    prefKeys: <String>{'mistake_book_v1'},
+    countKey: '错题本',
+    copyMistakeImages: true,
+  ),
+  BackupModule(id: 'ledger', label: '账本', prefKeys: <String>{'ledger_data_v1', 'ledger_data_v1_raw'}, countKey: '账本'),
+  BackupModule(id: 'work', label: '工时', prefKeys: <String>{'work_data_v1'}, countKey: '工时'),
+  BackupModule(id: 'focus', label: '专注', prefKeys: <String>{'focus_data_v1'}, countKey: '专注'),
+  BackupModule(id: 'fit', label: '体重训练', prefKeys: <String>{'fit_data_v1'}, countKey: '体重训练'),
+  BackupModule(id: 'memo', label: '便签', prefKeys: <String>{'memo_enc_v1', 'memo_key_v1'}, countKey: '便签'),
+  BackupModule(
+    id: 'tree',
+    label: '认知树',
+    prefKeys: <String>{'trees', 'default_tree_id'},
+    countKey: '认知树',
+    copyNoteImages: true,
+  ),
+  BackupModule(id: 'countdown', label: '倒计时', prefKeys: <String>{'countdown_data_v1'}, countKey: '倒计时'),
+  BackupModule(
+    id: 'tax',
+    label: '计算器',
+    prefKeys: <String>{'tax_records_v1', 'tax_favorite_calcs_v1', 'tax_ledgers_v1', 'tax_disclaimer_ok_v1'},
+    countKey: '计算器',
+  ),
+  BackupModule(id: 'appearance', label: '外观设置', prefKeys: <String>{'theme_mode', 'theme_seed'}, hint: '主题模式与种子色'),
+];
+
+final Set<String> kAllBackupModuleIds = Set<String>.unmodifiable(<String>{
+  for (final BackupModule module in kBackupModules) module.id,
+});
+
+BackupModule? backupModuleById(String id) {
+  for (final BackupModule module in kBackupModules) {
+    if (module.id == id) return module;
+  }
+  return null;
+}
+
+Set<String> backupPrefKeysFor(Set<String> moduleIds) {
+  return <String>{
+    for (final BackupModule module in kBackupModules)
+      if (moduleIds.contains(module.id))
+        for (final String key in module.prefKeys) key,
+  };
+}

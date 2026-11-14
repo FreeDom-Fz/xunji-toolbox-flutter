@@ -16,11 +16,12 @@ import 'backup_crypto.dart';
 import 'backup_service.dart';
 import 'backup_snapshot.dart';
 import 'backup_store.dart';
+import 'restore_scope_dialog.dart';
 
 /// 「我的 → 备份与迁移」。
 ///
 /// 一条链路只做一件事：把九个模块的 prefs 与图片打成 zip，再用口令加密成
-/// 一个 `.xbk`；恢复时先在内存里解密、解压、校验，确认后才整体覆盖。
+/// 一个 `.xbk`；恢复时先在内存里解密、解压、校验，确认并勾选范围后才写回。
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key});
 
@@ -262,7 +263,7 @@ class _BackupPageState extends State<BackupPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '恢复是覆盖，不是合并；覆盖前会自动留一份当前数据的快照。',
+            '恢复按勾选覆盖，不是合并；未勾选的模块保持本机现状，覆盖前会自动留一份当前数据的快照。',
             style: TextStyle(fontSize: 10.5, height: 1.45, color: scheme.onSurfaceVariant),
           ),
         ],
@@ -456,7 +457,7 @@ class _BackupPageState extends State<BackupPage> {
   Widget _rulesCard(ColorScheme scheme) {
     const List<(IconData, String, String)> rules = <(IconData, String, String)>[
       (Icons.visibility_off_outlined, '没有口令就没有数据', '口令只用来派生密钥，不写进备份，也不上传；忘记后没有找回入口。'),
-      (Icons.warning_amber_rounded, '恢复是覆盖，不是合并', '恢复会把当前九块数据整体换成备份里的那一份；覆盖前会自动留一份当前数据的快照。'),
+      (Icons.warning_amber_rounded, '只替换勾选的模块', '勾选的模块整体换成备份里的那一份，未勾选的保持本机现状；覆盖前会自动留一份当前数据的快照。'),
       (Icons.photo_library_outlined, '图片跟着走', '便签插图与错题图都在包里；恢复到新手机后路径会自动改到当前目录。'),
     ];
     return Container(
@@ -768,15 +769,15 @@ class _BackupPageState extends State<BackupPage> {
     });
     if (!mounted || !opened || snapshot == null) return;
 
-    final bool? confirmed = await _showRestorePreview(snapshot!, label: label);
-    if (!mounted || confirmed != true) return;
+    final Set<String>? selected = await _showRestorePreview(snapshot!, label: label);
+    if (!mounted || selected == null || selected.isEmpty) return;
 
     BackupRestoreResult? restored;
     StoredBackup? saved;
     final bool done = await _runBusy('恢复备份', () async {
-      // 先留快照再覆盖；快照写失败就中止，避免恢复后没有退路。
+      // 先留全量快照再写回；快照写失败就中止，避免恢复后没有退路。
       saved = await BackupService.snapshotBeforeRestore(password: password);
-      restored = await BackupService.restore(snapshot!);
+      restored = await BackupService.restore(snapshot!, moduleIds: selected);
       await _reloadStores();
       try {
         await BackupStore.prune();
@@ -869,65 +870,14 @@ class _BackupPageState extends State<BackupPage> {
     return result;
   }
 
-  Future<bool?> _showRestorePreview(BackupSnapshot snapshot, {String? label}) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return showDialog<bool>(
+  Future<Set<String>?> _showRestorePreview(BackupSnapshot snapshot, {String? label}) {
+    return showRestoreScopeDialog(
       context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('恢复预览'),
-          content: SizedBox(
-            width: 340,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  if (label != null && label.isNotEmpty) ...<Widget>[
-                    Text(
-                      '来源：$label',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
-                  Text(
-                    '备份创建于 ${_stamp(snapshot.createdAt)} · ${_sizeText(snapshot.compressedBytes)} · ${snapshot.imageCount} 张图片',
-                    style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 10),
-                  _countsSummary(scheme, snapshot.counts),
-                  if (snapshot.missingNoteImages > 0) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Text(
-                      '有 ${snapshot.missingNoteImages} 张便签图片没进包，恢复后这些图会缺。',
-                      style: TextStyle(fontSize: 11, height: 1.45, color: scheme.error),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '恢复会覆盖当前九块数据，不是合并。确认后先自动留一份当前数据的快照，再整体替换。',
-                      style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurface),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('覆盖并恢复')),
-          ],
-        );
-      },
+      snapshot: snapshot,
+      label: label,
+      metaText:
+          '备份创建于 ${_stamp(snapshot.createdAt)} · ${_sizeText(snapshot.compressedBytes)} · '
+          '${snapshot.imageCount} 张图片',
     );
   }
 
@@ -943,11 +893,13 @@ class _BackupPageState extends State<BackupPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '已恢复 ${result.imageCount} 张图片，九个模块已重新读盘。',
+                '已按勾选恢复 ${result.modules.length} 项内容、${result.imageCount} 张图片；未勾选的模块保持原样。',
                 style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
               ),
-              const SizedBox(height: 8),
-              _countsSummary(scheme, result.counts),
+              if (result.counts.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                _countsSummary(scheme, result.counts),
+              ],
               const SizedBox(height: 10),
               if (saved != null)
                 Text(
@@ -1351,15 +1303,16 @@ class _BackupPageState extends State<BackupPage> {
       runSpacing: 6,
       children: <Widget>[
         for (final String key in order)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: scheme.outline.withValues(alpha: 0.45)),
+          if (counts.containsKey(key))
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainer,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: scheme.outline.withValues(alpha: 0.45)),
+              ),
+              child: Text('$key ${counts[key] ?? 0}', style: TextStyle(fontSize: 10.5, color: scheme.onSurface)),
             ),
-            child: Text('$key ${counts[key] ?? 0}', style: TextStyle(fontSize: 10.5, color: scheme.onSurface)),
-          ),
       ],
     );
   }

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/backup/backup_page.dart';
+import 'package:studyapp/backup/backup_snapshot.dart';
+import 'package:studyapp/backup/restore_scope_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -87,5 +89,71 @@ void main() {
     expect(find.text('备份与迁移'), findsOneWidget);
 
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, null);
+  });
+
+  testWidgets('恢复预览：十个范围默认全选，能全不选，空选不能提交', (WidgetTester tester) async {
+    final BackupSnapshot snapshot = BackupSnapshot(
+      createdAt: DateTime(2026, 11, 14, 10, 30),
+      prefs: const <String, dynamic>{},
+      noteImages: const <BackupArchiveImage>[],
+      mistakeImages: const <BackupArchiveImage>[],
+      counts: const <String, int>{'错题本': 1, '账本': 2},
+      missingNoteImages: 0,
+      compressedBytes: 2048,
+    );
+    Set<String>? picked;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) {
+              return Center(
+                child: TextButton(
+                  onPressed: () async {
+                    picked = await showRestoreScopeDialog(
+                      context: context,
+                      snapshot: snapshot,
+                      metaText: '备份创建于 2026-11-14 10:30 · 2.0 KB · 0 张图片',
+                    );
+                  },
+                  child: const Text('打开预览'),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开预览'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('恢复预览'), findsOneWidget);
+    expect(find.text('选择恢复范围'), findsOneWidget);
+    expect(find.text('全不选'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNWidgets(10));
+
+    await tester.tap(find.text('全不选'));
+    await tester.pumpAndSettle();
+    expect(find.text('全选'), findsOneWidget);
+    expect(find.text('恢复选中 0 块'), findsOneWidget);
+    final FilledButton emptyButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, '恢复选中 0 块'));
+    expect(emptyButton.onPressed, isNull);
+
+    await tester.tap(find.text('全选'));
+    await tester.pumpAndSettle();
+    expect(find.text('覆盖并恢复'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(CheckboxListTile, '账本'));
+    await tester.pumpAndSettle();
+    expect(find.text('恢复选中 9 块'), findsOneWidget);
+
+    await tester.tap(find.text('恢复选中 9 块'));
+    await tester.pumpAndSettle();
+    expect(find.text('恢复预览'), findsNothing);
+    expect(picked, isNotNull);
+    expect(picked!.length, 9);
+    expect(picked!.contains('ledger'), isFalse);
+    expect(picked!.contains('tree'), isTrue);
   });
 }

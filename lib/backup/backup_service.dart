@@ -7,15 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../mistake/services/mistake_native.dart';
 import '../services/transfer_service.dart';
 import 'backup_crypto.dart';
+import 'backup_modules.dart';
 import 'backup_snapshot.dart';
 import 'backup_store.dart';
 
-/// 全量备份的编排层：收集 → 压缩 → 加密 → 落盘 → 系统分享；
+/// 备份的编排层：收集 → 压缩 → 加密 → 落盘 → 系统分享；
 /// 以及反向的 读文件 → 解密 → 解压校验 → 写回。
 ///
-/// 写回分两步：先把图片落进当前目录，再整体替换 prefs。中途任何一步失败，
-/// prefs 会按恢复前抓到的原值回滚；已经写进去的图片只是多出来的文件，
-/// 不会引用到错误位置。
+/// 写回可以只选一部分范围：先按选中范围把图片落进当前目录，再只替换这些
+/// 范围的 prefs 键。中途任何一步失败，选中的键会按恢复前抓到的原值回滚，
+/// 未选中的键从头到尾不碰；已经写进去的图片只是多出来的文件，不会被引用。
 class BackupService {
   BackupService._();
 
@@ -88,64 +89,110 @@ class BackupService {
     return BackupSnapshot.fromZipBytes(plain);
   }
 
-  /// 把解密后的快照写回本机。调用方必须先让用户确认「覆盖当前数据」。
+  /// 把解密后的快照写回本机。
+  ///
+  /// [moduleIds] 为 null 时恢复全部范围（保持旧的全量恢复语义）；传入集合时
+  /// 只写集合内模块的 prefs 键与图片。选中模块在备份里没有对应键时，会清空
+  /// 本机这一块——这是「恢复这份备份里的该模块」的正常结果，不代表失败。
   static Future<BackupRestoreResult> restore(
     BackupSnapshot snapshot, {
+    Set<String>? moduleIds,
     String? noteImagesDir,
     String? mistakeImagesDir,
     SharedPreferences? preferences,
   }) async {
+    final Set<String> selected = moduleIds == null ? Set<String>.of(kAllBackupModuleIds) : Set<String>.of(moduleIds);
+    if (selected.isEmpty) {
+      throw BackupException('至少勾选一个要恢复的模块');
+    }
+    for (final String id in selected) {
+      if (backupModuleById(id) == null) {
+        throw BackupException('恢复范围里有不认识的模块：$id');
+      }
+    }
+
+    final bool restoreNotes = kBackupModules.any(
+      (BackupModule module) => selected.contains(module.id) && module.copyNoteImages,
+    );
+    final bool restoreMistakes = kBackupModules.any(
+      (BackupModule module) => selected.contains(module.id) && module.copyMistakeImages,
+    );
+    final Set<String> keys = backupPrefKeysFor(selected);
+
     final SharedPreferences prefs = preferences ?? await SharedPreferences.getInstance();
     await prefs.reload();
-    final String? notesDir = noteImagesDir ?? await TransferService.noteImagesDir();
-    final String? mistakesDir = mistakeImagesDir ?? await MistakeNative.imagesDir();
-    if (notesDir == null || notesDir.isEmpty) {
-      throw BackupException('拿不到便签图片目录，恢复中止');
+
+    String? notesDir;
+    String? mistakesDir;
+    if (restoreNotes) {
+      notesDir = noteImagesDir ?? await TransferService.noteImagesDir();
+      if (notesDir == null || notesDir.isEmpty) {
+        throw BackupException('拿不到便签图片目录，恢复中止');
+      }
     }
-    if (mistakesDir == null || mistakesDir.isEmpty) {
-      throw BackupException('拿不到错题图片目录，恢复中止');
+    if (restoreMistakes) {
+      mistakesDir = mistakeImagesDir ?? await MistakeNative.imagesDir();
+      if (mistakesDir == null || mistakesDir.isEmpty) {
+        throw BackupException('拿不到错题图片目录，恢复中止');
+      }
     }
 
-    final Map<String, Object?> rollback = <String, Object?>{
-      for (final String key in kBackupPrefKeys) key: prefs.get(key),
-    };
+    final Map<String, Object?> rollback = <String, Object?>{for (final String key in keys) key: prefs.get(key)};
 
     try {
-      final Directory notes = Directory(notesDir);
-      final Directory mistakes = Directory(mistakesDir);
-      if (!await notes.exists()) await notes.create(recursive: true);
-      if (!await mistakes.exists()) await mistakes.create(recursive: true);
-
-      for (final BackupArchiveImage image in snapshot.noteImages) {
-        await File('${notes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+      if (restoreNotes) {
+        final Directory notes = Directory(notesDir!);
+        if (!await notes.exists()) await notes.create(recursive: true);
+        for (final BackupArchiveImage image in snapshot.noteImages) {
+          await File('${notes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+        }
       }
-      for (final BackupArchiveImage image in snapshot.mistakeImages) {
-        await File('${mistakes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+      if (restoreMistakes) {
+        final Directory mistakes = Directory(mistakesDir!);
+        if (!await mistakes.exists()) await mistakes.create(recursive: true);
+        for (final BackupArchiveImage image in snapshot.mistakeImages) {
+          await File('${mistakes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes, flush: true);
+        }
       }
 
       final Map<String, dynamic> restored = Map<String, dynamic>.from(snapshot.prefs);
-      final Object? trees = restored['trees'];
-      if (trees is Map && trees['v'] is String) {
-        final String rewritten = _rewriteTreePaths(trees['v'] as String, notesDir);
-        restored['trees'] = <String, dynamic>{'t': 's', 'v': rewritten};
+      if (restoreNotes) {
+        final Object? trees = restored['trees'];
+        if (trees is Map && trees['v'] is String) {
+          final String rewritten = _rewriteTreePaths(trees['v'] as String, notesDir!);
+          restored['trees'] = <String, dynamic>{'t': 's', 'v': rewritten};
+        }
       }
 
-      await applyPrefs(prefs, restored);
+      await applyPrefs(prefs, restored, keys: keys);
+
+      final Map<String, int> counts = <String, int>{
+        for (final BackupModule module in kBackupModules)
+          if (selected.contains(module.id) && module.countKey != null)
+            module.countKey!: snapshot.counts[module.countKey] ?? 0,
+      };
+      final int imageCount =
+          (restoreNotes ? snapshot.noteImages.length : 0) + (restoreMistakes ? snapshot.mistakeImages.length : 0);
+
       return BackupRestoreResult(
-        counts: snapshot.counts,
-        imageCount: snapshot.imageCount,
+        counts: counts,
+        imageCount: imageCount,
         createdAt: snapshot.createdAt,
+        modules: Set<String>.unmodifiable(selected),
       );
     } catch (error) {
-      await applyPrefs(prefs, _encodeRollback(rollback));
+      await applyPrefs(prefs, _encodeRollback(rollback), keys: keys);
       rethrow;
     }
   }
 
-  /// 恢复完成后让九个模块的单例重新读盘。页面调用，不放进服务层，
+  /// 恢复完成后让各模块的单例重新读盘。页面调用，不放进服务层，
   /// 免得服务层被 store 的导入顺序绑死。
-  static Future<void> applyPrefs(SharedPreferences prefs, Map<String, dynamic> data) async {
-    for (final String key in kBackupPrefKeys) {
+  ///
+  /// [keys] 为 null 时处理全部备份键；选择性恢复只传入选中的键，未选中的键
+  /// 连读都不读，避免把备份里缺失的键误删到本机。
+  static Future<void> applyPrefs(SharedPreferences prefs, Map<String, dynamic> data, {Set<String>? keys}) async {
+    for (final String key in keys ?? kBackupPrefKeys) {
       final Object? item = data[key];
       if (item is! Map) {
         await prefs.remove(key);
@@ -268,9 +315,12 @@ class BackupExportResult {
 }
 
 class BackupRestoreResult {
-  BackupRestoreResult({required this.counts, required this.imageCount, required this.createdAt});
+  BackupRestoreResult({required this.counts, required this.imageCount, required this.createdAt, required this.modules});
 
   final Map<String, int> counts;
   final int imageCount;
   final DateTime createdAt;
+
+  /// 本次实际恢复的模块 id；全量恢复时是全部范围。
+  final Set<String> modules;
 }

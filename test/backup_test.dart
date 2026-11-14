@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/backup/backup_crypto.dart';
+import 'package:studyapp/backup/backup_modules.dart';
 import 'package:studyapp/backup/backup_service.dart';
 import 'package:studyapp/backup/backup_snapshot.dart';
 import 'package:studyapp/memo/data/memo_crypto.dart';
@@ -196,6 +197,272 @@ void main() {
     expect(opened.imageCount, 0);
     expect(opened.counts['错题本'], 0);
   });
+
+  test('选择性恢复：只写选中模块，未选模块保持本机现值', () async {
+    final Directory root = await Directory.systemTemp.createTemp('xunji_restore_scope_');
+    final Directory backupNotes = Directory('${root.path}${Platform.pathSeparator}backup_notes')
+      ..createSync(recursive: true);
+    final Directory backupMistakes = Directory('${root.path}${Platform.pathSeparator}backup_mistakes')
+      ..createSync(recursive: true);
+    File('${backupNotes.path}${Platform.pathSeparator}a.jpg').writeAsBytesSync(<int>[1, 2, 3]);
+    File('${backupMistakes.path}${Platform.pathSeparator}m1.jpg').writeAsBytesSync(<int>[4, 5]);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ledger_data_v1': jsonEncode(<String, Object?>{
+        'entries': <Map<String, Object?>>[
+          <String, Object?>{'id': 'backup-l1'},
+          <String, Object?>{'id': 'backup-l2'},
+        ],
+      }),
+      'mistake_book_v1': jsonEncode(<String, Object?>{
+        'items': <Map<String, Object?>>[
+          <String, Object?>{'id': 'backup-m1'},
+        ],
+      }),
+      'work_data_v1': jsonEncode(<String, Object?>{
+        'shifts': <Map<String, Object?>>[
+          <String, Object?>{'id': 'backup-w1'},
+        ],
+      }),
+      'theme_mode': 'dark',
+    });
+    final BackupDraft draft = await buildBackupDraft(
+      noteImagesDir: backupNotes.path,
+      mistakeImagesDir: backupMistakes.path,
+    );
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
+
+    final Directory currentNotes = Directory('${root.path}${Platform.pathSeparator}current_notes')
+      ..createSync(recursive: true);
+    final Directory currentMistakes = Directory('${root.path}${Platform.pathSeparator}current_mistakes')
+      ..createSync(recursive: true);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ledger_data_v1': jsonEncode(<String, Object?>{
+        'entries': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-l1'},
+        ],
+      }),
+      'mistake_book_v1': jsonEncode(<String, Object?>{
+        'items': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-m1'},
+          <String, Object?>{'id': 'current-m2'},
+        ],
+      }),
+      'work_data_v1': jsonEncode(<String, Object?>{
+        'shifts': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-w1'},
+        ],
+      }),
+      'theme_mode': 'light',
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    final BackupRestoreResult result = await BackupService.restore(
+      snapshot,
+      moduleIds: <String>{'ledger'},
+      noteImagesDir: currentNotes.path,
+      mistakeImagesDir: currentMistakes.path,
+      preferences: prefs,
+    );
+
+    expect(_listCount(prefs.getString('ledger_data_v1'), 'entries'), 2);
+    expect(_listCount(prefs.getString('mistake_book_v1'), 'items'), 2);
+    expect(_listCount(prefs.getString('work_data_v1'), 'shifts'), 1);
+    expect(prefs.getString('theme_mode'), 'light');
+    expect(File('${currentNotes.path}${Platform.pathSeparator}a.jpg').existsSync(), isFalse);
+    expect(File('${currentMistakes.path}${Platform.pathSeparator}m1.jpg').existsSync(), isFalse);
+    expect(result.modules, <String>{'ledger'});
+    expect(result.imageCount, 0);
+    expect(result.counts, <String, int>{'账本': 2});
+  });
+
+  test('选择性恢复：认知树与错题本只带各自的图片，便签与外观不动', () async {
+    final Directory root = await Directory.systemTemp.createTemp('xunji_restore_images_');
+    final Directory backupNotes = Directory('${root.path}${Platform.pathSeparator}backup_notes')
+      ..createSync(recursive: true);
+    final Directory backupMistakes = Directory('${root.path}${Platform.pathSeparator}backup_mistakes')
+      ..createSync(recursive: true);
+    File('${backupNotes.path}${Platform.pathSeparator}a.jpg').writeAsBytesSync(<int>[1, 2, 3]);
+    File('${backupMistakes.path}${Platform.pathSeparator}m1.jpg').writeAsBytesSync(<int>[4, 5]);
+    final String backupImagePath = '${backupNotes.path}${Platform.pathSeparator}a.jpg';
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'mistake_book_v1': jsonEncode(<String, Object?>{
+        'items': <Map<String, Object?>>[
+          <String, Object?>{'id': 'backup-m1'},
+        ],
+      }),
+      'trees': _treeWithImage(backupImagePath),
+      'memo_enc_v1': 'backup-memo',
+      'theme_mode': 'dark',
+    });
+    final BackupDraft draft = await buildBackupDraft(
+      noteImagesDir: backupNotes.path,
+      mistakeImagesDir: backupMistakes.path,
+    );
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
+
+    final Directory currentNotes = Directory('${root.path}${Platform.pathSeparator}current_notes')
+      ..createSync(recursive: true);
+    final Directory currentMistakes = Directory('${root.path}${Platform.pathSeparator}current_mistakes')
+      ..createSync(recursive: true);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'mistake_book_v1': jsonEncode(<String, Object?>{
+        'items': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-m1'},
+          <String, Object?>{'id': 'current-m2'},
+        ],
+      }),
+      'trees': _treeWithImage('${root.path}${Platform.pathSeparator}old${Platform.pathSeparator}a.jpg'),
+      'memo_enc_v1': 'current-memo',
+      'theme_mode': 'light',
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    final BackupRestoreResult result = await BackupService.restore(
+      snapshot,
+      moduleIds: <String>{'tree', 'mistake'},
+      noteImagesDir: currentNotes.path,
+      mistakeImagesDir: currentMistakes.path,
+      preferences: prefs,
+    );
+
+    expect(File('${currentNotes.path}${Platform.pathSeparator}a.jpg').existsSync(), isTrue);
+    expect(File('${currentMistakes.path}${Platform.pathSeparator}m1.jpg').existsSync(), isTrue);
+    expect(_firstImagePath(prefs.getString('trees') ?? ''), '${currentNotes.path}${Platform.pathSeparator}a.jpg');
+    expect(_listCount(prefs.getString('mistake_book_v1'), 'items'), 1);
+    expect(prefs.getString('memo_enc_v1'), 'current-memo');
+    expect(prefs.getString('theme_mode'), 'light');
+    expect(result.modules, <String>{'tree', 'mistake'});
+    expect(result.imageCount, 2);
+    expect(result.counts, <String, int>{'错题本': 1, '认知树': 1});
+  });
+
+  test('选择性恢复：备份里缺这一块时，勾选后清空本机这一块', () async {
+    final Directory root = await Directory.systemTemp.createTemp('xunji_restore_missing_');
+    final Directory notes = Directory('${root.path}${Platform.pathSeparator}notes')..createSync(recursive: true);
+    final Directory mistakes = Directory('${root.path}${Platform.pathSeparator}mistakes')..createSync(recursive: true);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ledger_data_v1': jsonEncode(<String, Object?>{
+        'entries': <Map<String, Object?>>[
+          <String, Object?>{'id': 'backup-l1'},
+          <String, Object?>{'id': 'backup-l2'},
+        ],
+      }),
+    });
+    final BackupDraft draft = await buildBackupDraft(noteImagesDir: notes.path, mistakeImagesDir: mistakes.path);
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'work_data_v1': jsonEncode(<String, Object?>{
+        'shifts': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-w1'},
+        ],
+      }),
+      'ledger_data_v1': jsonEncode(<String, Object?>{
+        'entries': <Map<String, Object?>>[
+          <String, Object?>{'id': 'current-l1'},
+        ],
+      }),
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    final BackupRestoreResult result = await BackupService.restore(
+      snapshot,
+      moduleIds: <String>{'work'},
+      preferences: prefs,
+    );
+
+    expect(prefs.containsKey('work_data_v1'), isFalse);
+    expect(_listCount(prefs.getString('ledger_data_v1'), 'entries'), 1);
+    expect(result.modules, <String>{'work'});
+    expect(result.counts, <String, int>{'工时': 0});
+  });
+
+  test('选择性恢复：失败时只回滚选中键，未选键不受影响', () async {
+    final Directory root = await Directory.systemTemp.createTemp('xunji_restore_rollback_');
+    final Directory backupNotes = Directory('${root.path}${Platform.pathSeparator}backup_notes')
+      ..createSync(recursive: true);
+    final Directory backupMistakes = Directory('${root.path}${Platform.pathSeparator}backup_mistakes')
+      ..createSync(recursive: true);
+    File('${backupNotes.path}${Platform.pathSeparator}a.jpg').writeAsBytesSync(<int>[1, 2, 3]);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'trees': _treeWithImage('${backupNotes.path}${Platform.pathSeparator}a.jpg'),
+      'theme_mode': 'dark',
+    });
+    final BackupDraft draft = await buildBackupDraft(
+      noteImagesDir: backupNotes.path,
+      mistakeImagesDir: backupMistakes.path,
+    );
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
+
+    SharedPreferences.setMockInitialValues(<String, Object>{'trees': 'current-tree', 'theme_mode': 'light'});
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final File badNotesDir = File('${root.path}${Platform.pathSeparator}not_a_directory')..writeAsStringSync('blocked');
+
+    await expectLater(
+      BackupService.restore(snapshot, moduleIds: <String>{'tree'}, noteImagesDir: badNotesDir.path, preferences: prefs),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    expect(prefs.getString('trees'), 'current-tree');
+    expect(prefs.getString('theme_mode'), 'light');
+  });
+
+  test('选择性恢复：空选直接拒绝', () async {
+    final Directory root = await Directory.systemTemp.createTemp('xunji_restore_empty_');
+    final Directory notes = Directory('${root.path}${Platform.pathSeparator}notes')..createSync(recursive: true);
+    final Directory mistakes = Directory('${root.path}${Platform.pathSeparator}mistakes')..createSync(recursive: true);
+    SharedPreferences.setMockInitialValues(<String, Object>{'memo_key_v1': 'x'});
+    final BackupDraft draft = await buildBackupDraft(noteImagesDir: notes.path, mistakeImagesDir: mistakes.path);
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
+
+    await expectLater(BackupService.restore(snapshot, moduleIds: <String>{}), throwsA(isA<BackupException>()));
+  });
+
+  test('恢复范围覆盖全部备份键，且没有重复归属', () {
+    final List<String> keys = <String>[
+      for (final BackupModule module in kBackupModules)
+        for (final String key in module.prefKeys) key,
+    ];
+    expect(keys.toSet().length, keys.length);
+    expect(keys.toSet(), kBackupPrefKeys.toSet());
+    expect(kAllBackupModuleIds.length, kBackupModules.length);
+  });
+}
+
+int _listCount(String? raw, String field) {
+  if (raw == null || raw.isEmpty) return 0;
+  final Object? decoded = jsonDecode(raw);
+  if (decoded is Map && decoded[field] is List) return (decoded[field] as List<Object?>).length;
+  return 0;
+}
+
+String _treeWithImage(String imagePath) {
+  return jsonEncode(<Map<String, Object?>>[
+    <String, Object?>{
+      'id': 'tree1',
+      'name': '认知树',
+      'nodes': <Map<String, Object?>>[
+        <String, Object?>{
+          'id': 'n1',
+          'type': 'file',
+          'title': '带图的便签',
+          'content':
+              '#xunji:doc:2:${jsonEncode(<String, Object?>{
+                'b': <Map<String, Object?>>[
+                  <String, Object?>{'t': 'i', 'p': imagePath},
+                ],
+              })}',
+          'children': <Object?>[],
+        },
+      ],
+    },
+  ]);
 }
 
 String _firstImagePath(String trees) {
