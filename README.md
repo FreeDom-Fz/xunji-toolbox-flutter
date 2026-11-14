@@ -1556,6 +1556,7 @@ test/backup_ui_test.dart                    # 1 → 2 项
 `backup_page.dart` 被整文件覆盖后，工程一度没有任何可回滚的副本。事后补齐：
 
 - `C:\dev\StudyAppFlutter` 已初始化为 git 仓库，首个基线提交 `cbcd00d`（`build37: 备份管理收口，重建备份页并建立版本基线`），标签 `build37`。
+- build38 选择性恢复：代码提交 `e085ce8`（`build38: 备份恢复支持按模块勾选`，7 个文件，+797/-124）；发布标签 `build38` 打在本轮文档收尾提交上，源码快照从该标签导出。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
 - `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
