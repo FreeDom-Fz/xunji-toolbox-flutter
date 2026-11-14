@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'data/countdown_store.dart';
+import 'pages/countdown_detail_page.dart';
 import 'pages/countdown_edit_page.dart';
 import 'pages/countdown_page.dart';
 import 'services/countdown_reminder.dart';
@@ -25,6 +26,14 @@ class CountdownRouter {
         builder: (_) => const CountdownPage(),
       ),
     );
+  }
+
+  /// 全局搜索直达某一条倒计时 / 纪念日
+  static Future<void> openDetail(BuildContext context, String id) async {
+    final CountdownStore store = CountdownStore.instance;
+    if (!store.loaded) await store.load();
+    if (!context.mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CountdownDetailPage(eventId: id)));
   }
 
   /// 直接进新建页（备用：以后接快捷方式/磁贴时用）

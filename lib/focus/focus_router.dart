@@ -19,6 +19,19 @@ class FocusRouter {
     );
   }
 
+  /// 全局搜索直达某一条专注记录
+  static Future<void> openEntry(BuildContext context, String sessionId) async {
+    final FocusStore store = FocusStore.instance;
+    if (!store.loaded) await store.load();
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/focus'),
+        builder: (_) => FocusPage(initialSessionId: sessionId),
+      ),
+    );
+  }
+
   /// 点通知进应用时用：手上只有根导航键，没有 BuildContext
   static Future<void> openFromRoot(GlobalKey<NavigatorState> navigatorKey) async {
     final FocusStore store = FocusStore.instance;

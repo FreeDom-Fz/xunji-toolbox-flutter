@@ -1,7 +1,4 @@
-import 'dart:io';
-
-import 'package:flutter/services.dart';
-
+import '../../export/export_writer.dart';
 import '../models/ledger_models.dart';
 import 'ledger_store.dart';
 
@@ -9,18 +6,11 @@ import 'ledger_store.dart';
 ///
 /// 落盘复用既有的 `.../transfer` 通道（cacheDir + shareFile），不新增原生代码。
 class LedgerExport {
-  static const MethodChannel _channel = MethodChannel('com.example.studyapp/transfer');
-
   static String _two(int v) => v.toString().padLeft(2, '0');
 
   static String _date(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
 
   static String _time(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
-
-  static String _stamp() {
-    final DateTime t = DateTime.now();
-    return '${t.year}${_two(t.month)}${_two(t.day)}-${_two(t.hour)}${_two(t.minute)}';
-  }
 
   static String _cell(String v) => '"${v.replaceAll('"', '""')}"';
 
@@ -58,33 +48,12 @@ class LedgerExport {
   }
 
   static Future<String?> shareCsv(List<LedgerEntry> entries, LedgerStore store) {
-    final String name = '寻烬-记账-${_stamp()}.csv';
-    return _shareFile(content: buildCsv(entries, store), fileName: name, mime: 'text/csv');
+    final String name = '寻烬-记账-${ExportWriter.stamp()}.csv';
+    return ExportWriter.shareText(content: buildCsv(entries, store), fileName: name, mime: 'text/csv');
   }
 
   static Future<String?> shareBackup(String json) {
-    final String name = '寻烬-记账备份-${_stamp()}.json';
-    return _shareFile(content: json, fileName: name, mime: 'application/json');
-  }
-
-  static Future<String?> _shareFile({required String content, required String fileName, required String mime}) async {
-    try {
-      final String? base = await _channel.invokeMethod<String>('cacheDir');
-      if (base == null || base.isEmpty) return null;
-      final Directory dir = Directory('$base${Platform.pathSeparator}exports');
-      if (!dir.existsSync()) {
-        dir.createSync(recursive: true);
-      }
-      final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
-      await file.writeAsString(content, flush: true);
-      final bool? ok = await _channel.invokeMethod<bool>('shareFile', <String, String>{
-        'path': file.path,
-        'mime': mime,
-        'title': fileName,
-      });
-      return (ok ?? false) ? file.path : null;
-    } catch (_) {
-      return null;
-    }
+    final String name = '寻烬-记账备份-${ExportWriter.stamp()}.json';
+    return ExportWriter.shareText(content: json, fileName: name, mime: 'application/json');
   }
 }

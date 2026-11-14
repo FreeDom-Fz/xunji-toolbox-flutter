@@ -125,6 +125,9 @@ class SearchService {
           meta: '${tree.name}${path.isEmpty ? '' : ' / $path'} · ${node.isFolder ? '文件夹' : '笔记'}',
           time: DateTime.fromMillisecondsSinceEpoch(node.updatedAt),
           detail: plain,
+          entryId: node.id,
+          parentId: tree.id,
+          entryKind: node.isFolder ? 'folder' : 'note',
         ),
       );
       if (node.children.isNotEmpty) {
@@ -148,6 +151,8 @@ class SearchService {
           detail: item.kind == MemoKind.diary && item.title.trim().isNotEmpty
               ? item.text
               : (rest.isEmpty ? item.text : '$title\n$rest'),
+          entryId: item.id,
+          entryKind: item.kind.name,
         ),
       );
     }
@@ -190,6 +195,9 @@ class SearchService {
             if (e.tags.isNotEmpty) '标签：${e.tags.join('、')}',
             if (e.note.trim().isNotEmpty) '备注：${e.note.trim()}',
           ].join('\n'),
+          entryId: e.id,
+          parentId: e.bookId,
+          entryKind: e.type.name,
         ),
       );
     }
@@ -211,6 +219,7 @@ class SearchService {
             '开始：${L.dayLabel(s.startedAt)} ${L.time(s.startedAt)}',
             if (s.note.trim().isNotEmpty) '备注：${s.note.trim()}',
           ].join('\n'),
+          entryId: s.id,
         ),
       );
     }
@@ -240,6 +249,8 @@ class SearchService {
             '工资：${L.money(pay)}',
             if (s.note.trim().isNotEmpty) '备注：${s.note.trim()}',
           ].join('\n'),
+          entryId: s.id,
+          entryKind: s.kind.name,
         ),
       );
     }
@@ -259,6 +270,8 @@ class SearchService {
             '日期：${L.dayLabel(w.day)}',
             if (w.note.trim().isNotEmpty) '备注：${w.note.trim()}',
           ].join('\n'),
+          entryId: w.id,
+          entryKind: 'weight',
         ),
       );
     }
@@ -277,6 +290,8 @@ class SearchService {
             if (t.weightTenthKg > 0) '单组重量：${_kg(t.weightTenthKg)} · 总容量 ${_kg(t.volumeTenthKg)}',
             if (t.note.trim().isNotEmpty) '备注：${t.note.trim()}',
           ].join('\n'),
+          entryId: t.id,
+          entryKind: 'workout',
         ),
       );
     }
@@ -303,6 +318,8 @@ class SearchService {
             if (e.archived) '状态：已归档',
             if (e.note.trim().isNotEmpty) '备注：${e.note.trim()}',
           ].join('\n'),
+          entryId: e.id,
+          entryKind: e.archived ? 'archived' : 'event',
         ),
       );
     }
@@ -336,6 +353,8 @@ class SearchService {
             if (item.note.trim().isNotEmpty) '复盘：${item.note.trim()}',
             '录入：${L.dayLabel(item.createdAt)} ${L.time(item.createdAt)}',
           ].join('\n'),
+          entryId: item.id,
+          entryKind: item.stage.name,
         ),
       );
     }

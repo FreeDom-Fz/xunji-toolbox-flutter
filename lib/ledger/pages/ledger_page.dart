@@ -26,6 +26,7 @@ class LedgerPage extends StatefulWidget {
     this.initialType,
     this.initialCategoryId = '',
     this.initialMerchant = '',
+    this.initialEntryId = '',
   });
 
   final DateTime? initialFrom;
@@ -33,6 +34,9 @@ class LedgerPage extends StatefulWidget {
   final EntryType? initialType;
   final String initialCategoryId;
   final String initialMerchant;
+
+  /// 全局搜索直达：进页面后直接展开这一笔的详情
+  final String initialEntryId;
 
   @override
   State<LedgerPage> createState() => LedgerPageState();
@@ -79,6 +83,10 @@ class LedgerPageState extends State<LedgerPage> {
       _categoryId = widget.initialCategoryId;
       _merchant = widget.initialMerchant;
     }
+    // 搜索直达的那一笔可能不在本月，先把范围放到全部，避免详情压在空列表上
+    if (widget.initialEntryId.isNotEmpty) {
+      _range = _Range.all;
+    }
     // 设置页改分类、清空流水、预算与周期规则都会落到同一个 Store 上，主页需要跟着刷新
     _store.addListener(_onStoreChanged);
     _bootstrap();
@@ -99,6 +107,14 @@ class LedgerPageState extends State<LedgerPage> {
     await _store.materializeRecurring();
     if (!mounted) return;
     setState(() => _inited = true);
+    if (widget.initialEntryId.isNotEmpty) {
+      final LedgerEntry? entry = _store.allEntries.where((LedgerEntry e) => e.id == widget.initialEntryId).firstOrNull;
+      if (entry != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showEntry(entry);
+        });
+      }
+    }
   }
 
   void _toast(String text) {

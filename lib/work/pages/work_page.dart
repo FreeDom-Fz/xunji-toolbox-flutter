@@ -15,7 +15,10 @@ import '../models/work_models.dart';
 
 /// 工时与工资：按月记班次、算工时与工资，可一键记成一笔收入
 class WorkPage extends StatefulWidget {
-  const WorkPage({super.key});
+  const WorkPage({super.key, this.initialShiftId = ''});
+
+  /// 全局搜索直达：进页面后切到该班次所在月份并打开编辑面板
+  final String initialShiftId;
 
   @override
   State<WorkPage> createState() => _WorkPageState();
@@ -28,7 +31,22 @@ class _WorkPageState extends State<WorkPage> {
   @override
   void initState() {
     super.initState();
-    if (!_store.loaded) unawaited(_store.load());
+    if (widget.initialShiftId.isNotEmpty) {
+      unawaited(_openInitialShift());
+    } else if (!_store.loaded) {
+      unawaited(_store.load());
+    }
+  }
+
+  Future<void> _openInitialShift() async {
+    if (!_store.loaded) await _store.load();
+    if (!mounted) return;
+    final WorkShift? shift = _store.shifts.where((WorkShift e) => e.id == widget.initialShiftId).firstOrNull;
+    if (shift == null) return;
+    setState(() => _month = WorkEngine.monthOnly(shift.day));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openShiftEditor(shift);
+    });
   }
 
   void _toast(String text) {

@@ -136,6 +136,20 @@ void main() {
       expect(note.body.contains('#xunji:doc:'), isFalse);
     });
 
+    test('每条索引都带条目 id，能直达而不是只跳模块首页', () async {
+      final List<SearchDoc> docs = await SearchService.collect();
+      for (final SearchDoc doc in docs) {
+        expect(doc.entryId, isNotEmpty, reason: '${doc.module.label}「${doc.title}」没有条目 id');
+      }
+      final SearchDoc note = docs.firstWhere((SearchDoc d) => d.title == '搜索索引笔记');
+      expect(note.parentId, TreeRepository.instance.defaultTreeId);
+      expect(note.entryKind, 'note');
+      final SearchDoc ledgerDoc = docs.firstWhere((SearchDoc d) => d.title == '食堂午饭');
+      expect(ledgerDoc.entryId.isNotEmpty, isTrue);
+      final SearchDoc countdownDoc = docs.firstWhere((SearchDoc d) => d.title == '校赛答辩');
+      expect(countdownDoc.entryId, 'c_demo');
+    });
+
     test('标题命中排在正文命中之前', () async {
       final List<SearchDoc> docs = await SearchService.collect();
       final List<SearchDoc> hits = SearchService.search(docs, '搜索');
@@ -215,7 +229,12 @@ void main() {
 
       await tester.tap(find.text('食堂午饭'));
       await tester.pumpAndSettle();
-      expect(find.text('打开记账'), findsOneWidget);
+      expect(find.text('打开这一条'), findsOneWidget);
+
+      // 点「打开这一条」应直接展开这笔账的详情，而不是只停在记账首页
+      await tester.tap(find.text('打开这一条'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2026-11-14 12:30'), findsOneWidget);
     });
 
     testWidgets('今日复盘页显示汇总与流水', (WidgetTester tester) async {

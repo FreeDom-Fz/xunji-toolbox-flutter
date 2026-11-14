@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'data/memo_store.dart';
+import 'pages/memo_detail_page.dart';
 import 'pages/memo_diary_page.dart';
 import 'pages/memo_page.dart';
 import 'pages/memo_quick_page.dart';
@@ -26,6 +27,14 @@ class MemoRouter {
         builder: (_) => const MemoPage(),
       ),
     );
+  }
+
+  /// 全局搜索直达某一条记录
+  static Future<void> openDetail(BuildContext context, String id) async {
+    final MemoStore store = MemoStore.instance;
+    if (!store.loaded) await store.load();
+    if (!context.mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: id)));
   }
 
   /// 直达速记页（以后接桌面小组件 / 悬浮窗时用）

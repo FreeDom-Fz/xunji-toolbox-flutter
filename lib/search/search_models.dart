@@ -67,6 +67,9 @@ class SearchDoc {
     this.meta = '',
     this.time,
     this.detail = '',
+    this.entryId = '',
+    this.parentId = '',
+    this.entryKind = '',
   });
 
   final SearchModule module;
@@ -79,6 +82,15 @@ class SearchDoc {
 
   /// 详情弹层里的完整正文（缺省用 body）
   final String detail;
+
+  /// 条目 id：用来从搜索结果直达那一条，而不是只落到模块首页
+  final String entryId;
+
+  /// 认知树这类需要「树 id + 节点 id」两级的模块，这里放外层 id
+  final String parentId;
+
+  /// 同一模块里多种记录时区分用，例如体重和训练
+  final String entryKind;
 
   String get plainDetail => detail.trim().isEmpty ? body : detail;
 }

@@ -1,0 +1,92 @@
+import 'dart:convert';
+
+import '../data/mistake_store.dart';
+import '../models/mistake_models.dart';
+import '../../export/export_writer.dart';
+
+/// 错题本导出：CSV 给表格工具看，JSON 保留完整字段与重做日志
+///
+/// 图片字段只写文件名，不写绝对路径：换手机后路径会变，文件名仍然有效。
+class MistakeExport {
+  MistakeExport._();
+
+  /// 列序固定：标题 / 科目 / 章节 / 标签 / 错因 / 阶段 / 还错次数 /
+  /// 录入 / 修改 / 下次复习 / 最近重做 / 题干 / 答案 / 复盘 / 题干图 / 答案图 / 编号
+  static const List<String> columns = <String>[
+    '标题',
+    '科目',
+    '章节',
+    '标签',
+    '错因',
+    '阶段',
+    '还错次数',
+    '录入时间',
+    '最后修改',
+    '下次复习',
+    '最近重做',
+    '题干',
+    '答案',
+    '复盘',
+    '题干图',
+    '答案图',
+    '编号',
+  ];
+
+  static String buildCsv(MistakeStore store) {
+    return ExportWriter.csv(<Iterable<String>>[
+      columns,
+      for (final MistakeItem e in store.items)
+        <String>[
+          e.title,
+          e.subject,
+          e.chapter,
+          e.tags.join('、'),
+          e.cause.label,
+          e.stage.label,
+          '${e.wrongCount}',
+          ExportWriter.dateTime(e.createdAt),
+          ExportWriter.dateTime(e.updatedAt),
+          ExportWriter.dateTime(e.nextReviewAt),
+          ExportWriter.dateTime(e.lastReviewAt),
+          e.question,
+          e.answerText,
+          e.note,
+          e.promptImage,
+          e.answerImage,
+          e.id,
+        ],
+    ]);
+  }
+
+  /// 明文导出结构：字段与库内一致，另外带上重做日志；不含提醒设置
+  ///
+  /// 不用 `backupJson()`，因为那份是给恢复用的，带 `savedAt` 这种每次都会变的字段。
+  static String buildJson(MistakeStore store) {
+    final List<MistakeItem> items = store.items;
+    final Map<String, Object?> payload = <String, Object?>{
+      'format': 'xunjin-mistake-export',
+      'v': 1,
+      'exportedAt': DateTime.now().toIso8601String(),
+      'count': items.length,
+      'items': items.map((MistakeItem e) => e.toJson()).toList(growable: false),
+      'reviewLog': store.logs.map((ReviewLog e) => e.toJson()).toList(growable: false),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  static Future<String?> shareCsv(MistakeStore store) {
+    return ExportWriter.shareText(
+      content: buildCsv(store),
+      fileName: '寻烬-错题本-${ExportWriter.stamp()}.csv',
+      mime: 'text/csv',
+    );
+  }
+
+  static Future<String?> shareJson(MistakeStore store) {
+    return ExportWriter.shareText(
+      content: buildJson(store),
+      fileName: '寻烬-错题本备份-${ExportWriter.stamp()}.json',
+      mime: 'application/json',
+    );
+  }
+}

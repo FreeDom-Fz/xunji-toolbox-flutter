@@ -1,7 +1,4 @@
-import 'dart:io';
-
-import 'package:flutter/services.dart';
-
+import '../../export/export_writer.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
@@ -12,14 +9,6 @@ import '../models/memo_models.dart';
 /// - CSV：给表格工具看，列固定。
 class MemoExport {
   MemoExport._();
-
-  static const MethodChannel _transfer = MethodChannel('com.example.studyapp/transfer');
-
-  static String _stamp() {
-    final DateTime t = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}';
-  }
 
   static String _cell(String v) => '"${v.replaceAll('"', '""')}"';
 
@@ -46,29 +35,18 @@ class MemoExport {
   }
 
   static Future<String?> shareBackup(MemoStore store) {
-    return _shareFile(content: store.buildBackupJson(), fileName: '寻烬-便签备份-${_stamp()}.json', mime: 'application/json');
+    return ExportWriter.shareText(
+      content: store.buildBackupJson(),
+      fileName: '寻烬-便签备份-${ExportWriter.stamp()}.json',
+      mime: 'application/json',
+    );
   }
 
   static Future<String?> shareCsv(MemoStore store) {
-    return _shareFile(content: buildCsv(store), fileName: '寻烬-便签-${_stamp()}.csv', mime: 'text/csv');
-  }
-
-  static Future<String?> _shareFile({required String content, required String fileName, required String mime}) async {
-    try {
-      final String? base = await _transfer.invokeMethod<String>('cacheDir');
-      if (base == null || base.isEmpty) return null;
-      final Directory dir = Directory('$base${Platform.pathSeparator}exports');
-      if (!dir.existsSync()) dir.createSync(recursive: true);
-      final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
-      await file.writeAsString(content, flush: true);
-      final bool? ok = await _transfer.invokeMethod<bool>('shareFile', <String, String>{
-        'path': file.path,
-        'mime': mime,
-        'title': fileName,
-      });
-      return (ok ?? false) ? file.path : null;
-    } catch (_) {
-      return null;
-    }
+    return ExportWriter.shareText(
+      content: buildCsv(store),
+      fileName: '寻烬-便签-${ExportWriter.stamp()}.csv',
+      mime: 'text/csv',
+    );
   }
 }

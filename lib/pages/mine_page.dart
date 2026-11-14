@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../backup/backup_page.dart';
+import '../export/data_export_page.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 
@@ -128,6 +129,48 @@ class _Board extends StatelessWidget {
                               const SizedBox(height: 2),
                               Text(
                                 '九个模块 · 口令加密 · 换机一键恢复',
+                                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            _Card(
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DataExportPage())),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: <Widget>[
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
+                          child: Icon(Icons.file_download_outlined, size: 19, color: scheme.onSecondaryContainer),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                '导出数据',
+                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '记账 / 便签 / 倒计时 / 错题本 · CSV 与 JSON',
                                 style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
                               ),
                             ],

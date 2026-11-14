@@ -1,7 +1,6 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 
+import '../../export/export_writer.dart';
 import '../engine/countdown_engine.dart';
 import '../models/countdown_models.dart';
 import 'countdown_lunar.dart';
@@ -12,14 +11,7 @@ import 'countdown_store.dart';
 class CountdownExport {
   CountdownExport._();
 
-  static const MethodChannel _transfer = MethodChannel('com.example.studyapp/transfer');
   static const MethodChannel _share = MethodChannel('com.example.studyapp/share');
-
-  static String _stamp() {
-    final DateTime t = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}';
-  }
 
   static String _cell(String v) => '"${v.replaceAll('"', '""')}"';
 
@@ -60,13 +52,17 @@ class CountdownExport {
   }
 
   static Future<String?> shareCsv(CountdownStore store) {
-    return _shareFile(content: buildCsv(store), fileName: '寻烬-倒计时-${_stamp()}.csv', mime: 'text/csv');
+    return ExportWriter.shareText(
+      content: buildCsv(store),
+      fileName: '寻烬-倒计时-${ExportWriter.stamp()}.csv',
+      mime: 'text/csv',
+    );
   }
 
   static Future<String?> shareBackup(CountdownStore store) {
-    return _shareFile(
+    return ExportWriter.shareText(
       content: store.buildBackupJson(),
-      fileName: '寻烬-倒计时备份-${_stamp()}.json',
+      fileName: '寻烬-倒计时备份-${ExportWriter.stamp()}.json',
       mime: 'application/json',
     );
   }
@@ -78,25 +74,6 @@ class CountdownExport {
       return ok ?? false;
     } catch (_) {
       return false;
-    }
-  }
-
-  static Future<String?> _shareFile({required String content, required String fileName, required String mime}) async {
-    try {
-      final String? base = await _transfer.invokeMethod<String>('cacheDir');
-      if (base == null || base.isEmpty) return null;
-      final Directory dir = Directory('$base${Platform.pathSeparator}exports');
-      if (!dir.existsSync()) dir.createSync(recursive: true);
-      final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
-      await file.writeAsString(content, flush: true);
-      final bool? ok = await _transfer.invokeMethod<bool>('shareFile', <String, String>{
-        'path': file.path,
-        'mime': mime,
-        'title': fileName,
-      });
-      return (ok ?? false) ? file.path : null;
-    } catch (_) {
-      return null;
     }
   }
 }

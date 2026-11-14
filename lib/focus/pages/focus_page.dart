@@ -14,7 +14,10 @@ import '../services/focus_native.dart';
 
 /// 学习专注：番茄计时 + 今日 / 本周统计 + 最近记录
 class FocusPage extends StatefulWidget {
-  const FocusPage({super.key});
+  const FocusPage({super.key, this.initialSessionId = ''});
+
+  /// 全局搜索直达某一条专注记录
+  final String initialSessionId;
 
   @override
   State<FocusPage> createState() => _FocusPageState();
@@ -44,6 +47,36 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     _plannedMinutes = _store.settings.defaultMinutes;
     _remainingSeconds = _plannedMinutes * 60;
     unawaited(_bootstrap());
+    if (widget.initialSessionId.isNotEmpty) {
+      unawaited(_openInitialSession());
+    }
+  }
+
+  Future<void> _openInitialSession() async {
+    if (!_store.loaded) await _store.load();
+    if (!mounted) return;
+    final FocusSession? session = _store.sessions
+        .where((FocusSession e) => e.id == widget.initialSessionId)
+        .firstOrNull;
+    if (session == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showSessionRecord(session);
+    });
+  }
+
+  String _dayText(DateTime day) =>
+      '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  void _showSessionRecord(FocusSession session) {
+    showAppSheet<void>(
+      context,
+      title: '专注记录',
+      children: <Widget>[
+        SheetRow(title: focusSubjectLabel(session.subject), subtitle: _dayText(session.startedAt), showChevron: false),
+        SheetRow(title: '时长', subtitle: FocusEngine.durationText(session.minutes), showChevron: false),
+        if (session.note.trim().isNotEmpty) SheetRow(title: '备注', subtitle: session.note.trim(), showChevron: false),
+      ],
+    );
   }
 
   /// 进页面先对账：上一轮如果还在跑，按绝对截止时刻续上；已经跑完的补记一条

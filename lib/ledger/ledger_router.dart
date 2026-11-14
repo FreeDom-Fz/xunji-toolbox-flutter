@@ -22,6 +22,19 @@ class LedgerRouter {
     );
   }
 
+  /// 全局搜索直达某一笔账
+  static Future<void> openEntry(BuildContext context, String entryId) async {
+    final LedgerStore store = LedgerStore.instance;
+    if (!store.loaded) await store.load();
+    if (!context.mounted) return;
+    if (store.lockEnabled) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => LedgerLockPage(initialEntryId: entryId)));
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LedgerPage(initialEntryId: entryId)));
+  }
+
   /// 桌面快捷方式：month=看本月账单，expense/income=直接记一笔
   ///
   /// 快捷方式从桌面进来时，用户意图是「直接到目标页」，所以先把栈退回首页再压目标页，

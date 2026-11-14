@@ -8,6 +8,8 @@ import '../ledger/ledger_router.dart';
 import '../memo/memo_router.dart';
 import '../mistake/mistake_router.dart';
 import '../pages/cognition_tree_page.dart';
+import '../pages/file_detail_page.dart';
+import '../pages/folder_detail_page.dart';
 import '../theme/app_theme.dart';
 import '../widgets/module_ui.dart';
 import '../widgets/simple_sheet.dart';
@@ -333,34 +335,47 @@ class _HitRow extends StatelessWidget {
   }
 }
 
-/// 从搜索结果跳到对应模块：认知树没有 Router，直接压页面，其余走各自入口
-void openModule(BuildContext context, SearchModule module) {
+/// 从搜索结果跳到对应条目：有 id 的直达详情 / 详情面板，没 id 的才回落到模块首页
+void openModule(BuildContext context, SearchModule module, {SearchDoc? doc}) {
+  final String entryId = doc?.entryId ?? '';
   switch (module) {
     case SearchModule.cognition:
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/cognition'),
-          builder: (_) => const CognitionTreePage(),
-        ),
-      );
+      if (entryId.isNotEmpty && doc!.parentId.isNotEmpty) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => doc.entryKind == 'folder'
+                ? FolderDetailPage(treeId: doc.parentId, folderId: entryId)
+                : FileDetailPage(treeId: doc.parentId, nodeId: entryId),
+          ),
+        );
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/cognition'),
+            builder: (_) => const CognitionTreePage(),
+          ),
+        );
+      }
       break;
     case SearchModule.memo:
-      MemoRouter.open(context);
+      entryId.isEmpty ? MemoRouter.open(context) : MemoRouter.openDetail(context, entryId);
       break;
     case SearchModule.ledger:
-      LedgerRouter.open(context);
+      entryId.isEmpty ? LedgerRouter.open(context) : LedgerRouter.openEntry(context, entryId);
       break;
     case SearchModule.focus:
-      FocusRouter.open(context);
+      entryId.isEmpty ? FocusRouter.open(context) : FocusRouter.openEntry(context, entryId);
       break;
     case SearchModule.work:
-      WorkRouter.open(context);
+      entryId.isEmpty ? WorkRouter.open(context) : WorkRouter.openEntry(context, entryId);
       break;
     case SearchModule.fit:
-      FitRouter.open(context);
+      entryId.isEmpty
+          ? FitRouter.open(context)
+          : FitRouter.openEntry(context, id: entryId, weight: doc?.entryKind != 'workout');
       break;
     case SearchModule.countdown:
-      CountdownRouter.open(context);
+      entryId.isEmpty ? CountdownRouter.open(context) : CountdownRouter.openDetail(context, entryId);
       break;
     case SearchModule.calc:
       Navigator.of(context).push(
@@ -371,7 +386,7 @@ void openModule(BuildContext context, SearchModule module) {
       );
       break;
     case SearchModule.mistake:
-      MistakeBookRouter.open(context);
+      entryId.isEmpty ? MistakeBookRouter.open(context) : MistakeBookRouter.openDetail(context, entryId);
       break;
   }
 }
@@ -418,9 +433,9 @@ Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
             key: const ValueKey<String>('search_open_module'),
             onPressed: () {
               Navigator.of(context).pop();
-              openModule(context, doc.module);
+              openModule(context, doc.module, doc: doc);
             },
-            child: Text('打开${doc.module.label}'),
+            child: Text(doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条'),
           ),
         ),
       ),

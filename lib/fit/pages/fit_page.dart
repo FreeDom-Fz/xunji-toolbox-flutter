@@ -14,7 +14,11 @@ import '../models/fit_models.dart';
 
 /// 体重与训练记录：两段视图（体重 / 训练），各自加记录、看趋势
 class FitPage extends StatefulWidget {
-  const FitPage({super.key});
+  const FitPage({super.key, this.initialRecordId = '', this.initialWeight = true});
+
+  /// 全局搜索直达某一条称重 / 训练记录
+  final String initialRecordId;
+  final bool initialWeight;
 
   @override
   State<FitPage> createState() => _FitPageState();
@@ -27,7 +31,66 @@ class _FitPageState extends State<FitPage> {
   @override
   void initState() {
     super.initState();
-    if (!_store.loaded) unawaited(_store.load());
+    _weightTab = widget.initialWeight;
+    if (widget.initialRecordId.isNotEmpty) {
+      unawaited(_openInitialRecord());
+    } else if (!_store.loaded) {
+      unawaited(_store.load());
+    }
+  }
+
+  Future<void> _openInitialRecord() async {
+    if (!_store.loaded) await _store.load();
+    if (!mounted) return;
+    if (widget.initialWeight) {
+      final WeightRecord? record = _store.weights.where((WeightRecord e) => e.id == widget.initialRecordId).firstOrNull;
+      if (record == null) return;
+      setState(() => _weightTab = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showWeightRecord(record);
+      });
+      return;
+    }
+    final WorkoutRecord? record = _store.workouts
+        .where((WorkoutRecord e) => e.id == widget.initialRecordId)
+        .firstOrNull;
+    if (record == null) return;
+    setState(() => _weightTab = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showWorkoutRecord(record);
+    });
+  }
+
+  String _dayText(DateTime day) =>
+      '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+
+  void _showWeightRecord(WeightRecord record) {
+    showAppSheet<void>(
+      context,
+      title: '称重记录',
+      children: <Widget>[
+        SheetRow(title: FitEngine.kgText(record.tenthKg), subtitle: _dayText(record.day), showChevron: false),
+        if (record.note.trim().isNotEmpty) SheetRow(title: '备注', subtitle: record.note.trim(), showChevron: false),
+      ],
+    );
+  }
+
+  void _showWorkoutRecord(WorkoutRecord record) {
+    final String weight = record.weightTenthKg > 0 ? FitEngine.kgText(record.weightTenthKg) : '自重';
+    showAppSheet<void>(
+      context,
+      title: '训练记录',
+      children: <Widget>[
+        SheetRow(title: record.name, subtitle: _dayText(record.day), showChevron: false),
+        SheetRow(
+          title: '${record.sets} 组 × ${record.reps} 次',
+          subtitle: record.weightTenthKg > 0 ? '单组 $weight' : '自重',
+          showChevron: false,
+        ),
+        if (record.minutes > 0) SheetRow(title: '用时', subtitle: '${record.minutes} 分钟', showChevron: false),
+        if (record.note.trim().isNotEmpty) SheetRow(title: '备注', subtitle: record.note.trim(), showChevron: false),
+      ],
+    );
   }
 
   void _toast(String text) {
