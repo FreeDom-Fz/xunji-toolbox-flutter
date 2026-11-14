@@ -1,5 +1,3 @@
-import 'backup_snapshot.dart';
-
 /// 一个可独立恢复的范围。
 ///
 /// 九个数据模块与「外观设置」各自对应若干 prefs 键；认知树与错题本还分别
@@ -29,7 +27,7 @@ class BackupModule {
   final bool copyNoteImages;
   final bool copyMistakeImages;
 
-  int count(BackupSnapshot snapshot) => countKey == null ? 0 : (snapshot.counts[countKey] ?? 0);
+  int count(Map<String, int> counts) => countKey == null ? 0 : (counts[countKey] ?? 0);
 }
 
 const List<BackupModule> kBackupModules = <BackupModule>[

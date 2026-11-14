@@ -71,6 +71,13 @@ class _RestoreScopeDialogState extends State<RestoreScopeDialog> {
                 const SizedBox(height: 6),
               ],
               Text(widget.metaText, style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
+              if (snapshot.migrated) ...<Widget>[
+                const SizedBox(height: 6),
+                Text(
+                  '这份备份写成 v${snapshot.sourceVersion}，已按 v${snapshot.formatVersion} 兼容读取；恢复后按当前格式落盘。',
+                  style: TextStyle(fontSize: 11, height: 1.45, color: scheme.primary),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
@@ -119,7 +126,7 @@ class _RestoreScopeDialogState extends State<RestoreScopeDialog> {
                     style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
                   ),
                   subtitle: Text(
-                    module.countKey == null ? (module.hint ?? '') : '备份里 ${module.count(snapshot)} 项',
+                    module.countKey == null ? (module.hint ?? '') : '备份里 ${module.count(snapshot.counts)} 项',
                     style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
                   ),
                 ),

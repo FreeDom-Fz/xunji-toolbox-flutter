@@ -3,9 +3,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/backup/backup_crypto.dart';
+import 'package:studyapp/backup/backup_format.dart';
 import 'package:studyapp/backup/backup_modules.dart';
 import 'package:studyapp/backup/backup_service.dart';
 import 'package:studyapp/backup/backup_snapshot.dart';
@@ -153,8 +155,17 @@ void main() {
     expect(draft.mistakeImages.length, 1);
     expect(draft.missingNoteImages, 0);
 
+    final Map<String, dynamic> manifest = draft.buildManifest();
+    expect(manifest['version'], 2);
+    expect(manifest.containsKey('counts'), isFalse);
+    expect((manifest['moduleCounts'] as Map<String, dynamic>)['ledger'], 2);
+    expect((manifest['moduleCounts'] as Map<String, dynamic>)['mistake'], 1);
+
     final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(draft.toZipBytes());
     expect(snapshot.counts['便签'], 2);
+    expect(snapshot.sourceVersion, 2);
+    expect(snapshot.migrated, isFalse);
+    expect(snapshot.versionLabel, 'v2');
     expect(snapshot.noteImages.length, 2);
     expect(snapshot.mistakeImages.length, 1);
 
@@ -424,6 +435,130 @@ void main() {
     await expectLater(BackupService.restore(snapshot, moduleIds: <String>{}), throwsA(isA<BackupException>()));
   });
 
+  test('格式迁移：v1 的中文标签计数读成 v2 模块 id，未知标签忽略', () {
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(
+      _zipManifest(<String, Object?>{
+        'schema': kBackupSchema,
+        'version': 1,
+        'createdAt': '2026-11-01T08:00:00.000',
+        'prefs': <String, Object?>{
+          'ledger_data_v1': <String, Object?>{
+            't': 's',
+            'v': jsonEncode(<String, Object?>{
+              'entries': <Object?>[
+                <String, Object?>{'id': 'l1'},
+                <String, Object?>{'id': 'l2'},
+              ],
+            }),
+          },
+          'theme_mode': <String, Object?>{'t': 's', 'v': 'dark'},
+        },
+        'counts': <String, Object?>{'账本': 2, '错题本': 3, '不认识的模块': 9},
+        'notes': <Object?>[],
+        'mistakes': <Object?>[],
+        'missingNoteImages': 0,
+      }),
+    );
+
+    expect(snapshot.sourceVersion, 1);
+    expect(snapshot.formatVersion, 2);
+    expect(snapshot.migrated, isTrue);
+    expect(snapshot.versionLabel, 'v1 → v2');
+    expect(snapshot.moduleCounts['ledger'], 2);
+    expect(snapshot.moduleCounts['mistake'], 3);
+    expect(snapshot.moduleCounts.containsKey('unknown'), isFalse);
+    expect(snapshot.counts['账本'], 2);
+    expect(snapshot.counts['错题本'], 3);
+    expect(snapshot.counts['便签'], 0);
+  });
+
+  test('格式迁移：v1 没有 counts 时按 prefs 重算，恢复仍能写回', () async {
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(
+      _zipManifest(<String, Object?>{
+        'schema': kBackupSchema,
+        'version': 1,
+        'createdAt': '2026-11-01T08:00:00.000',
+        'prefs': <String, Object?>{
+          'ledger_data_v1': <String, Object?>{
+            't': 's',
+            'v': jsonEncode(<String, Object?>{
+              'entries': <Object?>[
+                <String, Object?>{'id': 'l1'},
+                <String, Object?>{'id': 'l2'},
+              ],
+            }),
+          },
+          'work_data_v1': <String, Object?>{
+            't': 's',
+            'v': jsonEncode(<String, Object?>{
+              'shifts': <Object?>[
+                <String, Object?>{'id': 'w1'},
+              ],
+            }),
+          },
+        },
+        'notes': <Object?>[],
+        'mistakes': <Object?>[],
+      }),
+    );
+
+    expect(snapshot.moduleCounts, isEmpty);
+    expect(snapshot.counts['账本'], 2);
+    expect(snapshot.counts['工时'], 1);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'ledger_data_v1': jsonEncode(<String, Object?>{
+        'entries': <Object?>[
+          <String, Object?>{'id': 'old-l1'},
+        ],
+      }),
+      'work_data_v1': jsonEncode(<String, Object?>{
+        'shifts': <Object?>[
+          <String, Object?>{'id': 'old-w1'},
+        ],
+      }),
+    });
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final BackupRestoreResult result = await BackupService.restore(
+      snapshot,
+      moduleIds: <String>{'ledger'},
+      preferences: prefs,
+    );
+
+    expect(_listCount(prefs.getString('ledger_data_v1'), 'entries'), 2);
+    expect(_listCount(prefs.getString('work_data_v1'), 'shifts'), 1);
+    expect(result.counts, <String, int>{'账本': 2});
+  });
+
+  test('格式迁移：未来版本明确拒绝，不按当前字段硬读', () {
+    expect(
+      () => BackupSnapshot.fromZipBytes(
+        _zipManifest(<String, Object?>{
+          'schema': kBackupSchema,
+          'version': 3,
+          'prefs': <String, Object?>{
+            'theme_mode': <String, Object?>{'t': 's', 'v': 'dark'},
+          },
+        }),
+      ),
+      throwsA(isA<BackupException>().having((BackupException e) => e.message, 'message', contains('最高支持 v2'))),
+    );
+  });
+
+  test('格式迁移：缺版本号直接拒绝', () {
+    expect(
+      () => BackupSnapshot.fromZipBytes(
+        _zipManifest(<String, Object?>{
+          'schema': kBackupSchema,
+          'prefs': <String, Object?>{
+            'theme_mode': <String, Object?>{'t': 's', 'v': 'dark'},
+          },
+        }),
+      ),
+      throwsA(isA<BackupException>().having((BackupException e) => e.message, 'message', contains('没有版本号'))),
+    );
+  });
+
   test('恢复范围覆盖全部备份键，且没有重复归属', () {
     final List<String> keys = <String>[
       for (final BackupModule module in kBackupModules)
@@ -433,6 +568,18 @@ void main() {
     expect(keys.toSet(), kBackupPrefKeys.toSet());
     expect(kAllBackupModuleIds.length, kBackupModules.length);
   });
+}
+
+Uint8List _zipManifest(Map<String, Object?> manifest, {Map<String, List<int>> files = const <String, List<int>>{}}) {
+  final Archive archive = Archive();
+  final List<int> manifestBytes = utf8.encode(jsonEncode(manifest));
+  archive.addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+  for (final MapEntry<String, List<int>> entry in files.entries) {
+    archive.addFile(ArchiveFile(entry.key, entry.value.length, entry.value));
+  }
+  final List<int>? encoded = ZipEncoder().encode(archive);
+  if (encoded == null) throw StateError('zip encode failed');
+  return Uint8List.fromList(encoded);
 }
 
 int _listCount(String? raw, String field) {

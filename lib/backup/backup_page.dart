@@ -876,8 +876,8 @@ class _BackupPageState extends State<BackupPage> {
       snapshot: snapshot,
       label: label,
       metaText:
-          '备份创建于 ${_stamp(snapshot.createdAt)} · ${_sizeText(snapshot.compressedBytes)} · '
-          '${snapshot.imageCount} 张图片',
+          '备份创建于 ${_stamp(snapshot.createdAt)} · 格式 ${snapshot.versionLabel} · '
+          '${_sizeText(snapshot.compressedBytes)} · ${snapshot.imageCount} 张图片',
     );
   }
 

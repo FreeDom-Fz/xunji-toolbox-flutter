@@ -169,7 +169,7 @@ class BackupService {
       final Map<String, int> counts = <String, int>{
         for (final BackupModule module in kBackupModules)
           if (selected.contains(module.id) && module.countKey != null)
-            module.countKey!: snapshot.counts[module.countKey] ?? 0,
+            module.countKey!: snapshot.moduleCounts[module.id] ?? snapshot.counts[module.countKey] ?? 0,
       };
       final int imageCount =
           (restoreNotes ? snapshot.noteImages.length : 0) + (restoreMistakes ? snapshot.mistakeImages.length : 0);

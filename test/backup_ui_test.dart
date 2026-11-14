@@ -156,4 +156,46 @@ void main() {
     expect(picked!.contains('ledger'), isFalse);
     expect(picked!.contains('tree'), isTrue);
   });
+
+  testWidgets('恢复预览：旧格式备份显示 v1 到 v2 的兼容提示', (WidgetTester tester) async {
+    final BackupSnapshot snapshot = BackupSnapshot(
+      createdAt: DateTime(2026, 11, 14, 10, 30),
+      prefs: const <String, dynamic>{},
+      noteImages: const <BackupArchiveImage>[],
+      mistakeImages: const <BackupArchiveImage>[],
+      counts: const <String, int>{'账本': 2},
+      moduleCounts: const <String, int>{'ledger': 2},
+      sourceVersion: 1,
+      formatVersion: 2,
+      missingNoteImages: 0,
+      compressedBytes: 2048,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) {
+              return Center(
+                child: TextButton(
+                  onPressed: () => showRestoreScopeDialog(
+                    context: context,
+                    snapshot: snapshot,
+                    metaText: '备份创建于 2026-11-14 10:30 · 格式 v1 → v2 · 2.0 KB · 0 张图片',
+                  ),
+                  child: const Text('打开旧格式预览'),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('打开旧格式预览'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('恢复预览'), findsOneWidget);
+    expect(find.textContaining('已按 v2 兼容读取'), findsOneWidget);
+    expect(find.textContaining('恢复后按当前格式落盘'), findsOneWidget);
+  });
 }

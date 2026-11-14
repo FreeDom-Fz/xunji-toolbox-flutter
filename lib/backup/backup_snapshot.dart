@@ -6,6 +6,12 @@ import 'package:archive/archive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../memo/data/memo_crypto.dart';
+import 'backup_exception.dart';
+import 'backup_format.dart';
+import 'backup_modules.dart';
+import 'backup_version.dart';
+
+export 'backup_exception.dart';
 
 /// 全量备份覆盖的持久化键。
 ///
@@ -31,22 +37,10 @@ const List<String> kBackupPrefKeys = <String>[
   'theme_seed',
 ];
 
-const String kBackupSchema = 'xunji-full-backup';
-const int kBackupVersion = 1;
-
 /// 解压后的总字节上限，挡 zip 炸弹。正常人的九个模块远到不了 256MB。
 const int kMaxRestoreBytes = 256 * 1024 * 1024;
 const int kMaxRestoreFiles = 5000;
 const int kMaxManifestBytes = 8 * 1024 * 1024;
-
-class BackupException implements Exception {
-  BackupException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
 
 /// 备份包里的一个文件
 class BackupArchiveImage {
@@ -89,7 +83,7 @@ class BackupDraft {
       'mistakes': <Map<String, dynamic>>[
         for (final BackupArchiveImage image in mistakeImages) <String, dynamic>{'name': image.name},
       ],
-      'counts': counts,
+      'moduleCounts': _moduleCountsFromLabels(counts),
       'missingNoteImages': missingNoteImages,
     };
   }
@@ -123,17 +117,35 @@ class BackupSnapshot {
     required this.counts,
     required this.missingNoteImages,
     required this.compressedBytes,
+    this.moduleCounts = const <String, int>{},
+    this.sourceVersion = kBackupVersion,
+    this.formatVersion = kBackupVersion,
   });
 
   final DateTime createdAt;
   final Map<String, dynamic> prefs;
   final List<BackupArchiveImage> noteImages;
   final List<BackupArchiveImage> mistakeImages;
+
+  /// 按模块显示名计数的旧接口；界面仍按这个键取数。
   final Map<String, int> counts;
+
+  /// 按模块 id 计数，v2 清单的规范字段。
+  final Map<String, int> moduleCounts;
+
+  /// 这份备份写出来时的 manifest 版本。
+  final int sourceVersion;
+
+  /// 当前读入后统一到的 manifest 版本。
+  final int formatVersion;
   final int missingNoteImages;
   final int compressedBytes;
 
   int get imageCount => noteImages.length + mistakeImages.length;
+
+  bool get migrated => sourceVersion < formatVersion;
+
+  String get versionLabel => migrated ? 'v$sourceVersion → v$formatVersion' : 'v$formatVersion';
 
   static BackupSnapshot fromZipBytes(Uint8List bytes) {
     Archive archive;
@@ -182,10 +194,8 @@ class BackupSnapshot {
     if (manifest['schema'] != kBackupSchema) {
       throw BackupException('这不是寻烬的全量备份');
     }
-    final int version = (manifest['version'] as num?)?.toInt() ?? 0;
-    if (version != kBackupVersion) {
-      throw BackupException('备份版本是 $version，当前只认 $kBackupVersion');
-    }
+    final NormalizedBackupManifest normalized = BackupManifestMigrator.normalize(manifest);
+    manifest = normalized.data;
 
     final Map<String, dynamic> prefs = _readPrefs(manifest['prefs']);
     final List<BackupArchiveImage> notes = _readImages(archive, manifest['notes'], 'notes');
@@ -193,13 +203,20 @@ class BackupSnapshot {
     final DateTime createdAt =
         DateTime.tryParse(manifest['createdAt']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
     final int missing = (manifest['missingNoteImages'] as num?)?.toInt() ?? 0;
+    final Map<String, int> moduleCounts = normalized.moduleCounts;
+    final Map<String, int> counts = moduleCounts.isEmpty
+        ? _countsFromPrefs(prefs)
+        : _labelCountsFromModuleCounts(moduleCounts);
 
     return BackupSnapshot(
       createdAt: createdAt,
       prefs: prefs,
       noteImages: notes,
       mistakeImages: mistakes,
-      counts: _countsFromPrefs(prefs),
+      counts: counts,
+      moduleCounts: moduleCounts,
+      sourceVersion: normalized.sourceVersion,
+      formatVersion: normalized.formatVersion,
       missingNoteImages: missing,
       compressedBytes: bytes.length,
     );
@@ -331,6 +348,22 @@ Map<String, dynamic> _readPrefs(Object? raw) {
   }
   if (result.isEmpty) throw BackupException('备份里没有可恢复的数据');
   return result;
+}
+
+/// 把旧的中文标签计数换成 v2 的模块 id 计数。
+Map<String, int> _moduleCountsFromLabels(Map<String, int> counts) {
+  return <String, int>{
+    for (final BackupModule module in kBackupModules)
+      if (module.countKey != null) module.id: counts[module.countKey] ?? 0,
+  };
+}
+
+/// 把 v2 的模块 id 计数换回界面使用的中文标签计数；缺失的模块按 0 显示。
+Map<String, int> _labelCountsFromModuleCounts(Map<String, int> moduleCounts) {
+  return <String, int>{
+    for (final BackupModule module in kBackupModules)
+      if (module.countKey != null) module.countKey!: moduleCounts[module.id] ?? 0,
+  };
 }
 
 /// 模块计数。只用于恢复前预览，不参与任何业务计算。
