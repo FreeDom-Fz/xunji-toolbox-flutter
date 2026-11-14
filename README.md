@@ -1800,7 +1800,8 @@ build40.2 最终包：`75,666,663 B` / SHA256 `BE715D5BBD31D4D91E2232528C7A59963
 - build40.1 文档提交 `ddcf8c5`（`build40.1: README 补备份大文件响应修复`），发布标签 `build40.1` 指向该提交。
 - build40.1 源码快照：`C:\dev\StudyAppFlutter_snapshots\build40.1-source-20261114-1921.zip`，1,069,754 B，SHA256 `C968718D50C454C0D5004762D1CD6E9F706FAA1222DE7144B56831B17AC8F1E5`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build40.1-源码快照.zip` 同大小同哈希。
 - build40.2 备份分阶段进度：实现提交 `9936eda`（`build40.2: 备份处理分阶段进度`，3 个文件，+218/-28）；设备复测发现 isolate 闭包捕获页面状态后，修复提交 `5ca881f`（`build40.2: 修复 isolate 闭包捕获页面状态并区分恢复前快照阶段`，3 个文件，+31/-11）。新增 `BackupProgress` / `BackupProgressListener`、`SendPort` 阶段回传、`_spawnInIsolate` 与 job 构造隔离、覆盖层阶段文案和恢复图片计数进度条。
-- build40.2 文档提交与发布标签在补完 README 后单独提交；源码快照从该标签导出。
+- build40.2 文档提交 `0680c10`（`build40.2: README 补分阶段进度与 isolate 闭包修复`），发布标签 `build40.2` 指向该提交。
+- build40.2 源码快照：`C:\dev\StudyAppFlutter_snapshots\build40.2-source-20261114-1206.zip`，1,074,114 B，SHA256 `1AC95D49496FC40CF6E5008359EF3895BB04E9FEFA27118942E7D05568B40483`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build40.2-源码快照.zip` 同大小同哈希。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
 - `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
