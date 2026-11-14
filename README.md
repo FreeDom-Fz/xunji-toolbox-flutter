@@ -1745,6 +1745,8 @@ build40.1 最终包：`75,666,663 B` / SHA256 `0C962DE7D23C27BC595182F6B0F468C54
 - build40 文档提交 `18a05e5`（`build40: README 补备份格式迁移与大数据演练`），发布标签 `build40` 指向该提交。
 - build40 源码快照：`C:\dev\StudyAppFlutter_snapshots\build40-source-20261114-1851.zip`，1,064,083 B，SHA256 `BA50D88F0462D673D7E2B38AAB222F9C0D3461754CF79B2AD52D36551A85EFD8`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build40-源码快照.zip` 同大小同哈希。
 - build40.1 备份大文件响应修复：代码提交 `0e7128f`（`build40.1: 备份大文件处理移出 UI isolate`，5 个文件，+295/-24），新增 `tool/make_stress_backup.dart`，改造备份服务、快照 zip、加密缓冲与备份页覆盖层计时。
+- build40.1 文档提交 `ddcf8c5`（`build40.1: README 补备份大文件响应修复`），发布标签 `build40.1` 指向该提交。
+- build40.1 源码快照：`C:\dev\StudyAppFlutter_snapshots\build40.1-source-20261114-1921.zip`，1,069,754 B，SHA256 `C968718D50C454C0D5004762D1CD6E9F706FAA1222DE7144B56831B17AC8F1E5`；桌面副本 `C:\Users\zjf08\Desktop\项目\寻烬工具箱-build40.1-源码快照.zip` 同大小同哈希。
 - `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
 - 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
 - `.githooks/pre-commit` 已启用：已跟踪的 `.dart` / `.kt` 文件超过 200 行，提交时行数少于原来的 60%，直接拒绝提交。已在临时仓库实测，300 行截成 50 行时提交被拦下并输出 `BLOCKED: possible truncation`。
