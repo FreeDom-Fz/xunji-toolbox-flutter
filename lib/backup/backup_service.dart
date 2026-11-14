@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -11,6 +12,20 @@ import 'backup_crypto.dart';
 import 'backup_modules.dart';
 import 'backup_snapshot.dart';
 import 'backup_store.dart';
+
+/// 备份处理中可观测的阶段。
+///
+/// [stage] 是跨 isolate 传回的稳定字符串，页面负责翻成中文；[done] / [total]
+/// 只在能给出明确进度时出现（目前是恢复图片的张数）。
+class BackupProgress {
+  const BackupProgress(this.stage, {this.done, this.total});
+
+  final String stage;
+  final int? done;
+  final int? total;
+}
+
+typedef BackupProgressListener = void Function(BackupProgress progress);
 
 /// 备份的编排层：收集 → 压缩 → 加密 → 落盘 → 系统分享；
 /// 以及反向的 读文件 → 解密 → 解压校验 → 写回。
@@ -60,9 +75,14 @@ class BackupService {
   ///
   /// 图片读取、JSON 计数、zip、PBKDF2 与 AES-GCM 全部在后台 isolate 执行，
   /// UI isolate 只负责最后写文件与更新页面，避免大备份把界面冻住。
-  static Future<BackupExportResult> export({required String password, DateTime? now}) async {
+  static Future<BackupExportResult> export({
+    required String password,
+    DateTime? now,
+    BackupProgressListener? onProgress,
+  }) async {
     final Map<String, Object?> inputs = await _captureInputs(now: now);
-    final Map<String, Object?> packed = await Isolate.run(() => _packBackupInIsolate(inputs, password));
+    onProgress?.call(const BackupProgress('reading'));
+    final Map<String, Object?> packed = await _runPacking(inputs, password, onProgress);
     _throwIfPackedError(packed);
 
     final Uint8List encrypted = packed['bytes'] as Uint8List;
@@ -76,14 +96,17 @@ class BackupService {
       await dir.create(recursive: true);
     }
     final File file = File('${dir.path}${Platform.pathSeparator}${backupFileName(createdAt)}');
+    onProgress?.call(const BackupProgress('writing'));
     await file.writeAsBytes(encrypted, flush: true);
 
     // 缓存文件只负责本次保存 / 分享；再留一份在本机备份目录，系统清缓存时不会丢。
     // 留档失败不阻断本次导出，页面会明确提示「本机留档没成功」。
     StoredBackup? stored;
+    onProgress?.call(const BackupProgress('storing'));
     try {
       stored = await BackupStore.save(encrypted, createdAt: createdAt, auto: false);
     } catch (_) {}
+    onProgress?.call(const BackupProgress('done'));
 
     return BackupExportResult(
       path: file.path,
@@ -100,25 +123,41 @@ class BackupService {
   ///
   /// 这里不立即清理旧快照：如果用户正在从某份本机快照恢复，先清理可能把那个
   /// 源文件删掉。页面会在恢复完成、源文件已读进内存后再统一 prune。
-  static Future<StoredBackup> snapshotBeforeRestore({required String password, DateTime? now}) async {
+  static Future<StoredBackup> snapshotBeforeRestore({
+    required String password,
+    DateTime? now,
+    BackupProgressListener? onProgress,
+  }) async {
     final Map<String, Object?> inputs = await _captureInputs(now: now);
-    final Map<String, Object?> packed = await Isolate.run(() => _packBackupInIsolate(inputs, password));
+    onProgress?.call(const BackupProgress('reading'));
+    final Map<String, Object?> packed = await _runPacking(inputs, password, onProgress);
     _throwIfPackedError(packed);
     final Uint8List encrypted = packed['bytes'] as Uint8List;
     final DateTime createdAt = DateTime.parse(packed['createdAt'] as String);
-    return BackupStore.save(encrypted, createdAt: createdAt, auto: true, pruneNow: false);
+    onProgress?.call(const BackupProgress('storing'));
+    final StoredBackup saved = await BackupStore.save(encrypted, createdAt: createdAt, auto: true, pruneNow: false);
+    onProgress?.call(const BackupProgress('done'));
+    return saved;
   }
 
   /// 读一个 .xbk 并解密解压；任何一步失败都不碰现有数据。
   /// 解密、解压与 manifest 迁移都在后台 isolate 执行。
-  static Future<BackupSnapshot> open({required String path, required String password}) async {
+  static Future<BackupSnapshot> open({
+    required String path,
+    required String password,
+    BackupProgressListener? onProgress,
+  }) async {
     final File file = File(path);
     if (!await file.exists()) {
       throw BackupException('文件不见了，可能被移走了');
     }
     final Uint8List bytes = await file.readAsBytes();
-    final Map<String, Object?> decoded = await Isolate.run(() => _openBackupInIsolate(bytes, password));
+    final Map<String, Object?> decoded = await _runWithProgress(
+      (SendPort? progress) async => _openBackupInIsolate(bytes, password, progress),
+      onProgress,
+    );
     _throwIfPackedError(decoded);
+    onProgress?.call(const BackupProgress('done'));
     return _snapshotFromPacked(decoded);
   }
 
@@ -133,6 +172,7 @@ class BackupService {
     String? noteImagesDir,
     String? mistakeImagesDir,
     SharedPreferences? preferences,
+    BackupProgressListener? onProgress,
   }) async {
     final Set<String> selected = moduleIds == null ? Set<String>.of(kAllBackupModuleIds) : Set<String>.of(moduleIds);
     if (selected.isEmpty) {
@@ -172,12 +212,21 @@ class BackupService {
 
     final Map<String, Object?> rollback = <String, Object?>{for (final String key in keys) key: prefs.get(key)};
 
+    final int totalImages =
+        (restoreNotes ? snapshot.noteImages.length : 0) + (restoreMistakes ? snapshot.mistakeImages.length : 0);
+    int writtenImages = 0;
+    onProgress?.call(BackupProgress('restoringImages', done: 0, total: totalImages));
+
     try {
       if (restoreNotes) {
         final Directory notes = Directory(notesDir!);
         if (!await notes.exists()) await notes.create(recursive: true);
         for (final BackupArchiveImage image in snapshot.noteImages) {
           await File('${notes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes);
+          writtenImages++;
+          if (writtenImages % 25 == 0 || writtenImages == totalImages) {
+            onProgress?.call(BackupProgress('restoringImages', done: writtenImages, total: totalImages));
+          }
         }
       }
       if (restoreMistakes) {
@@ -185,6 +234,10 @@ class BackupService {
         if (!await mistakes.exists()) await mistakes.create(recursive: true);
         for (final BackupArchiveImage image in snapshot.mistakeImages) {
           await File('${mistakes.path}${Platform.pathSeparator}${image.name}').writeAsBytes(image.bytes);
+          writtenImages++;
+          if (writtenImages % 25 == 0 || writtenImages == totalImages) {
+            onProgress?.call(BackupProgress('restoringImages', done: writtenImages, total: totalImages));
+          }
         }
       }
 
@@ -197,7 +250,9 @@ class BackupService {
         }
       }
 
+      onProgress?.call(const BackupProgress('restoringSettings'));
       await applyPrefs(prefs, restored, keys: keys);
+      onProgress?.call(const BackupProgress('done'));
 
       final Map<String, int> counts = <String, int>{
         for (final BackupModule module in kBackupModules)
@@ -321,19 +376,66 @@ class BackupService {
   }
 }
 
-Future<Map<String, Object?>> _packBackupInIsolate(Map<String, Object?> inputs, String password) async {
+Future<Map<String, Object?>> _runPacking(
+  Map<String, Object?> inputs,
+  String password,
+  BackupProgressListener? onProgress,
+) {
+  return _runWithProgress((SendPort? progress) => _packBackupInIsolate(inputs, password, progress), onProgress);
+}
+
+/// 在后台 isolate 执行 [job]，并把它通过 [SendPort] 发回的阶段消息转成回调。
+/// 没有监听者时不建端口，维持原有 `Isolate.run` 的最小开销。
+Future<T> _runWithProgress<T>(Future<T> Function(SendPort? progress) job, BackupProgressListener? onProgress) async {
+  if (onProgress == null) {
+    return Isolate.run(() => job(null));
+  }
+  final ReceivePort port = ReceivePort();
+  final StreamSubscription<dynamic> subscription = port.listen((Object? message) {
+    if (message is! Map) return;
+    final Object? stage = message['stage'];
+    if (stage is! String) return;
+    final Object? done = message['done'];
+    final Object? total = message['total'];
+    onProgress(BackupProgress(stage, done: done is int ? done : null, total: total is int ? total : null));
+  });
+  try {
+    final SendPort sendPort = port.sendPort;
+    final T result = await Isolate.run(() => job(sendPort));
+    // 让端口里已经排队的阶段消息先跑完，再关闭监听。
+    await Future<void>.delayed(Duration.zero);
+    return result;
+  } finally {
+    await subscription.cancel();
+    port.close();
+  }
+}
+
+void _sendProgress(SendPort? progress, String stage, {int? done, int? total}) {
+  progress?.send(<String, Object?>{'stage': stage, 'done': done, 'total': total});
+}
+
+Future<Map<String, Object?>> _packBackupInIsolate(
+  Map<String, Object?> inputs,
+  String password, [
+  SendPort? progress,
+]) async {
   try {
     final String notesDir = inputs['noteImagesDir'] as String;
     final String mistakeDir = inputs['mistakeImagesDir'] as String;
     final DateTime createdAt = DateTime.parse(inputs['createdAt'] as String);
     final Map<String, Object?> values = Map<String, Object?>.from(inputs['prefs'] as Map);
+    _sendProgress(progress, 'reading');
     final BackupDraft draft = await buildBackupDraftFromValues(
       noteImagesDir: notesDir,
       mistakeImagesDir: mistakeDir,
       values: values,
       now: createdAt,
     );
-    final Uint8List encrypted = BackupCrypto.encrypt(draft.toZipBytes(), password: password);
+    _sendProgress(progress, 'packing');
+    final Uint8List zip = draft.toZipBytes();
+    _sendProgress(progress, 'encrypting');
+    final Uint8List encrypted = BackupCrypto.encrypt(zip, password: password);
     return <String, Object?>{
       'ok': true,
       'bytes': encrypted,
@@ -346,9 +448,12 @@ Future<Map<String, Object?>> _packBackupInIsolate(Map<String, Object?> inputs, S
   }
 }
 
-Map<String, Object?> _openBackupInIsolate(Uint8List bytes, String password) {
+Map<String, Object?> _openBackupInIsolate(Uint8List bytes, String password, [SendPort? progress]) {
   try {
-    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(BackupCrypto.decrypt(bytes, password: password));
+    _sendProgress(progress, 'decrypting');
+    final Uint8List plain = BackupCrypto.decrypt(bytes, password: password);
+    _sendProgress(progress, 'unpacking');
+    final BackupSnapshot snapshot = BackupSnapshot.fromZipBytes(plain);
     return <String, Object?>{
       'ok': true,
       'createdAt': snapshot.createdAt.toIso8601String(),

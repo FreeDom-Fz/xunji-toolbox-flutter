@@ -174,12 +174,16 @@ void main() {
     final Directory newMistakes = Directory('${root.path}${Platform.pathSeparator}mistake_images_new')
       ..createSync(recursive: true);
     final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final List<BackupProgress> progress = <BackupProgress>[];
     await BackupService.restore(
       snapshot,
       noteImagesDir: newNotes.path,
       mistakeImagesDir: newMistakes.path,
       preferences: prefs,
+      onProgress: progress.add,
     );
+    expect(progress.any((BackupProgress p) => p.stage == 'restoringImages' && p.total == 3), isTrue);
+    expect(progress.any((BackupProgress p) => p.stage == 'restoringSettings'), isTrue);
 
     expect(File('${newNotes.path}${Platform.pathSeparator}a.jpg').readAsBytesSync(), <int>[1, 2, 3, 4]);
     expect(File('${newMistakes.path}${Platform.pathSeparator}m1.jpg').existsSync(), isTrue);
@@ -204,7 +208,13 @@ void main() {
     final File file = File('${root.path}${Platform.pathSeparator}backup.xbk')..writeAsBytesSync(encrypted);
 
     expect(() => BackupService.open(path: file.path, password: 'wrong-pass'), throwsA(isA<BackupCryptoException>()));
-    final BackupSnapshot opened = await BackupService.open(path: file.path, password: 'backup-pass-1');
+    final List<String> stages = <String>[];
+    final BackupSnapshot opened = await BackupService.open(
+      path: file.path,
+      password: 'backup-pass-1',
+      onProgress: (BackupProgress progress) => stages.add(progress.stage),
+    );
+    expect(stages, containsAll(<String>['decrypting', 'unpacking', 'done']));
     expect(opened.imageCount, 0);
     expect(opened.counts['错题本'], 0);
   });

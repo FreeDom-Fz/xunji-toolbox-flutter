@@ -38,6 +38,9 @@ enum _StoredAction { restore, save, share, lock, delete }
 class _BackupPageState extends State<BackupPage> {
   bool _busy = false;
   String _busyLabel = '';
+  String _busyStage = '';
+  int? _busyDone;
+  int? _busyTotal;
   int _busySeconds = 0;
   Timer? _busyTicker;
   List<StoredBackup> _stored = const <StoredBackup>[];
@@ -116,21 +119,50 @@ class _BackupPageState extends State<BackupPage> {
                           ),
                         ],
                       ),
-                      child: Row(
+                      child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                              ),
+                              const SizedBox(width: 12),
+                              Text(
+                                _busyLabel.isEmpty
+                                    ? '正在处理，先别离开这一页'
+                                    : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
+                                style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          Text(
-                            _busyLabel.isEmpty
-                                ? '正在处理，先别离开这一页'
-                                : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
-                            style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
-                          ),
+                          if (_busyStage.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 8),
+                            Text(
+                              _busyDone != null && _busyTotal != null && _busyTotal! > 0
+                                  ? '$_busyStage $_busyDone/$_busyTotal'
+                                  : _busyStage,
+                              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                          if (_busyDone != null && _busyTotal != null && _busyTotal! > 0) ...<Widget>[
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: 190,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: LinearProgressIndicator(
+                                  value: (_busyDone! / _busyTotal!).clamp(0.0, 1.0).toDouble(),
+                                  minHeight: 3,
+                                  color: scheme.primary,
+                                  backgroundColor: scheme.primary.withValues(alpha: 0.18),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -542,6 +574,9 @@ class _BackupPageState extends State<BackupPage> {
     setState(() {
       _busy = true;
       _busyLabel = label;
+      _busyStage = '';
+      _busyDone = null;
+      _busyTotal = null;
       _busySeconds = 0;
     });
     _busyTicker?.cancel();
@@ -561,9 +596,49 @@ class _BackupPageState extends State<BackupPage> {
         setState(() {
           _busy = false;
           _busyLabel = '';
+          _busyStage = '';
+          _busyDone = null;
+          _busyTotal = null;
           _busySeconds = 0;
         });
       }
+    }
+  }
+
+  void _onBackupProgress(BackupProgress progress) {
+    if (!mounted || !_busy) return;
+    final String stage = _backupStageLabel(progress.stage);
+    setState(() {
+      _busyStage = stage;
+      _busyDone = progress.done;
+      _busyTotal = progress.total;
+    });
+  }
+
+  String _backupStageLabel(String stage) {
+    switch (stage) {
+      case 'reading':
+        return '读取图片与设置';
+      case 'packing':
+        return '压缩打包';
+      case 'encrypting':
+        return '派生密钥并加密';
+      case 'writing':
+        return '写入备份文件';
+      case 'storing':
+        return '保存本机留档';
+      case 'decrypting':
+        return '解密备份';
+      case 'unpacking':
+        return '解包校验';
+      case 'restoringImages':
+        return '写回图片';
+      case 'restoringSettings':
+        return '写入模块设置';
+      case 'done':
+        return '收尾';
+      default:
+        return stage;
     }
   }
 
@@ -696,7 +771,7 @@ class _BackupPageState extends State<BackupPage> {
     BackupExportResult? result;
     bool shared = false;
     final bool ok = await _runBusy('导出', () async {
-      result = await BackupService.export(password: password);
+      result = await BackupService.export(password: password, onProgress: _onBackupProgress);
       if (action == _ExportAction.share) {
         shared = await TransferService.shareFile(
           path: result!.path,
@@ -797,7 +872,7 @@ class _BackupPageState extends State<BackupPage> {
 
     BackupSnapshot? snapshot;
     final bool opened = await _runBusy('解锁备份', () async {
-      snapshot = await BackupService.open(path: path, password: password);
+      snapshot = await BackupService.open(path: path, password: password, onProgress: _onBackupProgress);
     });
     if (!mounted || !opened || snapshot == null) return;
 
@@ -808,8 +883,8 @@ class _BackupPageState extends State<BackupPage> {
     StoredBackup? saved;
     final bool done = await _runBusy('恢复备份', () async {
       // 先留全量快照再写回；快照写失败就中止，避免恢复后没有退路。
-      saved = await BackupService.snapshotBeforeRestore(password: password);
-      restored = await BackupService.restore(snapshot!, moduleIds: selected);
+      saved = await BackupService.snapshotBeforeRestore(password: password, onProgress: _onBackupProgress);
+      restored = await BackupService.restore(snapshot!, moduleIds: selected, onProgress: _onBackupProgress);
       await _reloadStores();
       try {
         await BackupStore.prune();
