@@ -1452,6 +1452,16 @@ test/backup_ui_test.dart                      # 原有页面测试仍通过
 - 容量上限只按留档文件总字节算，不含 `cache/exports` 与 Downloads 里的副本；UI 只给四档，不支持输入任意值。
 - 全部锁定导致份数或容量超限时只提示、不自动清理；要腾空间必须手动解锁或删除。
 
+## 版本控制（2026-11-14 补）
+
+`backup_page.dart` 被整文件覆盖后，工程一度没有任何可回滚的副本。事后补齐：
+
+- `C:\dev\StudyAppFlutter` 已初始化为 git 仓库，首个基线提交 `cbcd00d`（`build37: 备份管理收口，重建备份页并建立版本基线`），标签 `build37`。
+- `.gitignore` 已排除 `build/`、`android/build/`、`.dart_tool/`、`.idea/`、APK / AAB / `.xbk`、签名文件与 `local.properties`；提交只含源码、测试、资源和文档。
+- 根目录新增 `AGENTS.md`，写明硬规则：超过 200 行的文件禁止整文件 `Write`，只能 `Read` 后 `Edit`；每完成一个可编译、测试通过的小步立即提交；发版后打标签。
+- 每次发版额外用 `git archive` 在工程外留一份源码压缩包，目录 `C:\dev\StudyAppFlutter_snapshots`，防止本地 `.git` 损坏。
+- 回滚方式：`git restore --source=<commit> -- <path>`，或 `git checkout <commit> -- <path>`。未提交的现场不要用 `git reset --hard` 或 `git clean -fd` 清掉。
+
 ## 编译与安装
 
 ```powershell
