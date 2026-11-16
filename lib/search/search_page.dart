@@ -19,7 +19,7 @@ import 'search_history_store.dart';
 import 'search_models.dart';
 import 'search_service.dart';
 
-/// 全局搜索页：各模块的标题与正文一处可查，点结果看详情、再跳去对应模块
+/// 全局搜索页：各模块的标题与正文一处可查，点结果直接落到对应条目
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
 
@@ -84,7 +84,9 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  List<SearchDoc> get _results => _query.trim().isEmpty ? const <SearchDoc>[] : SearchService.search(_docs, _query);
+  List<SearchDoc> get _results => _query.trim().isEmpty
+      ? const <SearchDoc>[]
+      : SearchService.search(_docs, _query);
 
   @override
   Widget build(BuildContext context) {
@@ -110,19 +112,29 @@ class _SearchPageState extends State<SearchPage> {
                 child: Row(
                   children: <Widget>[
                     const SizedBox(width: 12),
-                    Icon(Icons.search_rounded, size: 18, color: palette.textTertiary),
+                    Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: palette.textTertiary,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextField(
                         key: const ValueKey<String>('global_search_input'),
                         controller: _controller,
                         textInputAction: TextInputAction.search,
-                        style: TextStyle(fontSize: 14, color: palette.textPrimary),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: palette.textPrimary,
+                        ),
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
                           hintText: '搜索记录、账单、便签…',
-                          hintStyle: TextStyle(fontSize: 14, color: palette.textTertiary),
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: palette.textTertiary,
+                          ),
                         ),
                         onChanged: (String v) => setState(() => _query = v),
                         onSubmitted: _remember,
@@ -135,8 +147,15 @@ class _SearchPageState extends State<SearchPage> {
                           _controller.clear();
                           setState(() => _query = '');
                         },
-                        icon: Icon(Icons.close_rounded, size: 18, color: palette.textTertiary),
-                        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: palette.textTertiary,
+                        ),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
                         padding: EdgeInsets.zero,
                       ),
                   ],
@@ -308,12 +327,20 @@ class _EmptyView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(Icons.search_off_rounded, size: 40, color: palette.textTertiary.withValues(alpha: 0.6)),
+            Icon(
+              Icons.search_off_rounded,
+              size: 40,
+              color: palette.textTertiary.withValues(alpha: 0.6),
+            ),
             const SizedBox(height: 12),
             Text(
               '没有找到「${query.trim()}」',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: palette.textPrimary,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
@@ -350,7 +377,9 @@ class _ResultList extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            results.length > shown ? '找到 ${results.length} 条，先显示前 $shown 条' : '找到 ${results.length} 条',
+            results.length > shown
+                ? '找到 ${results.length} 条，先显示前 $shown 条'
+                : '找到 ${results.length} 条',
             style: TextStyle(fontSize: 12, color: palette.textTertiary),
           ),
         ),
@@ -359,7 +388,14 @@ class _ResultList extends StatelessWidget {
           child: Column(
             children: <Widget>[
               for (int i = 0; i < shown; i++) ...<Widget>[
-                if (i > 0) Divider(height: 1, thickness: 1, indent: 52, endIndent: 14, color: palette.cardStroke),
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 52,
+                    endIndent: 14,
+                    color: palette.cardStroke,
+                  ),
                 _HitRow(doc: results[i], query: query, onTap: onOpen),
               ],
             ],
@@ -387,7 +423,7 @@ class _HitRow extends StatelessWidget {
       child: InkWell(
         onTap: () {
           onTap(doc);
-          showHitSheet(context, doc);
+          openModule(context, doc.module, doc: doc);
         },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
@@ -397,8 +433,15 @@ class _HitRow extends StatelessWidget {
               Container(
                 width: 30,
                 height: 30,
-                decoration: BoxDecoration(color: palette.iconTileBg, borderRadius: BorderRadius.circular(9)),
-                child: Icon(doc.module.icon, size: 17, color: palette.brandBlueDark),
+                decoration: BoxDecoration(
+                  color: palette.iconTileBg,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  doc.module.icon,
+                  size: 17,
+                  color: palette.brandBlueDark,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -412,11 +455,21 @@ class _HitRow extends StatelessWidget {
                             doc.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: palette.textPrimary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(doc.module.label, style: TextStyle(fontSize: 10, color: palette.textTertiary)),
+                        Text(
+                          doc.module.label,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: palette.textTertiary,
+                          ),
+                        ),
                       ],
                     ),
                     if (preview.isNotEmpty && preview != doc.title)
@@ -426,7 +479,11 @@ class _HitRow extends StatelessWidget {
                           preview.replaceAll('\n', ' '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 12, height: 1.4, color: palette.textSecondary),
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: palette.textSecondary,
+                          ),
                         ),
                       ),
                     if (doc.meta.isNotEmpty)
@@ -436,7 +493,10 @@ class _HitRow extends StatelessWidget {
                           doc.meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: palette.textTertiary,
+                          ),
                         ),
                       ),
                   ],
@@ -475,27 +535,43 @@ void openModule(BuildContext context, SearchModule module, {SearchDoc? doc}) {
       }
       break;
     case SearchModule.memo:
-      entryId.isEmpty ? MemoRouter.open(context) : MemoRouter.openDetail(context, entryId);
+      entryId.isEmpty
+          ? MemoRouter.open(context)
+          : MemoRouter.openDetail(context, entryId);
       break;
     case SearchModule.ledger:
-      entryId.isEmpty ? LedgerRouter.open(context) : LedgerRouter.openEntry(context, entryId);
+      entryId.isEmpty
+          ? LedgerRouter.open(context)
+          : LedgerRouter.openEntry(context, entryId);
       break;
     case SearchModule.focus:
-      entryId.isEmpty ? FocusRouter.open(context) : FocusRouter.openEntry(context, entryId);
+      entryId.isEmpty
+          ? FocusRouter.open(context)
+          : FocusRouter.openEntry(context, entryId);
       break;
     case SearchModule.work:
-      entryId.isEmpty ? WorkRouter.open(context) : WorkRouter.openEntry(context, entryId);
+      entryId.isEmpty
+          ? WorkRouter.open(context)
+          : WorkRouter.openEntry(context, entryId);
       break;
     case SearchModule.fit:
       entryId.isEmpty
           ? FitRouter.open(context)
-          : FitRouter.openEntry(context, id: entryId, weight: doc?.entryKind != 'workout');
+          : FitRouter.openEntry(
+              context,
+              id: entryId,
+              weight: doc?.entryKind != 'workout',
+            );
       break;
     case SearchModule.checkin:
-      entryId.isEmpty ? CheckInRouter.open(context) : CheckInRouter.openDetail(context, entryId);
+      entryId.isEmpty
+          ? CheckInRouter.open(context)
+          : CheckInRouter.openDetail(context, entryId);
       break;
     case SearchModule.countdown:
-      entryId.isEmpty ? CountdownRouter.open(context) : CountdownRouter.openDetail(context, entryId);
+      entryId.isEmpty
+          ? CountdownRouter.open(context)
+          : CountdownRouter.openDetail(context, entryId);
       break;
     case SearchModule.calc:
       Navigator.of(context).push(
@@ -506,7 +582,9 @@ void openModule(BuildContext context, SearchModule module, {SearchDoc? doc}) {
       );
       break;
     case SearchModule.mistake:
-      entryId.isEmpty ? MistakeBookRouter.open(context) : MistakeBookRouter.openDetail(context, entryId);
+      entryId.isEmpty
+          ? MistakeBookRouter.open(context)
+          : MistakeBookRouter.openDetail(context, entryId);
       break;
   }
 }
@@ -524,13 +602,20 @@ Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
         padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
         child: Text(
           doc.title,
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: palette.textPrimary,
+          ),
         ),
       ),
       if (doc.meta.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: Text(doc.meta, style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+          child: Text(
+            doc.meta,
+            style: TextStyle(fontSize: 12, color: palette.textTertiary),
+          ),
         ),
       if (body.isNotEmpty)
         ConstrainedBox(
@@ -539,7 +624,14 @@ Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
             child: SizedBox(
               width: double.infinity,
-              child: SelectableText(body, style: TextStyle(fontSize: 13, height: 1.6, color: palette.textPrimary)),
+              child: SelectableText(
+                body,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.6,
+                  color: palette.textPrimary,
+                ),
+              ),
             ),
           ),
         ),
@@ -555,7 +647,9 @@ Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
               Navigator.of(context).pop();
               openModule(context, doc.module, doc: doc);
             },
-            child: Text(doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条'),
+            child: Text(
+              doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条',
+            ),
           ),
         ),
       ),

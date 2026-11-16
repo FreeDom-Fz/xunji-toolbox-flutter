@@ -66,14 +66,27 @@ void main() {
 
     // 认知树：一篇正文里带「搜索」「八个模块」的笔记
     final String treeId = TreeRepository.instance.defaultTreeId;
-    final TreeNode node = await TreeRepository.instance.addNode(treeId, null, TreeNode.typeFile, '搜索索引笔记');
-    await TreeRepository.instance.updateFile(treeId, node.id, '搜索索引笔记', '搜索要覆盖八个模块，标题与正文都进索引。');
+    final TreeNode node = await TreeRepository.instance.addNode(
+      treeId,
+      null,
+      TreeNode.typeFile,
+      '搜索索引笔记',
+    );
+    await TreeRepository.instance.updateFile(
+      treeId,
+      node.id,
+      '搜索索引笔记',
+      '搜索要覆盖八个模块，标题与正文都进索引。',
+    );
 
     // 记账：一笔支出 + 一笔收入，同一本账
     final LedgerStore ledger = LedgerStore.instance;
     final String accountId = ledger.allAccounts.first.id;
     final String foodId = ledger.categories
-        .firstWhere((LedgerCategory c) => c.name == '餐饮', orElse: () => ledger.categories.first)
+        .firstWhere(
+          (LedgerCategory c) => c.name == '餐饮',
+          orElse: () => ledger.categories.first,
+        )
         .id;
     await ledger.addEntry(
       type: EntryType.expense,
@@ -98,18 +111,43 @@ void main() {
       subject: FocusSubject.code,
       note: '写搜索页',
     );
-    await FocusStore.instance.addSession(startedAt: other, minutes: 30, subject: FocusSubject.math, note: '昨天的数学');
+    await FocusStore.instance.addSession(
+      startedAt: other,
+      minutes: 30,
+      subject: FocusSubject.math,
+      note: '昨天的数学',
+    );
 
     // 工时：今天一个白班
-    await WorkStore.instance.addShift(day: DateTime(2026, 11, 14), normalMinutes: 9 * 60, note: '白班');
+    await WorkStore.instance.addShift(
+      day: DateTime(2026, 11, 14),
+      normalMinutes: 9 * 60,
+      note: '白班',
+    );
 
     // 体重与训练
-    await FitStore.instance.addWeight(day: DateTime(2026, 11, 14), tenthKg: 604, note: '早起称');
-    await FitStore.instance.addWorkout(day: DateTime(2026, 11, 14), name: '卧推', sets: 4, reps: 10, weightTenthKg: 400);
+    await FitStore.instance.addWeight(
+      day: DateTime(2026, 11, 14),
+      tenthKg: 604,
+      note: '早起称',
+    );
+    await FitStore.instance.addWorkout(
+      day: DateTime(2026, 11, 14),
+      name: '卧推',
+      sets: 4,
+      reps: 10,
+      weightTenthKg: 400,
+    );
 
     // 倒计时：今天正好到点
     await CountdownStore.instance.upsert(
-      CountdownEvent(id: 'c_demo', title: '校赛答辩', target: DateTime(2026, 11, 14, 9), hasTime: true, note: '带上笔记本'),
+      CountdownEvent(
+        id: 'c_demo',
+        title: '校赛答辩',
+        target: DateTime(2026, 11, 14, 9),
+        hasTime: true,
+        note: '带上笔记本',
+      ),
     );
   });
 
@@ -126,7 +164,9 @@ void main() {
       expect(modules.contains(SearchModule.countdown), isTrue);
 
       // 认知树的正文按纯文本抽出来，不是原始序列化串
-      final SearchDoc note = docs.firstWhere((SearchDoc d) => d.title == '搜索索引笔记');
+      final SearchDoc note = docs.firstWhere(
+        (SearchDoc d) => d.title == '搜索索引笔记',
+      );
       expect(note.body.contains('标题与正文都进索引'), isTrue);
       expect(note.body.contains('#xunji:doc:'), isFalse);
     });
@@ -134,14 +174,24 @@ void main() {
     test('每条索引都带条目 id，能直达而不是只跳模块首页', () async {
       final List<SearchDoc> docs = await SearchService.collect();
       for (final SearchDoc doc in docs) {
-        expect(doc.entryId, isNotEmpty, reason: '${doc.module.label}「${doc.title}」没有条目 id');
+        expect(
+          doc.entryId,
+          isNotEmpty,
+          reason: '${doc.module.label}「${doc.title}」没有条目 id',
+        );
       }
-      final SearchDoc note = docs.firstWhere((SearchDoc d) => d.title == '搜索索引笔记');
+      final SearchDoc note = docs.firstWhere(
+        (SearchDoc d) => d.title == '搜索索引笔记',
+      );
       expect(note.parentId, TreeRepository.instance.defaultTreeId);
       expect(note.entryKind, 'note');
-      final SearchDoc ledgerDoc = docs.firstWhere((SearchDoc d) => d.title == '食堂午饭');
+      final SearchDoc ledgerDoc = docs.firstWhere(
+        (SearchDoc d) => d.title == '食堂午饭',
+      );
       expect(ledgerDoc.entryId.isNotEmpty, isTrue);
-      final SearchDoc countdownDoc = docs.firstWhere((SearchDoc d) => d.title == '校赛答辩');
+      final SearchDoc countdownDoc = docs.firstWhere(
+        (SearchDoc d) => d.title == '校赛答辩',
+      );
       expect(countdownDoc.entryId, 'c_demo');
     });
 
@@ -183,9 +233,14 @@ void main() {
 
     test('只收当天的记录，时间线按时间正序', () {
       final TodaySnapshot snap = SearchService.today(day: day);
-      expect(snap.entries.any((TodayEntry e) => e.text.contains('昨天的数学')), isFalse);
+      expect(
+        snap.entries.any((TodayEntry e) => e.text.contains('昨天的数学')),
+        isFalse,
+      );
 
-      final List<DateTime?> times = snap.entries.map((TodayEntry e) => e.time).toList();
+      final List<DateTime?> times = snap.entries
+          .map((TodayEntry e) => e.time)
+          .toList();
       for (int i = 1; i < times.length; i++) {
         final DateTime? a = times[i - 1];
         final DateTime? b = times[i];
@@ -193,9 +248,18 @@ void main() {
         expect(a.isAfter(b), isFalse);
       }
 
-      expect(snap.entries.any((TodayEntry e) => e.text.contains('食堂午饭')), isTrue);
-      expect(snap.entries.any((TodayEntry e) => e.text.contains('校赛答辩')), isTrue);
-      expect(snap.entries.any((TodayEntry e) => e.text.contains('完成待办：交作业')), isTrue);
+      expect(
+        snap.entries.any((TodayEntry e) => e.text.contains('食堂午饭')),
+        isTrue,
+      );
+      expect(
+        snap.entries.any((TodayEntry e) => e.text.contains('校赛答辩')),
+        isTrue,
+      );
+      expect(
+        snap.entries.any((TodayEntry e) => e.text.contains('完成待办：交作业')),
+        isTrue,
+      );
     });
 
     test('没有记录的一天是空复盘', () {
@@ -203,6 +267,34 @@ void main() {
       expect(snap.isEmpty, isTrue);
       expect(snap.focusMinutes, 0);
       expect(snap.expenseCents, 0);
+    });
+
+    test('周/月区间复用同一套汇总口径', () {
+      final TodaySnapshot week = SearchService.today(
+        day: DateTime(2026, 11, 9),
+        end: DateTime(2026, 11, 16),
+      );
+      expect(week.focusMinutes, 55);
+      expect(week.expenseCents, 1250);
+      expect(week.incomeCents, 10000);
+      expect(week.workMinutes, 540);
+      expect(week.workoutSets, 4);
+      expect(week.todoDone, 1);
+      expect(
+        week.entries.any((TodayEntry e) => e.meta.contains('昨天的数学')),
+        isTrue,
+      );
+
+      final TodaySnapshot month = SearchService.today(
+        day: DateTime(2026, 11, 1),
+        end: DateTime(2026, 12, 1),
+      );
+      expect(month.focusMinutes, 55);
+      expect(month.expenseCents, 1250);
+      expect(
+        month.entries.any((TodayEntry e) => e.meta.contains('昨天的数学')),
+        isTrue,
+      );
     });
   });
 
@@ -226,27 +318,30 @@ void main() {
 
   group('页面', () {
     Widget app(Widget child) => MaterialApp(
-      theme: buildAppTheme(AppPalette.fromSeed(const Color(0xFF4A7DFF), Brightness.light), Brightness.light),
+      theme: buildAppTheme(
+        AppPalette.fromSeed(const Color(0xFF4A7DFF), Brightness.light),
+        Brightness.light,
+      ),
       home: child,
     );
 
-    testWidgets('搜索页输入关键词后出现结果，点开能看详情', (WidgetTester tester) async {
+    testWidgets('搜索页输入关键词后直达对应条目', (WidgetTester tester) async {
       await tester.pumpWidget(app(const SearchPage()));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const ValueKey<String>('global_search_input')), '食堂');
+      await tester.enterText(
+        find.byKey(const ValueKey<String>('global_search_input')),
+        '食堂',
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('食堂午饭'), findsOneWidget);
       expect(find.textContaining('找到 1 条'), findsOneWidget);
 
+      // 点结果应直接落到这一笔账，不再先弹「打开这一条」的中间层
       await tester.tap(find.text('食堂午饭'));
       await tester.pumpAndSettle();
-      expect(find.text('打开这一条'), findsOneWidget);
-
-      // 点「打开这一条」应直接展开这笔账的详情，而不是只停在记账首页
-      await tester.tap(find.text('打开这一条'));
-      await tester.pumpAndSettle();
+      expect(find.text('打开这一条'), findsNothing);
       expect(find.textContaining('2026-11-14 12:30'), findsOneWidget);
     });
 
@@ -278,10 +373,15 @@ void main() {
       await tester.pumpWidget(app(const SearchPage()));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey<String>('search_history_clear')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('search_history_clear')),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey<String>('search_history_empty')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('search_history_empty')),
+        findsOneWidget,
+      );
       expect(await SearchHistoryStore.load(), isEmpty);
     });
 
@@ -306,10 +406,38 @@ void main() {
 
       expect(find.text('记录'), findsOneWidget);
       expect(find.textContaining('11 月 14 日'), findsOneWidget);
-      expect(find.byKey(const ValueKey<String>('today_calendar')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('today_calendar')),
+        findsOneWidget,
+      );
       expect(find.text('专注'), findsOneWidget);
       expect(find.text('支出'), findsOneWidget);
       expect(find.textContaining('食堂午饭'), findsWidgets);
+    });
+
+    testWidgets('记录页切到本周和本月，汇总与时间线按区间重算', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('record_range_switch')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('record_range_week')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('11 月 9 日 – 11 月 15 日'), findsOneWidget);
+      expect(find.text('55 分钟'), findsOneWidget);
+      expect(find.text('昨天的数学'), findsOneWidget);
+      expect(find.text('11 月 14 日 · 周六'), findsWidgets);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('record_range_month')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2026 年 11 月'), findsOneWidget);
+      expect(find.text('55 分钟'), findsOneWidget);
+      expect(find.text('11 月 14 日 · 周六'), findsWidgets);
     });
   });
 }

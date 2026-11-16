@@ -437,12 +437,15 @@ class SearchService {
 
   // ---------- 今日复盘 ----------
 
-  /// 当天汇总 + 时间线；[day] 只取年月日，测试可直接传固定日期
-  static TodaySnapshot today({DateTime? day}) {
+  /// 区间汇总 + 时间线。[day] 是区间起点，[end] 是右开的结束日期；
+  /// 不传 [end] 就是单日。周/月复盘传 7 天或整月的区间，口径和单日完全一致。
+  static TodaySnapshot today({DateTime? day, DateTime? end}) {
     final DateTime now = day ?? DateTime.now();
     final DateTime start = DateTime(now.year, now.month, now.day);
-    final DateTime end = start.add(const Duration(days: 1));
-    bool inDay(DateTime t) => !t.isBefore(start) && t.isBefore(end);
+    final DateTime finish = end == null
+        ? start.add(const Duration(days: 1))
+        : DateTime(end.year, end.month, end.day);
+    bool inDay(DateTime t) => !t.isBefore(start) && t.isBefore(finish);
 
     final List<TodayEntry> entries = <TodayEntry>[];
 
@@ -542,15 +545,27 @@ class SearchService {
       );
     }
 
-    // 打卡：当天打了哪几项
+    // 打卡：区间内打过哪几项；一天打一次，按最后一次打卡日落时间线
     for (final CheckInHabit habit in CheckInStore.instance.habits) {
-      if (!habit.checkedOn(start)) continue;
+      int checkedDays = 0;
+      DateTime? lastChecked;
+      for (
+        DateTime d = start;
+        d.isBefore(finish);
+        d = d.add(const Duration(days: 1))
+      ) {
+        if (!habit.checkedOn(d)) continue;
+        checkedDays++;
+        lastChecked = d;
+      }
+      if (checkedDays == 0) continue;
       entries.add(
         TodayEntry(
           module: SearchModule.checkin,
           text: '打卡：${habit.name}',
-          meta: '连续 ${CheckInEngine.stats(habit, start).current} 天',
-          time: start,
+          meta:
+              '${checkedDays == 1 ? '当天' : '$checkedDays 天'} · 连续 ${CheckInEngine.stats(habit, lastChecked!).current} 天',
+          time: lastChecked,
           good: true,
         ),
       );
@@ -574,7 +589,7 @@ class SearchService {
           );
         } else if (!item.done &&
             item.dueAt != null &&
-            item.dueAt!.isBefore(end)) {
+            item.dueAt!.isBefore(finish)) {
           todoOpen++;
           entries.add(
             TodayEntry(
@@ -598,9 +613,9 @@ class SearchService {
       }
     }
 
-    // 认知树：当天最后修改过的笔记。起点模块不能漏在日回放里。
+    // 认知树：区间内最后修改过的笔记。起点模块不能漏在日回放里。
     for (final TreeItem tree in TreeRepository.instance.trees) {
-      _walkCognitionEntries(tree, tree.nodes, '', start, end, entries);
+      _walkCognitionEntries(tree, tree.nodes, '', start, finish, entries);
     }
 
     // 错题本：今天录的、今天重做的；到期数按此刻算
@@ -640,21 +655,24 @@ class SearchService {
         ),
       );
     }
-    final int mistakeDue = mistakes.due(now: now).length;
+    final DateTime asOf = finish.isBefore(DateTime.now())
+        ? finish
+        : DateTime.now();
+    final int mistakeDue = mistakes.due(now: asOf).length;
 
-    // 倒计时：今天正好是目标日 / 纪念日
+    // 倒计时：区间内正好是目标日 / 纪念日
     for (final CountdownEvent e in CountdownStore.instance.allEvents) {
       if (e.archived) continue;
-      if (!CountdownEngine.sameDay(e.target, start)) continue;
+      if (e.target.isBefore(start) || !e.target.isBefore(finish)) continue;
       entries.add(
         TodayEntry(
           module: SearchModule.countdown,
           text: e.title,
-          meta: e.mode == CountdownMode.countdown ? '今天到点' : '今天是纪念日',
+          meta: e.mode == CountdownMode.countdown ? '到点' : '纪念日',
           time: DateTime(
-            start.year,
-            start.month,
-            start.day,
+            e.target.year,
+            e.target.month,
+            e.target.day,
             e.hasTime ? e.remindHour : 0,
           ),
           good: true,
