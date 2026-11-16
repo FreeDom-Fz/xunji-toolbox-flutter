@@ -799,7 +799,7 @@ class _EntryCard extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                indent: 58,
+                indent: 54,
                 endIndent: 14,
                 color: palette.cardStroke,
               ),
@@ -944,17 +944,6 @@ class _TimelineRow extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SizedBox(
-                width: 38,
-                child: Text(
-                  timeText,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.3,
-                    color: palette.textSecondary,
-                  ),
-                ),
-              ),
               Container(
                 width: 30,
                 height: 30,
@@ -1001,18 +990,38 @@ class _TimelineRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (entry.amountText.isNotEmpty)
+              if (timeText.isNotEmpty || entry.amountText.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 1),
-                  child: Text(
-                    entry.amountText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: amountColor,
-                    ),
+                  padding: const EdgeInsets.only(left: 10, top: 1),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: <Widget>[
+                      if (timeText.isNotEmpty)
+                        Text(
+                          timeText,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            height: 1.3,
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      if (entry.amountText.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: timeText.isNotEmpty ? 4 : 0,
+                          ),
+                          child: Text(
+                            entry.amountText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: amountColor,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
             ],
