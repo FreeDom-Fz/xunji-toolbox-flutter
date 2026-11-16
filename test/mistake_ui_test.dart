@@ -153,8 +153,12 @@ void main() {
     expect(find.textContaining('还错 1'), findsOneWidget);
   });
 
-  testWidgets('首页第九张卡进入错题本', (WidgetTester tester) async {
+  testWidgets('首页全部记录入口进入错题本', (WidgetTester tester) async {
     await pumpPage(tester, const HomePage());
+
+    expect(find.text('全部记录'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('home_all_records')));
+    await tester.pumpAndSettle();
 
     expect(find.text('错题本'), findsOneWidget);
     await tester.ensureVisible(find.text('错题本'));

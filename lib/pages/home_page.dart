@@ -2,24 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../calc/pages/calc_hub_page.dart';
 import '../checkin/checkin_router.dart';
-import '../countdown/countdown_router.dart';
-import '../fit/fit_router.dart';
 import '../focus/focus_router.dart';
 import '../hash_tool/pages/hash_page.dart';
 import '../ledger/ledger_router.dart';
 import '../memo/memo_router.dart';
-import '../mistake/mistake_router.dart';
 import '../search/search_page.dart';
 import '../theme/app_theme.dart';
 import '../vault/pages/vault_page.dart';
-import '../work/work_router.dart';
+import 'all_records_page.dart';
 import 'cognition_tree_page.dart';
 
-/// 主页：置顶标题栏（左软件名 / 右侧留给浮动的主题按钮）+ 两组入口
+/// 主页：置顶标题栏（左软件名 / 右侧留给浮动的主题按钮）+ 入口
 ///
-/// 主线是「记录与回看」，工具组单独放在下方并用小卡降权；模块和路由都不删。
-/// 主题按钮不在这里画：换肤时它必须浮在圆形裁剪层之上，所以由 `MainPage` 摆在
-/// 同一位置（右边距 16、标题栏正中）。这里只留一个 44×44 的空位。
+/// 主线是「记录与回看」：认知 Tree 做主入口，记账 / 打卡 / 专注 / 便签
+/// 做四个快捷入口，其余记录模块收进「全部记录」。工具只留底部一行，
+/// 不再和记录模块同权重。
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.homeOffset});
 
@@ -87,20 +84,19 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = paletteOf(context);
+    final AppPalette palette = paletteOf(context);
 
     return SafeArea(
       bottom: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 置顶标题栏
+        children: <Widget>[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
             child: SizedBox(
               height: 52,
               child: Row(
-                children: [
+                children: <Widget>[
                   Expanded(
                     child: Text(
                       '寻烬工具箱',
@@ -140,24 +136,18 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          // 入口卡：窄屏或大字号下会撑不下，所以卡片区改为可滚动
           Expanded(
             child: SingleChildScrollView(
               key: const ValueKey<String>('home_scroll'),
               controller: _scroll,
-              padding: const EdgeInsets.only(bottom: 100),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _SectionLabel(
-                    key: ValueKey<String>('home_section_record'),
-                    text: '记录与回看',
-                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  ),
-                  // 认知树入口
+                children: <Widget>[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
-                    child: _EntryCard(
+                    child: _PrimaryEntryCard(
+                      key: const ValueKey<String>('home_primary_cognition'),
                       palette: palette,
                       icon: Icons.account_tree_rounded,
                       title: '认知树',
@@ -169,147 +159,116 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                   ),
-                  // 记账入口
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.receipt_long_rounded,
-                      title: '记账',
-                      onTap: () => LedgerRouter.open(context),
-                    ),
-                  ),
-                  // 工时与工资入口
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.engineering_rounded,
-                      title: '工时与工资',
-                      onTap: () => WorkRouter.open(context),
-                    ),
-                  ),
-                  // 学习专注入口
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.timer_rounded,
-                      title: '学习专注',
-                      onTap: () => FocusRouter.open(context),
-                    ),
-                  ),
-                  // 体重与训练入口
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.monitor_weight_rounded,
-                      title: '体重与训练',
-                      onTap: () => FitRouter.open(context),
-                    ),
-                  ),
-                  // 错题本入口
-                  Padding(
-                    key: const ValueKey<String>('home_mistake'),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.menu_book_rounded,
-                      title: '错题本',
-                      onTap: () => MistakeBookRouter.open(context),
-                    ),
-                  ),
-                  // 倒计时与纪念日入口
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.event_note_rounded,
-                      title: '倒计时与纪念日',
-                      onTap: () => CountdownRouter.open(context),
-                    ),
-                  ),
-                  // 极简便签入口
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.edit_note_rounded,
-                      title: '极简便签',
-                      onTap: () => MemoRouter.open(context),
-                    ),
-                  ),
-                  // 打卡入口
-                  Padding(
-                    key: const ValueKey<String>('home_checkin'),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.task_alt_rounded,
-                      title: '打卡',
-                      onTap: () => CheckInRouter.open(context),
-                    ),
-                  ),
-                  const _SectionLabel(
-                    key: ValueKey<String>('home_section_tools'),
-                    text: '工具',
-                    padding: EdgeInsets.fromLTRB(16, 22, 16, 0),
-                  ),
-                  Padding(
-                    key: const ValueKey<String>('home_tools'),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Expanded(
-                          child: _ToolCard(
-                            key: const ValueKey<String>('home_tool_calc'),
-                            palette: palette,
-                            icon: Icons.calculate_rounded,
-                            title: '计算器',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                settings: const RouteSettings(name: '/calc'),
-                                builder: (_) => const CalcHubPage(),
-                              ),
+                          child: Text(
+                            '记录与回看',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                              color: palette.textPrimary,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _ToolCard(
-                            key: const ValueKey<String>('home_vault'),
-                            palette: palette,
-                            icon: Icons.password_rounded,
-                            title: '密码保险箱',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                settings: const RouteSettings(name: '/vault'),
-                                builder: (_) => const VaultPage(),
+                        _AllRecordsButton(
+                          key: const ValueKey<String>('home_all_records'),
+                          palette: palette,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              settings: const RouteSettings(
+                                name: '/all-records',
                               ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _ToolCard(
-                            key: const ValueKey<String>('home_hash'),
-                            palette: palette,
-                            icon: Icons.tag_rounded,
-                            title: '哈希计算',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                settings: const RouteSettings(name: '/hash'),
-                                builder: (_) => const HashPage(),
-                              ),
+                              builder: (_) => const AllRecordsPage(),
                             ),
                           ),
                         ),
                       ],
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Column(
+                      children: <Widget>[
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: _QuickEntryCard(
+                                key: const ValueKey<String>('home_ledger'),
+                                palette: palette,
+                                icon: Icons.receipt_long_rounded,
+                                title: '记账',
+                                onTap: () => LedgerRouter.open(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _QuickEntryCard(
+                                key: const ValueKey<String>('home_checkin'),
+                                palette: palette,
+                                icon: Icons.task_alt_rounded,
+                                title: '打卡',
+                                onTap: () => CheckInRouter.open(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: _QuickEntryCard(
+                                key: const ValueKey<String>('home_focus'),
+                                palette: palette,
+                                icon: Icons.timer_rounded,
+                                title: '专注',
+                                onTap: () => FocusRouter.open(context),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _QuickEntryCard(
+                                key: const ValueKey<String>('home_memo'),
+                                palette: palette,
+                                icon: Icons.edit_note_rounded,
+                                title: '便签',
+                                onTap: () => MemoRouter.open(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 96),
+            child: _ToolsBar(
+              key: const ValueKey<String>('home_tools'),
+              palette: palette,
+              onCalc: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: '/calc'),
+                  builder: (_) => const CalcHubPage(),
+                ),
+              ),
+              onVault: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: '/vault'),
+                  builder: (_) => const VaultPage(),
+                ),
+              ),
+              onHash: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: '/hash'),
+                  builder: (_) => const HashPage(),
+                ),
               ),
             ),
           ),
@@ -319,8 +278,73 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _EntryCard extends StatelessWidget {
-  const _EntryCard({
+class _ToolsBar extends StatelessWidget {
+  const _ToolsBar({
+    super.key,
+    required this.palette,
+    required this.onCalc,
+    required this.onVault,
+    required this.onHash,
+  });
+
+  final AppPalette palette;
+  final VoidCallback onCalc;
+  final VoidCallback onVault;
+  final VoidCallback onHash;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: <Widget>[
+        Divider(
+          height: 1,
+          indent: 16,
+          endIndent: 16,
+          color: palette.cardStroke,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Wrap(
+            spacing: 18,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                '工具',
+                style: TextStyle(fontSize: 12, color: palette.textTertiary),
+              ),
+              _ToolLink(
+                key: const ValueKey<String>('home_tool_calc'),
+                palette: palette,
+                icon: Icons.calculate_rounded,
+                title: '计算器',
+                onTap: onCalc,
+              ),
+              _ToolLink(
+                key: const ValueKey<String>('home_vault'),
+                palette: palette,
+                icon: Icons.password_rounded,
+                title: '密码保险箱',
+                onTap: onVault,
+              ),
+              _ToolLink(
+                key: const ValueKey<String>('home_hash'),
+                palette: palette,
+                icon: Icons.tag_rounded,
+                title: '哈希计算',
+                onTap: onHash,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PrimaryEntryCard extends StatelessWidget {
+  const _PrimaryEntryCard({
+    super.key,
     required this.palette,
     required this.icon,
     required this.title,
@@ -334,58 +358,49 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
+    return Material(
+      color: palette.surface,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0F111827),
-            blurRadius: 8,
-            offset: Offset(0, 2),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 16, 14, 16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: palette.brandBlue.withValues(alpha: 0.24),
+            ),
           ),
-        ],
-      ),
-      child: Material(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: palette.cardStroke),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: palette.iconTileBg,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(icon, size: 24, color: palette.brandBlueDark),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  color: palette.brandBlue.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
-                    ),
+                child: Icon(icon, size: 26, color: palette.brandBlueDark),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                    color: palette.textPrimary,
                   ),
                 ),
-                Icon(
-                  Icons.chevron_right,
-                  size: 18,
-                  color: palette.textTertiary,
-                ),
-              ],
-            ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: palette.textTertiary,
+              ),
+            ],
           ),
         ),
       ),
@@ -393,32 +408,47 @@ class _EntryCard extends StatelessWidget {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({super.key, required this.text, required this.padding});
+class _AllRecordsButton extends StatelessWidget {
+  const _AllRecordsButton({
+    super.key,
+    required this.palette,
+    required this.onTap,
+  });
 
-  final String text;
-  final EdgeInsets padding;
+  final AppPalette palette;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: padding,
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.2,
-          color: paletteOf(context).textTertiary,
-        ),
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: palette.textSecondary,
+        minimumSize: const Size(0, 32),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            '全部记录',
+            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+          ),
+          const SizedBox(width: 2),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 16,
+            color: palette.textTertiary,
+          ),
+        ],
       ),
     );
   }
 }
 
-/// 工具组的小卡：保留入口，但比主记录卡更矮、更轻，不抢主线。
-class _ToolCard extends StatelessWidget {
-  const _ToolCard({
+class _QuickEntryCard extends StatelessWidget {
+  const _QuickEntryCard({
     super.key,
     required this.palette,
     required this.icon,
@@ -440,35 +470,67 @@ class _ToolCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          height: 92,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          height: 76,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: palette.cardStroke),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Row(
             children: <Widget>[
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: palette.iconTileBg,
-                  borderRadius: BorderRadius.circular(10),
+              Icon(icon, size: 22, color: palette.brandBlueDark),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
                 ),
-                child: Icon(icon, size: 20, color: palette.brandBlueDark),
               ),
-              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ToolLink extends StatelessWidget {
+  const _ToolLink({
+    super.key,
+    required this.palette,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final AppPalette palette;
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(icon, size: 17, color: palette.textTertiary),
+              const SizedBox(width: 5),
               Text(
                 title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.textSecondary,
-                ),
+                style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
               ),
             ],
           ),

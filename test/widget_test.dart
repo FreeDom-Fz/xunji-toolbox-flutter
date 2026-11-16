@@ -145,7 +145,7 @@ void main() {
   });
 
   testWidgets('首页滚到底再换肤，扩散层不会从顶部起跳', (tester) async {
-    tester.view.physicalSize = const Size(1080, 1800);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
