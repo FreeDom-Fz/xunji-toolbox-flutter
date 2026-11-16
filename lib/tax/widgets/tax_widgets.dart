@@ -94,19 +94,9 @@ class TaxSectionHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: palette.textPrimary),
-                ),
-                if (subtitle != null && subtitle!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(subtitle!, style: TextStyle(fontSize: 12, color: palette.textSecondary)),
-                  ),
-              ],
+            child: Text(
+              title,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
           ),
           if (trailing case final Widget t) t,
@@ -156,21 +146,9 @@ class TaxCalcTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: palette.textSecondary),
-                      ),
-                    ],
+                  child: Text(
+                    name,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
                   ),
                 ),
                 if (onToggleFavorite != null)

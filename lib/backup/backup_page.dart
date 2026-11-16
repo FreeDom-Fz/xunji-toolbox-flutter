@@ -13,6 +13,7 @@ import '../services/transfer_service.dart';
 import '../tax/data/tax_store.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
+import '../vault/data/vault_store.dart';
 import '../work/data/work_store.dart';
 import 'backup_crypto.dart';
 import 'backup_service.dart';
@@ -22,7 +23,7 @@ import 'restore_scope_dialog.dart';
 
 /// 「我的 → 备份与迁移」。
 ///
-/// 一条链路只做一件事：把九个模块的 prefs 与图片打成 zip，再用口令加密成
+/// 一条链路只做一件事：把全部模块的 prefs 与图片打成 zip，再用口令加密成
 /// 一个 `.xbk`；恢复时先在内存里解密、解压、校验，确认并勾选范围后才写回。
 class BackupPage extends StatefulWidget {
   const BackupPage({super.key});
@@ -75,7 +76,7 @@ class _BackupPageState extends State<BackupPage> {
             children: <Widget>[
               _hero(scheme),
               const SizedBox(height: 14),
-              _section('备份范围', '九个模块的数据与图片，外加外观设置'),
+              _section('备份范围', '全部模块的数据与图片，外加外观设置'),
               const SizedBox(height: 8),
               _coverage(scheme),
               const SizedBox(height: 16),
@@ -202,7 +203,7 @@ class _BackupPageState extends State<BackupPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '一份文件装下九个模块',
+                  '一份文件装下全部模块',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: scheme.onSurface),
                 ),
                 const SizedBox(height: 5),
@@ -240,6 +241,7 @@ class _BackupPageState extends State<BackupPage> {
       (Icons.account_tree_outlined, '认知树'),
       (Icons.hourglass_bottom_outlined, '倒计时'),
       (Icons.calculate_outlined, '计算器'),
+      (Icons.password_outlined, '密码保险箱'),
     ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -1041,6 +1043,7 @@ class _BackupPageState extends State<BackupPage> {
     await guard(() => TreeRepository.instance.reload());
     await guard(() => CountdownStore.instance.reload());
     await guard(() => TaxStore.instance.reload());
+    await guard(() => VaultStore.instance.load(force: true));
     await guard(() => ThemeStore.instance.load());
     await guard(() => SeedStore.instance.load());
   }

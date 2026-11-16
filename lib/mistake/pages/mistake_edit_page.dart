@@ -297,7 +297,6 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
           children: <Widget>[
             ModuleTopBar(
               title: _isNew ? '录入错题' : '编辑错题',
-              subtitle: _isNew ? '先拍照裁好，再标科目与错因' : '改完保存会保留原来的复习进度',
               actions: <Widget>[
                 if (!_isNew)
                   IconButton(

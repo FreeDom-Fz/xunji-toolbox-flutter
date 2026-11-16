@@ -1,8 +1,8 @@
 /// 一个可独立恢复的范围。
 ///
-/// 九个数据模块与「外观设置」各自对应若干 prefs 键；认知树与错题本还分别
+/// 每个数据模块与「外观设置」各自对应若干 prefs 键；认知树与错题本还分别
 /// 带 `note_images/`、`mistake_images/` 目录里的图片。恢复时只写选中范围的键与图片，
-/// 未选中的范围保持本机现状。
+/// 未选中的范围保持本机现状。密码保险箱只进这份加密备份，不提供模块级明文导出。
 class BackupModule {
   const BackupModule({
     required this.id,
@@ -42,6 +42,7 @@ const List<BackupModule> kBackupModules = <BackupModule>[
   BackupModule(id: 'work', label: '工时', prefKeys: <String>{'work_data_v1'}, countKey: '工时'),
   BackupModule(id: 'focus', label: '专注', prefKeys: <String>{'focus_data_v1'}, countKey: '专注'),
   BackupModule(id: 'fit', label: '体重训练', prefKeys: <String>{'fit_data_v1'}, countKey: '体重训练'),
+  BackupModule(id: 'checkin', label: '打卡', prefKeys: <String>{'checkin_data_v1'}, countKey: '打卡'),
   BackupModule(id: 'memo', label: '便签', prefKeys: <String>{'memo_enc_v1', 'memo_key_v1'}, countKey: '便签'),
   BackupModule(
     id: 'tree',
@@ -56,6 +57,13 @@ const List<BackupModule> kBackupModules = <BackupModule>[
     label: '计算器',
     prefKeys: <String>{'tax_records_v1', 'tax_favorite_calcs_v1', 'tax_ledgers_v1', 'tax_disclaimer_ok_v1'},
     countKey: '计算器',
+  ),
+  BackupModule(
+    id: 'vault',
+    label: '密码保险箱',
+    prefKeys: <String>{'vault_data_v1'},
+    countKey: '密码保险箱',
+    hint: '只带密文，恢复后仍需原来的主密码',
   ),
   BackupModule(id: 'appearance', label: '外观设置', prefKeys: <String>{'theme_mode', 'theme_seed'}, hint: '主题模式与种子色'),
 ];

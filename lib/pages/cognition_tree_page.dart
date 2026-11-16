@@ -202,7 +202,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
               ),
               const SizedBox(height: 6),
               Text(
-                searching ? '「${_tree.name}」里没有包含「$_query」的标题' : '点右下角「新建」，先建一个文件夹或一份便签',
+                searching ? '「${_tree.name}」内无结果' : '点右下角「新建」',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.6),
               ),

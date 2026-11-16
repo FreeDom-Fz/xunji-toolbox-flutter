@@ -275,12 +275,6 @@ class _DatePageState extends State<DatePage> {
                         _copy(r.summary);
                       },
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：按自然日与星期算，工作日只跳过周六周日，不认法定节假日和调休；\n'
-                      '「加 N 个月」遇到月底自动取当月最后一天。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

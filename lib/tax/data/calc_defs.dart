@@ -289,14 +289,7 @@ final List<CalculatorDef> kCalculators = [
     category: CalcCategory.tax,
     iconKey: 'salary',
     fields: [
-      const CalcField(
-        key: 'wage',
-        label: '本月工资收入（税前）',
-        kind: CalcFieldKind.money,
-        unit: '元',
-        group: '收入',
-        hint: '应发工资，含基本工资与补贴',
-      ),
+      const CalcField(key: 'wage', label: '本月工资收入（税前）', kind: CalcFieldKind.money, unit: '元', group: '收入'),
       const CalcField(key: 'insurance', label: '本月三险一金（个人）', kind: CalcFieldKind.money, unit: '元', group: '扣除'),
       const CalcField(
         key: 'otherDeduction',
@@ -304,7 +297,7 @@ final List<CalculatorDef> kCalculators = [
         kind: CalcFieldKind.money,
         unit: '元',
         group: '扣除',
-        hint: '企业年金、商业健康险、公益捐赠等',
+        hint: '年金、健康险、捐赠等',
       ),
       const CalcField(key: 'childMonthly', label: '子女教育', kind: CalcFieldKind.money, unit: '元/月', group: '专项附加'),
       const CalcField(key: 'elderlyMonthly', label: '赡养老人', kind: CalcFieldKind.money, unit: '元/月', group: '专项附加'),
@@ -317,7 +310,7 @@ final List<CalculatorDef> kCalculators = [
         kind: CalcFieldKind.money,
         unit: '元',
         group: '专项附加',
-        hint: '通常在年度汇算时扣除，这里按月分摊填',
+        hint: '按月分摊填',
       ),
       const CalcField(
         key: 'priorTaxable',

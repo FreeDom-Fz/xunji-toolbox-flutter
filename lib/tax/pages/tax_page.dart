@@ -37,15 +37,7 @@ class _TaxPageState extends State<TaxPage> {
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: Text('免责声明', style: dialogTitleStyle(palette)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(TaxPolicy.disclaimer, style: dialogBodyStyle(palette)),
-            const SizedBox(height: 12),
-            Text('本模块全部数据只保存在本机，不上传、不联网。', style: TextStyle(fontSize: 12.5, height: 1.5, color: palette.textTertiary)),
-          ],
-        ),
+        content: Text(TaxPolicy.disclaimer, style: dialogBodyStyle(palette)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
@@ -98,13 +90,6 @@ class _TaxPageState extends State<TaxPage> {
                       _buildCategoryList(palette, category),
                     ],
                     _buildRecent(palette),
-                    const SizedBox(height: 20),
-                    Text(
-                      '政策口径 ${TaxPolicy.version}（适用 ${TaxPolicy.effectiveFrom} ~ ${TaxPolicy.effectiveTo}）\n'
-                      '${TaxPolicy.disclaimer}\n'
-                      '所有计算记录、备注、账本只保存在本机。',
-                      style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),
@@ -213,8 +198,6 @@ class _TaxPageState extends State<TaxPage> {
                         '综合税费',
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                       ),
-                      const SizedBox(height: 3),
-                      Text('增值税 + 附加 + 所得税，一路算到净利润', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                     ],
                   ),
                 ),
@@ -297,13 +280,6 @@ class _TaxPageState extends State<TaxPage> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        preset.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: palette.textSecondary),
-                      ),
                     ],
                   ),
                 ),
@@ -377,10 +353,7 @@ class _TaxPageState extends State<TaxPage> {
                     Icon(Icons.history_rounded, size: 18, color: palette.textTertiary),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(
-                        '还没有记录。任意计算填了参数，退出时自动保存。',
-                        style: TextStyle(fontSize: 12.5, height: 1.5, color: palette.textSecondary),
-                      ),
+                      child: Text('还没有记录', style: TextStyle(fontSize: 12.5, height: 1.5, color: palette.textSecondary)),
                     ),
                   ],
                 ),

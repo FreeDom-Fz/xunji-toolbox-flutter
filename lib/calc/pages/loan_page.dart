@@ -287,14 +287,6 @@ class _LoanPageState extends State<LoanPage> {
                       ),
                       _buildScheduleTable(palette, _base!),
                     ],
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：年利率为名义年利率，按月计息（月利率 = 年利率 ÷ 12），'
-                      '与实际银行按日计息会有几元差异；不含保险费、评估费、担保费。\n'
-                      '提前还款结果按「先还到指定期数、再冲减本金」模拟，实际以银行还款计划为准。\n'
-                      '计算结果仅供参考，不构成贷款或投资建议。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

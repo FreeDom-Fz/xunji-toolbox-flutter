@@ -34,14 +34,14 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const CountdownTopBar(title: '归档', subtitle: '过期不重复的倒计时会自动进来'),
+            const CountdownTopBar(title: '归档'),
             Expanded(
               child: AnimatedBuilder(
                 animation: _store,
                 builder: (BuildContext context, _) {
                   final List<CountdownEvent> list = _store.archivedEvents;
                   if (list.isEmpty) {
-                    return const CountdownEmpty(text: '归档是空的。\n过期且不重复的倒计时会自动移到这里。');
+                    return const CountdownEmpty(text: '归档是空的');
                   }
                   return ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),

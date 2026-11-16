@@ -100,13 +100,7 @@ void main() {
     await FocusStore.instance.addSession(startedAt: other, minutes: 30, subject: FocusSubject.math, note: '昨天的数学');
 
     // 工时：今天一个白班
-    await WorkStore.instance.addShift(
-      day: DateTime(2026, 11, 14),
-      startMinute: 8 * 60,
-      endMinute: 18 * 60,
-      breakMinutes: 60,
-      note: '白班',
-    );
+    await WorkStore.instance.addShift(day: DateTime(2026, 11, 14), normalMinutes: 9 * 60, note: '白班');
 
     // 体重与训练
     await FitStore.instance.addWeight(day: DateTime(2026, 11, 14), tenthKg: 604, note: '早起称');

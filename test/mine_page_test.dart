@@ -40,8 +40,6 @@ void main() {
     expect(find.text('系统默认'), findsOneWidget);
     expect(find.text('浅色'), findsOneWidget);
     expect(find.text('深色'), findsOneWidget);
-    expect(find.text('选择你喜欢的主题色'), findsOneWidget);
-    expect(find.text('点一下，整页跟着换'), findsOneWidget);
     for (final option in SeedStore.options) {
       expect(find.text(option.name), findsOneWidget);
     }

@@ -751,10 +751,7 @@ class LedgerPageState extends State<LedgerPage> {
         children: [
           Icon(Icons.receipt_long_rounded, size: 46, color: palette.textTertiary),
           const SizedBox(height: 10),
-          Text(
-            _filterActive ? '这个条件下没有账单' : '还没有账单，上面点「记支出」开始',
-            style: TextStyle(fontSize: 13, color: palette.textTertiary),
-          ),
+          Text(_filterActive ? '这个条件下没有账单' : '还没有账单', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
         ],
       ),
     );

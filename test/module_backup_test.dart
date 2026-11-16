@@ -7,6 +7,7 @@ import 'package:studyapp/focus/data/focus_store.dart';
 import 'package:studyapp/focus/models/focus_models.dart';
 import 'package:studyapp/widgets/module_backup.dart';
 import 'package:studyapp/work/data/work_store.dart';
+import 'package:studyapp/work/engine/work_engine.dart';
 import 'package:studyapp/work/models/work_models.dart';
 
 /// 三个新模块的备份文件外壳：导出时加抬头，恢复时按 kind 校验，
@@ -65,13 +66,13 @@ void main() {
     test('工时：导出外壳再恢复，班次与设置都回来', () async {
       final WorkStore store = WorkStore.instance;
       await store.load(force: true);
-      await store.updateSettings(const WorkSettings(hourlyCents: 2100, overtimePercent: 200, payDay: 5));
+      await store.updateSettings(const WorkSettings(normalHourlyCents: 2100, overtimeHourlyCents: 4200, payDay: 5));
       await store.addShift(
         day: DateTime(2026, 11, 12),
-        startMinute: 18 * 60,
-        endMinute: 21 * 60,
-        breakMinutes: 0,
-        kind: ShiftKind.overtime,
+        normalMinutes: 0,
+        overtimeMinutes: 180,
+        normalHourlyCents: 2100,
+        overtimeHourlyCents: 4200,
       );
       final String file = ModuleBackup.encode(kind: 'work', label: '工时与工资', moduleJson: store.backupJson());
       SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -81,8 +82,9 @@ void main() {
       await store.restoreFromJson(back);
       expect(store.shifts.length, 1);
       expect(store.settings.payDay, 5);
-      expect(store.settings.overtimePercent, 200);
-      expect(store.shifts.first.kind, ShiftKind.overtime);
+      expect(store.settings.overtimeHourlyCents, 4200);
+      expect(store.shifts.first.overtimeMinutes, 180);
+      expect(WorkEngine.payCents(store.shifts.first), 12600);
     });
 
     test('专注：导出外壳再恢复，记录与设置都回来', () async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../calc/pages/calc_hub_page.dart';
+import '../checkin/checkin_router.dart';
 import '../countdown/countdown_router.dart';
 import '../fit/fit_router.dart';
 import '../focus/focus_router.dart';
@@ -17,7 +18,7 @@ import '../work/work_router.dart';
 import 'search_models.dart';
 import 'search_service.dart';
 
-/// 全局搜索页：八个模块的标题与正文一处可查，点结果看详情、再跳去对应模块
+/// 全局搜索页：各模块的标题与正文一处可查，点结果看详情、再跳去对应模块
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
 
@@ -66,7 +67,7 @@ class _SearchPageState extends State<SearchPage> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '全局搜索', subtitle: '九个模块的标题与正文，一处可查'),
+            const ModuleTopBar(title: '全局搜索'),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Container(
@@ -176,11 +177,7 @@ class _IdleView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
-        Text(
-          '可以搜：便签正文、认知树笔记、账单备注与商户、专注科目与备注、班次备注、'
-          '动作名、纪念日标题',
-          style: TextStyle(fontSize: 12, height: 1.6, color: palette.textTertiary),
-        ),
+        Text('可以搜：笔记、便签、账单、专注、班次、训练、打卡、纪念日', style: TextStyle(fontSize: 12, height: 1.6, color: palette.textTertiary)),
       ],
     );
   }
@@ -266,7 +263,7 @@ class _HitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final String preview = doc.body.trim().isEmpty ? doc.meta : doc.body.trim();
+    final String preview = doc.body.trim();
 
     return Material(
       type: MaterialType.transparency,
@@ -373,6 +370,9 @@ void openModule(BuildContext context, SearchModule module, {SearchDoc? doc}) {
       entryId.isEmpty
           ? FitRouter.open(context)
           : FitRouter.openEntry(context, id: entryId, weight: doc?.entryKind != 'workout');
+      break;
+    case SearchModule.checkin:
+      entryId.isEmpty ? CheckInRouter.open(context) : CheckInRouter.openDetail(context, entryId);
       break;
     case SearchModule.countdown:
       entryId.isEmpty ? CountdownRouter.open(context) : CountdownRouter.openDetail(context, entryId);

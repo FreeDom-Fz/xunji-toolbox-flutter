@@ -29,8 +29,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('备份与迁移'), findsOneWidget);
-    expect(find.text('一份文件装下九个模块'), findsOneWidget);
-    for (final String module in <String>['错题本', '账本', '工时', '专注', '体重训练', '便签', '认知树', '倒计时', '计算器']) {
+    expect(find.text('一份文件装下全部模块'), findsOneWidget);
+    for (final String module in <String>['错题本', '账本', '工时', '专注', '体重训练', '便签', '认知树', '倒计时', '计算器', '密码保险箱']) {
       expect(find.text(module), findsWidgets, reason: '缺少模块 $module');
     }
     final Finder scrollable = find.byType(Scrollable).first;
@@ -91,7 +91,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, null);
   });
 
-  testWidgets('恢复预览：十个范围默认全选，能全不选，空选不能提交', (WidgetTester tester) async {
+  testWidgets('恢复预览：十二个范围默认全选，能全不选，空选不能提交', (WidgetTester tester) async {
     final BackupSnapshot snapshot = BackupSnapshot(
       createdAt: DateTime(2026, 11, 14, 10, 30),
       prefs: const <String, dynamic>{},
@@ -131,7 +131,7 @@ void main() {
     expect(find.text('恢复预览'), findsOneWidget);
     expect(find.text('选择恢复范围'), findsOneWidget);
     expect(find.text('全不选'), findsOneWidget);
-    expect(find.byType(Checkbox), findsNWidgets(10));
+    expect(find.byType(Checkbox), findsNWidgets(12));
 
     await tester.tap(find.text('全不选'));
     await tester.pumpAndSettle();
@@ -146,14 +146,15 @@ void main() {
 
     await tester.tap(find.widgetWithText(CheckboxListTile, '账本'));
     await tester.pumpAndSettle();
-    expect(find.text('恢复选中 9 块'), findsOneWidget);
+    expect(find.text('恢复选中 11 块'), findsOneWidget);
 
-    await tester.tap(find.text('恢复选中 9 块'));
+    await tester.tap(find.text('恢复选中 11 块'));
     await tester.pumpAndSettle();
     expect(find.text('恢复预览'), findsNothing);
     expect(picked, isNotNull);
-    expect(picked!.length, 9);
+    expect(picked!.length, 11);
     expect(picked!.contains('ledger'), isFalse);
+    expect(picked!.contains('checkin'), isTrue);
     expect(picked!.contains('tree'), isTrue);
   });
 

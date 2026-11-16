@@ -244,7 +244,6 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
           children: <Widget>[
             ModuleTopBar(
               title: '错题本',
-              subtitle: '拍照录入 · 三天一周 · 重做与统计',
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('mistake_stats'),
@@ -339,11 +338,6 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
                       const SizedBox(height: 8),
                     ],
                   const SizedBox(height: 8),
-                  Text(
-                    '第一次三天后、第二次一周后各提醒一次；两次都「会了」才标掌握。'
-                    '过期的题仍留在「待重做」里，不会因为没打开 App 就消失。',
-                    style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                  ),
                 ],
               ),
             ),
@@ -565,9 +559,9 @@ class _EmptyList extends StatelessWidget {
       _BookFilter.mastered => '还没有标掌握的题',
     };
     final String hint = switch (filter) {
-      _BookFilter.all => '拍一张题干、写清答案，三天后它会自己出现在重做队列里',
-      _BookFilter.due => '按计划复习完了，等下一次到期再来',
-      _BookFilter.mastered => '同一道题两次重做都「会了」，才会进这里',
+      _BookFilter.all => '点右下角录入第一道',
+      _BookFilter.due => '',
+      _BookFilter.mastered => '',
     };
     return Column(
       children: <Widget>[

@@ -24,6 +24,7 @@ const List<String> kBackupPrefKeys = <String>[
   'work_data_v1',
   'focus_data_v1',
   'fit_data_v1',
+  'checkin_data_v1',
   'memo_enc_v1',
   'memo_key_v1',
   'trees',
@@ -33,11 +34,12 @@ const List<String> kBackupPrefKeys = <String>[
   'tax_favorite_calcs_v1',
   'tax_ledgers_v1',
   'tax_disclaimer_ok_v1',
+  'vault_data_v1',
   'theme_mode',
   'theme_seed',
 ];
 
-/// 解压后的总字节上限，挡 zip 炸弹。正常人的九个模块远到不了 256MB。
+/// 解压后的总字节上限，挡 zip 炸弹。正常人的全部模块远到不了 256MB。
 const int kMaxRestoreBytes = 256 * 1024 * 1024;
 const int kMaxRestoreFiles = 5000;
 const int kMaxManifestBytes = 8 * 1024 * 1024;
@@ -404,10 +406,12 @@ Map<String, int> _countsFromPrefs(Map<String, dynamic> prefs) {
     '体重训练':
         _listLength(_prefValue(prefs, 'fit_data_v1'), 'weights') +
         _listLength(_prefValue(prefs, 'fit_data_v1'), 'workouts'),
+    '打卡': _listLength(_prefValue(prefs, 'checkin_data_v1'), 'habits'),
     '便签': _memoCount(_prefValue(prefs, 'memo_enc_v1'), _prefValue(prefs, 'memo_key_v1')),
     '认知树': _treeNodeCount(_prefValue(prefs, 'trees')),
     '倒计时': _listLength(_prefValue(prefs, 'countdown_data_v1'), 'events'),
     '计算器': _jsonListLength(_prefValue(prefs, 'tax_records_v1')),
+    '密码保险箱': _vaultCount(_prefValue(prefs, 'vault_data_v1')),
   };
   return counts;
 }
@@ -435,6 +439,18 @@ int _jsonListLength(dynamic raw) {
   try {
     final Object? decoded = jsonDecode(raw);
     if (decoded is List) return decoded.length;
+  } catch (_) {}
+  return 0;
+}
+
+int _vaultCount(dynamic raw) {
+  if (raw is! String || raw.isEmpty) return 0;
+  try {
+    final Object? decoded = jsonDecode(raw);
+    if (decoded is Map) {
+      final Object? items = decoded['items'];
+      if (items is List) return items.length;
+    }
   } catch (_) {}
   return 0;
 }

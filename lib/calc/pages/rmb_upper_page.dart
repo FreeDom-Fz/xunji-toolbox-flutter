@@ -107,13 +107,6 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
                   children: [
                     _buildModeSwitch(palette),
                     if (_toUpper) ..._buildForward(palette) else ..._buildReverse(palette),
-                    const SizedBox(height: 18),
-                    Text(
-                      '写法口径：整数到「元」为止写「整」；有角无分写「X角整」；有分则不写「整」；'
-                      '角为 0 时补「零」，如「壹元零伍分」。\n'
-                      '金额上限约 1000 万亿，超过会提示；小数按分四舍五入。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

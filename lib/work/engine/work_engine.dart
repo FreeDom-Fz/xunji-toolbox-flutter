@@ -3,32 +3,24 @@ import '../models/work_models.dart';
 /// 工时与工资的纯函数：算时长、算钱、按月汇总、格式化
 ///
 /// 全部静态方法、不碰存储与 UI，方便单元测试直接钉住边界
-/// （跨零点、休息扣减、加班倍率、不足一分钟的舍入）。
+/// （跨零点、休息扣减、两段分别取整、不足一分钟的舍入）。
 class WorkEngine {
   WorkEngine._();
 
-  /// 一个班次的净工作时长（分钟）
-  ///
-  /// 下班时刻 ≤ 上班时刻表示跨零点（例：18:00–06:00 是 12 小时），
-  /// 但「完全相同」按 0 分钟算，避免手滑把上班下班填成同一时刻后凭空多出一天工资。
-  static int minutesOf(WorkShift shift) {
-    int span = shift.endMinute - shift.startMinute;
-    if (span < 0) span += 24 * 60;
-    final int net = span - shift.breakMinutes;
-    return net < 0 ? 0 : net;
+  /// 一个班次的净工作时长（分钟），等于正常工时 + 加班工时
+  static int minutesOf(WorkShift shift) => shift.normalMinutes + shift.overtimeMinutes;
+
+  static bool crossesMidnight(WorkShift shift) {
+    final int? start = shift.startMinute;
+    final int? end = shift.endMinute;
+    return start != null && end != null && end < start;
   }
 
-  static bool crossesMidnight(WorkShift shift) => shift.endMinute < shift.startMinute;
-
-  /// 一个班次的工资（分）：时长 × 时薪，加班再乘倍率
-  static int payCents(WorkShift shift, {required int overtimePercent}) {
-    final int minutes = minutesOf(shift);
-    if (minutes <= 0) return 0;
-    final int base = (minutes * shift.hourlyCents) ~/ 60;
-    if (shift.kind == ShiftKind.overtime) {
-      return (base * overtimePercent) ~/ 100;
-    }
-    return base;
+  /// 一个班次的工资（分）：正常段与加班段分别乘各自时薪、分别取整后相加。
+  static int payCents(WorkShift shift) {
+    final int normalPay = (shift.normalMinutes * shift.normalHourlyCents) ~/ 60;
+    final int overtimePay = (shift.overtimeMinutes * shift.overtimeHourlyCents) ~/ 60;
+    return normalPay + overtimePay;
   }
 
   static bool inMonth(WorkShift shift, DateTime month) =>
@@ -38,12 +30,12 @@ class WorkEngine {
     final List<WorkShift> out = all.where((WorkShift s) => inMonth(s, month)).toList()
       ..sort((WorkShift a, WorkShift b) {
         final int d = a.day.compareTo(b.day);
-        return d != 0 ? d : a.startMinute.compareTo(b.startMinute);
+        return d != 0 ? d : (a.startMinute ?? 24 * 60).compareTo(b.startMinute ?? 24 * 60);
       });
     return out;
   }
 
-  static WorkMonthSummary summarize(List<WorkShift> all, DateTime month, {required int overtimePercent}) {
+  static WorkMonthSummary summarize(List<WorkShift> all, DateTime month) {
     int minutes = 0;
     int pay = 0;
     int overtime = 0;
@@ -52,8 +44,8 @@ class WorkEngine {
       if (!inMonth(s, month)) continue;
       count++;
       minutes += minutesOf(s);
-      pay += payCents(s, overtimePercent: overtimePercent);
-      if (s.kind == ShiftKind.overtime) overtime += minutesOf(s);
+      pay += payCents(s);
+      overtime += s.overtimeMinutes;
     }
     return WorkMonthSummary(shiftCount: count, workMinutes: minutes, payCents: pay, overtimeMinutes: overtime);
   }
@@ -67,7 +59,11 @@ class WorkEngine {
     }
     final List<WorkDayGroup> groups = <WorkDayGroup>[];
     for (final MapEntry<String, List<WorkShift>> e in map.entries) {
-      final List<WorkShift> list = e.value..sort((WorkShift a, WorkShift b) => a.startMinute.compareTo(b.startMinute));
+      final List<WorkShift> list = e.value
+        ..sort((WorkShift a, WorkShift b) {
+          final int byStart = (a.startMinute ?? 24 * 60).compareTo(b.startMinute ?? 24 * 60);
+          return byStart != 0 ? byStart : a.id.compareTo(b.id);
+        });
       groups.add(WorkDayGroup(day: list.first.day, shifts: list));
     }
     groups.sort((WorkDayGroup a, WorkDayGroup b) => b.day.compareTo(a.day));
@@ -85,10 +81,24 @@ class WorkEngine {
     return '${nextDay ? '次日 ' : ''}$h:$mm';
   }
 
-  /// 班次的时间段文案：`18:00 – 次日 06:00`
-  static String spanText(WorkShift shift) =>
-      '${hhmm(shift.startMinute)} – '
-      '${hhmm(shift.endMinute, nextDay: crossesMidnight(shift))}';
+  /// 班次的时间段文案：旧数据有上下班时刻时显示 `18:00 – 次日 06:00`；
+  /// 新数据没有时刻时显示 `正常 8 小时 + 加班 2 小时`。
+  static String spanText(WorkShift shift) {
+    final int? start = shift.startMinute;
+    final int? end = shift.endMinute;
+    if (start != null && end != null) {
+      return '${hhmm(start)} – ${hhmm(end, nextDay: crossesMidnight(shift))}';
+    }
+    return workloadText(shift.normalMinutes, shift.overtimeMinutes);
+  }
+
+  /// 正常段与加班段的工时文案
+  static String workloadText(int normalMinutes, int overtimeMinutes) {
+    final List<String> parts = <String>[];
+    if (normalMinutes > 0) parts.add('正常 ${durationText(normalMinutes)}');
+    if (overtimeMinutes > 0) parts.add('加班 ${durationText(overtimeMinutes)}');
+    return parts.isEmpty ? '0 分钟' : parts.join(' + ');
+  }
 
   /// 分钟 → `8 小时 30 分` / `45 分钟` / `0 分钟`
   static String durationText(int minutes) {

@@ -1,3 +1,6 @@
+import '../checkin/data/checkin_store.dart';
+import '../checkin/engine/checkin_engine.dart';
+import '../checkin/models/checkin_models.dart';
 import '../countdown/data/countdown_store.dart';
 import '../countdown/engine/countdown_engine.dart';
 import '../countdown/models/countdown_models.dart';
@@ -20,7 +23,7 @@ import '../work/engine/work_engine.dart';
 import '../work/models/work_models.dart';
 import 'search_models.dart';
 
-/// 把八个模块的数据读成一份「可搜 + 可复盘」的只读视图
+/// 把各模块的数据读成一份「可搜 + 可复盘」的只读视图
 ///
 /// 这里不写任何模块的存储，也不改它们的模型：
 /// - 搜索侧每次进页面重建索引（数据量在几千条量级，重建比维护增量索引省事）；
@@ -39,6 +42,7 @@ class SearchService {
     _collectFocus(docs);
     _collectWork(docs);
     _collectFit(docs);
+    _collectCheckin(docs);
     _collectCountdown(docs);
     _collectMistake(docs);
 
@@ -55,6 +59,7 @@ class SearchService {
     if (!FocusStore.instance.loaded) await FocusStore.instance.load();
     if (!WorkStore.instance.loaded) await WorkStore.instance.load();
     if (!FitStore.instance.loaded) await FitStore.instance.load();
+    if (!CheckInStore.instance.loaded) await CheckInStore.instance.load();
     if (!CountdownStore.instance.loaded) await CountdownStore.instance.load();
     if (!MistakeStore.instance.loaded) await MistakeStore.instance.load();
   }
@@ -229,9 +234,9 @@ class SearchService {
     final WorkStore store = WorkStore.instance;
     for (final WorkShift s in store.shifts) {
       final int minutes = WorkEngine.minutesOf(s);
-      final int pay = WorkEngine.payCents(s, overtimePercent: store.settings.overtimePercent);
+      final int pay = WorkEngine.payCents(s);
       final String title = s.note.trim().isEmpty
-          ? '${shiftKindLabel(s.kind)} · ${WorkEngine.durationText(minutes)}'
+          ? '${s.kindLabel} · ${WorkEngine.durationText(minutes)}'
           : s.note.trim();
       out.add(
         SearchDoc(
@@ -239,18 +244,19 @@ class SearchService {
           title: title,
           body: s.note,
           meta: '${L.dayShort(s.day)} ${WorkEngine.spanText(s)} · ${L.money(pay)}',
-          time: s.day.add(Duration(minutes: s.startMinute)),
+          time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
           detail: <String>[
             '日期：${L.dayLabel(s.day)}',
-            '时段：${WorkEngine.spanText(s)}',
-            '时长：${WorkEngine.durationText(minutes)}（休息 ${s.breakMinutes} 分钟）',
-            '类型：${shiftKindLabel(s.kind)}',
-            '时薪：${L.money(s.hourlyCents)}',
+            '工时：${WorkEngine.spanText(s)}',
+            '正常工时：${WorkEngine.durationText(s.normalMinutes)}',
+            '加班工时：${WorkEngine.durationText(s.overtimeMinutes)}',
+            '正常时薪：${L.money(s.normalHourlyCents)}',
+            '加班时薪：${L.money(s.overtimeHourlyCents)}',
             '工资：${L.money(pay)}',
             if (s.note.trim().isNotEmpty) '备注：${s.note.trim()}',
           ].join('\n'),
           entryId: s.id,
-          entryKind: s.kind.name,
+          entryKind: s.kindName,
         ),
       );
     }
@@ -292,6 +298,30 @@ class SearchService {
           ].join('\n'),
           entryId: t.id,
           entryKind: 'workout',
+        ),
+      );
+    }
+  }
+
+  static void _collectCheckin(List<SearchDoc> out) {
+    final DateTime now = DateTime.now();
+    for (final CheckInHabit habit in CheckInStore.instance.habits) {
+      final CheckInStats stats = CheckInEngine.stats(habit, now);
+      final DateTime? last = habit.lastChecked;
+      out.add(
+        SearchDoc(
+          module: SearchModule.checkin,
+          title: habit.name,
+          meta: '连续 ${stats.current} 天 · 累计 ${stats.total} 天',
+          time: last,
+          detail: <String>[
+            '当前连续：${stats.current} 天',
+            '最长连续：${stats.longest} 天',
+            '累计打卡：${stats.total} 天',
+            if (last != null) '最近一次：${L.dayLabel(last)}',
+          ].join('\n'),
+          entryId: habit.id,
+          entryKind: 'habit',
         ),
       );
     }
@@ -416,15 +446,15 @@ class SearchService {
     for (final WorkShift s in WorkStore.instance.shifts) {
       if (!inDay(s.day)) continue;
       final int m = WorkEngine.minutesOf(s);
-      final int pay = WorkEngine.payCents(s, overtimePercent: WorkStore.instance.settings.overtimePercent);
+      final int pay = WorkEngine.payCents(s);
       workMinutes += m;
       workPay += pay;
       entries.add(
         TodayEntry(
           module: SearchModule.work,
           text: '上班 ${WorkEngine.spanText(s)}${s.note.trim().isEmpty ? '' : ' · ${s.note.trim()}'}',
-          meta: '${shiftKindLabel(s.kind)} · ${WorkEngine.durationText(m)}',
-          time: s.day.add(Duration(minutes: s.startMinute)),
+          meta: '${s.kindLabel} · ${WorkEngine.durationText(m)}',
+          time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
           amountText: L.money(pay),
         ),
       );
@@ -442,6 +472,20 @@ class SearchService {
       if (!inDay(t.day)) continue;
       workoutSets += t.sets;
       entries.add(TodayEntry(module: SearchModule.fit, text: t.name, meta: _setsText(t), time: t.day));
+    }
+
+    // 打卡：当天打了哪几项
+    for (final CheckInHabit habit in CheckInStore.instance.habits) {
+      if (!habit.checkedOn(start)) continue;
+      entries.add(
+        TodayEntry(
+          module: SearchModule.checkin,
+          text: '打卡：${habit.name}',
+          meta: '连续 ${CheckInEngine.stats(habit, start).current} 天',
+          time: start,
+          good: true,
+        ),
+      );
     }
 
     // 便签：今天写的 / 今天完成或到期的待办

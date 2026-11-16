@@ -31,7 +31,7 @@ class CalcHubPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const TaxSectionHeader(title: '全部工具', subtitle: '都是本地计算，不联网'),
+                    const SizedBox(height: 6),
                     _CalcEntry(
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_tax'),
@@ -151,11 +151,7 @@ class CalcHubPage extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      '计算结果仅供参考，涉及合同、放款、报税的以银行与税务机关为准。',
-                      style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                    ),
+                    const SizedBox(height: 10),
                   ],
                 ),
               ),
@@ -187,7 +183,6 @@ class CalcHubPage extends StatelessWidget {
                   '计算器',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
-                Text('财税 · 贷款 · 换算 · 比价', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
               ],
             ),
           ),
@@ -245,20 +240,6 @@ class _CalcEntry extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     color: enabled ? palette.textPrimary : palette.textSecondary,
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  note,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
                 ),
               ],
             ),

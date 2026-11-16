@@ -207,11 +207,10 @@ class _WorkPageState extends State<WorkPage> {
     if (isNew) {
       await _store.addShift(
         day: saved.day,
-        startMinute: saved.startMinute,
-        endMinute: saved.endMinute,
-        breakMinutes: saved.breakMinutes,
-        hourlyCents: saved.hourlyCents,
-        kind: saved.kind,
+        normalMinutes: saved.normalMinutes,
+        overtimeMinutes: saved.overtimeMinutes,
+        normalHourlyCents: saved.normalHourlyCents,
+        overtimeHourlyCents: saved.overtimeHourlyCents,
         note: saved.note,
       );
       _toast('已记下 ${saved.day.month} 月 ${saved.day.day} 日这个班');
@@ -243,7 +242,6 @@ class _WorkPageState extends State<WorkPage> {
           children: <Widget>[
             ModuleTopBar(
               title: '工时与工资',
-              subtitle: '记班次 · 算工时 · 估算到手',
               actions: <Widget>[
                 ModuleBackupButton(onPressed: _openBackup),
                 IconButton(
@@ -280,33 +278,17 @@ class _WorkPageState extends State<WorkPage> {
                         onToday: () => setState(() => _month = WorkEngine.monthOnly(DateTime.now())),
                       ),
                       const SizedBox(height: 10),
-                      _SummaryCard(
-                        summary: summary,
-                        settings: _store.settings,
-                        recorded: _alreadyRecorded,
-                        onToLedger: () => _toLedger(summary),
-                      ),
+                      _SummaryCard(summary: summary, recorded: _alreadyRecorded, onToLedger: () => _toLedger(summary)),
                       const SizedBox(height: 12),
                       if (groups.isEmpty)
-                        const ModuleEmpty(
-                          icon: Icons.work_outline_rounded,
-                          title: '这个月还没记班次',
-                          hint: '点右上角「+」记一个班：上班下班时间、休息多久、时薪多少，工资立刻算出来',
-                        )
+                        const ModuleEmpty(icon: Icons.work_outline_rounded, title: '这个月还没记班次', hint: '点右上角「+」记一个班')
                       else
-                        ...groups.map(
-                          (WorkDayGroup g) => _DayGroupTile(
-                            group: g,
-                            overtimePercent: _store.settings.overtimePercent,
-                            onTapShift: _openShiftEditor,
-                          ),
-                        ),
+                        ...groups.map((WorkDayGroup g) => _DayGroupTile(group: g, onTapShift: _openShiftEditor)),
                       if (groups.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
                           child: Text(
-                            '共 ${groups.length} 天 · ${summary.shiftCount} 个班 · '
-                            '工资按每条班次自己的时薪算，加班按 ${_store.settings.overtimePercent}%',
+                            '共 ${groups.length} 天 · ${summary.shiftCount} 个班',
                             style: TextStyle(fontSize: 11, color: palette.textTertiary),
                           ),
                         ),
@@ -359,18 +341,15 @@ class _MonthBar extends StatelessWidget {
           constraints: const BoxConstraints.tightFor(width: 36, height: 36),
           padding: EdgeInsets.zero,
         ),
-        const Spacer(),
-        Text('长按月份回到本月', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
       ],
     );
   }
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.summary, required this.settings, required this.recorded, required this.onToLedger});
+  const _SummaryCard({required this.summary, required this.recorded, required this.onToLedger});
 
   final WorkMonthSummary summary;
-  final WorkSettings settings;
   final bool recorded;
   final VoidCallback onToLedger;
 
@@ -381,50 +360,22 @@ class _SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('本月工资（估）', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
-                    const SizedBox(height: 4),
-                    Text(
-                      L.money(summary.payCents),
-                      key: const ValueKey<String>('work_pay_total'),
-                      style: TextStyle(
-                        fontSize: 28,
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                '${WorkEngine.durationText(summary.workMinutes)} · ${summary.shiftCount} 个班',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              ),
-            ],
+          Text('本月工资', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+          const SizedBox(height: 4),
+          Text(
+            L.money(summary.payCents),
+            key: const ValueKey<String>('work_pay_total'),
+            style: TextStyle(fontSize: 28, height: 1.1, fontWeight: FontWeight.w700, color: palette.textPrimary),
           ),
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
               _Stat(label: '工时', value: WorkEngine.durationText(summary.workMinutes)),
-              _Stat(label: '平均时薪', value: '${L.money(summary.averageHourlyCents)}/小时'),
               _Stat(
                 label: '加班',
                 value: summary.overtimeMinutes == 0 ? '无' : WorkEngine.durationText(summary.overtimeMinutes),
               ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '默认时薪 ${L.money(settings.hourlyCents)} · 加班 ${settings.overtimePercent}% · '
-            '发薪日 ${settings.payDay} 号',
-            style: TextStyle(fontSize: 11, color: palette.textTertiary),
           ),
           if (summary.payCents > 0)
             Align(
@@ -474,10 +425,9 @@ class _Stat extends StatelessWidget {
 }
 
 class _DayGroupTile extends StatelessWidget {
-  const _DayGroupTile({required this.group, required this.overtimePercent, required this.onTapShift});
+  const _DayGroupTile({required this.group, required this.onTapShift});
 
   final WorkDayGroup group;
-  final int overtimePercent;
   final ValueChanged<WorkShift> onTapShift;
 
   @override
@@ -512,7 +462,6 @@ class _DayGroupTile extends StatelessWidget {
                   if (i > 0) SheetGap(),
                   _ShiftRow(
                     shift: group.shifts[i],
-                    overtimePercent: overtimePercent,
                     onTap: () => onTapShift(group.shifts[i]),
                     rowKey: 'work_shift_${group.shifts[i].id}',
                   ),
@@ -527,17 +476,16 @@ class _DayGroupTile extends StatelessWidget {
 }
 
 class _ShiftRow extends StatelessWidget {
-  const _ShiftRow({required this.shift, required this.overtimePercent, required this.onTap, required this.rowKey});
+  const _ShiftRow({required this.shift, required this.onTap, required this.rowKey});
 
   final WorkShift shift;
-  final int overtimePercent;
   final VoidCallback onTap;
   final String rowKey;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final bool ot = shift.kind == ShiftKind.overtime;
+    final bool ot = shift.hasOvertime;
     return InkWell(
       key: ValueKey<String>(rowKey),
       onTap: onTap,
@@ -546,47 +494,25 @@ class _ShiftRow extends StatelessWidget {
         child: Row(
           children: <Widget>[
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              width: 3,
+              height: 34,
               decoration: BoxDecoration(
-                color: ot ? palette.danger.withValues(alpha: 0.10) : palette.brandBlue.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                shiftKindLabel(shift.kind),
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: ot ? palette.danger : palette.brandBlueDark,
-                ),
+                color: ot ? palette.danger : palette.brandBlue,
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    WorkEngine.spanText(shift),
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    <String>[
-                      WorkEngine.durationText(WorkEngine.minutesOf(shift)),
-                      if (shift.breakMinutes > 0) '休 ${shift.breakMinutes} 分',
-                      '${L.money(shift.hourlyCents)}/小时',
-                      if (shift.note.isNotEmpty) shift.note,
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
-                  ),
-                ],
+              child: Text(
+                WorkEngine.spanText(shift),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
               ),
             ),
             const SizedBox(width: 8),
             Text(
-              L.money(WorkEngine.payCents(shift, overtimePercent: overtimePercent)),
+              L.money(WorkEngine.payCents(shift)),
               style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
             Icon(Icons.chevron_right, size: 16, color: palette.textTertiary),
@@ -611,11 +537,10 @@ class _ShiftSheet extends StatefulWidget {
 
 class _ShiftSheetState extends State<_ShiftSheet> {
   late DateTime _day;
-  late int _start;
-  late int _end;
-  late int _break;
-  late ShiftKind _kind;
-  late TextEditingController _hourly;
+  late TextEditingController _normalHours;
+  late TextEditingController _overtimeHours;
+  late TextEditingController _normalRate;
+  late TextEditingController _overtimeRate;
   late TextEditingController _note;
   String? _error;
 
@@ -625,20 +550,30 @@ class _ShiftSheetState extends State<_ShiftSheet> {
     final WorkShift? init = widget.initial;
     final DateTime now = DateTime.now();
     _day = init?.day ?? DateTime(widget.initialDay.year, widget.initialDay.month, now.day);
-    // 新建时默认 08:00–18:00（含 1 小时午休），这是最常见的白班；夜班自己改
-    _start = init?.startMinute ?? 8 * 60;
-    _end = init?.endMinute ?? 18 * 60;
-    _break = init?.breakMinutes ?? 60;
-    _kind = init?.kind ?? ShiftKind.normal;
-    _hourly = TextEditingController(text: _yuanText(init?.hourlyCents ?? widget.store.settings.hourlyCents));
+    _normalHours = TextEditingController(text: _hoursText(init?.normalMinutes ?? 8 * 60));
+    _overtimeHours = TextEditingController(text: _hoursText(init?.overtimeMinutes ?? 0));
+    _normalRate = TextEditingController(
+      text: _yuanText(init?.normalHourlyCents ?? widget.store.settings.normalHourlyCents),
+    );
+    _overtimeRate = TextEditingController(
+      text: _yuanText(init?.overtimeHourlyCents ?? widget.store.settings.overtimeHourlyCents),
+    );
     _note = TextEditingController(text: init?.note ?? '');
   }
 
   @override
   void dispose() {
-    _hourly.dispose();
+    _normalHours.dispose();
+    _overtimeHours.dispose();
+    _normalRate.dispose();
+    _overtimeRate.dispose();
     _note.dispose();
     super.dispose();
+  }
+
+  static String _hoursText(int minutes) {
+    final String text = (minutes / 60).toStringAsFixed(2);
+    return text.replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   static String _yuanText(int cents) {
@@ -658,49 +593,46 @@ class _ShiftSheetState extends State<_ShiftSheet> {
     if (picked != null) setState(() => _day = DateTime(picked.year, picked.month, picked.day));
   }
 
-  Future<void> _pickTime({required bool start}) async {
-    final int current = start ? _start : _end;
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
-      helpText: start ? '上班时间' : '下班时间（早于上班表示跨零点）',
-    );
-    if (picked == null) return;
-    setState(() {
-      if (start) {
-        _start = picked.hour * 60 + picked.minute;
-      } else {
-        _end = picked.hour * 60 + picked.minute;
-      }
-    });
-  }
-
   void _save() {
-    final String raw = _hourly.text.trim();
-    final double? yuan = double.tryParse(raw);
-    if (yuan == null || yuan <= 0) {
-      setState(() => _error = '时薪填一个大于 0 的数');
+    final double? normalHours = double.tryParse(_normalHours.text.trim());
+    final double? overtimeHours = double.tryParse(_overtimeHours.text.trim());
+    if (normalHours == null || normalHours < 0 || overtimeHours == null || overtimeHours < 0) {
+      setState(() => _error = '正常工时和加班工时都填 0 以上的小时数');
       return;
     }
-    if (yuan > 5000) {
-      setState(() => _error = '时薪超过 5000 元/小时，检查一下');
+    if (normalHours + overtimeHours <= 0) {
+      setState(() => _error = '正常工时和加班工时不能都是 0');
       return;
     }
-    final int cents = (yuan * 100).round();
+    if (normalHours + overtimeHours > 24) {
+      setState(() => _error = '一天总工时超过 24 小时，检查一下');
+      return;
+    }
+    final double? normalYuan = double.tryParse(_normalRate.text.trim());
+    final double? overtimeYuan = double.tryParse(_overtimeRate.text.trim());
+    if (normalYuan == null || normalYuan <= 0 || normalYuan > 5000) {
+      setState(() => _error = '正常时薪填 0–5000 之间的数');
+      return;
+    }
+    if (overtimeYuan == null || overtimeYuan < 0 || overtimeYuan > 5000) {
+      setState(() => _error = '加班时薪填 0–5000 之间的数');
+      return;
+    }
+    final int normalMinutes = (normalHours * 60).round();
+    final int overtimeMinutes = (overtimeHours * 60).round();
+    if (overtimeMinutes > 0 && overtimeYuan <= 0) {
+      setState(() => _error = '填了加班工时，加班时薪要大于 0');
+      return;
+    }
     final WorkShift draft = WorkShift(
       id: widget.initial?.id ?? 'draft',
       day: _day,
-      startMinute: _start,
-      endMinute: _end,
-      breakMinutes: _break,
-      hourlyCents: cents,
-      kind: _kind,
+      normalMinutes: normalMinutes,
+      overtimeMinutes: overtimeMinutes,
+      normalHourlyCents: (normalYuan * 100).round(),
+      overtimeHourlyCents: (overtimeYuan * 100).round(),
       note: _note.text.trim(),
     );
-    if (WorkEngine.minutesOf(draft) <= 0) {
-      setState(() => _error = '这个班净工时是 0，检查上下班时间和休息时长');
-      return;
-    }
     Navigator.of(context).pop(draft);
   }
 
@@ -726,17 +658,18 @@ class _ShiftSheetState extends State<_ShiftSheet> {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final int normalMinutes = ((double.tryParse(_normalHours.text.trim()) ?? 0) * 60).round();
+    final int overtimeMinutes = ((double.tryParse(_overtimeHours.text.trim()) ?? 0) * 60).round();
     final WorkShift draft = WorkShift(
       id: 'draft',
       day: _day,
-      startMinute: _start,
-      endMinute: _end,
-      breakMinutes: _break,
-      hourlyCents: ((double.tryParse(_hourly.text.trim()) ?? 0) * 100).round(),
-      kind: _kind,
+      normalMinutes: normalMinutes,
+      overtimeMinutes: overtimeMinutes,
+      normalHourlyCents: ((double.tryParse(_normalRate.text.trim()) ?? 0) * 100).round(),
+      overtimeHourlyCents: ((double.tryParse(_overtimeRate.text.trim()) ?? 0) * 100).round(),
     );
     final int minutes = WorkEngine.minutesOf(draft);
-    final int pay = WorkEngine.payCents(draft, overtimePercent: widget.store.settings.overtimePercent);
+    final int pay = WorkEngine.payCents(draft);
 
     return SafeArea(
       top: false,
@@ -780,76 +713,71 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                 subtitle: '${_day.year} 年 ${_day.month} 月 ${_day.day} 日',
                 onTap: _pickDate,
               ),
-              SheetGap(),
-              SheetRow(
-                key: const ValueKey<String>('work_start'),
-                title: '上班',
-                subtitle: WorkEngine.hhmm(_start),
-                onTap: () => _pickTime(start: true),
-              ),
-              SheetGap(),
-              SheetRow(
-                key: const ValueKey<String>('work_end'),
-                title: '下班',
-                subtitle: WorkEngine.hhmm(_end, nextDay: _end < _start),
-                onTap: () => _pickTime(start: false),
-              ),
-              const SheetSection('休息多久（不含在工时里）'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  children: <Widget>[
-                    for (final int m in <int>[0, 30, 60, 90])
-                      ModuleChip(
-                        key: ValueKey<String>('work_break_$m'),
-                        label: m == 0 ? '不休息' : '$m 分',
-                        selected: _break == m,
-                        onTap: () => setState(() => _break = m),
-                      ),
-                  ],
-                ),
-              ),
-              const SheetSection('班次类型'),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  children: <Widget>[
-                    ModuleChip(
-                      key: const ValueKey<String>('work_kind_normal'),
-                      label: '正常班',
-                      selected: _kind == ShiftKind.normal,
-                      onTap: () => setState(() => _kind = ShiftKind.normal),
-                    ),
-                    ModuleChip(
-                      key: const ValueKey<String>('work_kind_overtime'),
-                      label: '加班（${widget.store.settings.overtimePercent}%）',
-                      selected: _kind == ShiftKind.overtime,
-                      onTap: () => setState(() => _kind = ShiftKind.overtime),
-                    ),
-                  ],
-                ),
-              ),
-              const SheetSection('时薪（元/小时）'),
+              const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: TextField(
-                  key: const ValueKey<String>('work_hourly'),
-                  controller: _hourly,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  onChanged: (_) => setState(() => _error = null),
-                  decoration: const InputDecoration(isDense: true, hintText: '例如 16', suffixText: '元/小时'),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey<String>('work_normal_hours'),
+                        controller: _normalHours,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        onChanged: (_) => setState(() => _error = null),
+                        decoration: const InputDecoration(isDense: true, labelText: '正常工时', suffixText: '小时'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey<String>('work_overtime_hours'),
+                        controller: _overtimeHours,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        onChanged: (_) => setState(() => _error = null),
+                        decoration: const InputDecoration(isDense: true, labelText: '加班工时', suffixText: '小时'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SheetSection('备注（可选）'),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey<String>('work_normal_rate'),
+                        controller: _normalRate,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        onChanged: (_) => setState(() => _error = null),
+                        decoration: const InputDecoration(isDense: true, labelText: '正常时薪', suffixText: '元'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey<String>('work_overtime_rate'),
+                        controller: _overtimeRate,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                        onChanged: (_) => setState(() => _error = null),
+                        decoration: const InputDecoration(isDense: true, labelText: '加班时薪', suffixText: '元'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: TextField(
                   key: const ValueKey<String>('work_note'),
                   controller: _note,
-                  decoration: const InputDecoration(isDense: true, hintText: '例如 白班 / 夜班 / 车间 A'),
+                  decoration: const InputDecoration(isDense: true, hintText: '备注'),
                 ),
               ),
               if (_error != null)
@@ -897,22 +825,23 @@ class _SettingsSheet extends StatefulWidget {
 }
 
 class _SettingsSheetState extends State<_SettingsSheet> {
-  late TextEditingController _hourly;
-  late int _ot;
+  late TextEditingController _normal;
+  late TextEditingController _overtime;
   late int _payDay;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _hourly = TextEditingController(text: _yuan(widget.initial.hourlyCents));
-    _ot = widget.initial.overtimePercent;
+    _normal = TextEditingController(text: _yuan(widget.initial.normalHourlyCents));
+    _overtime = TextEditingController(text: _yuan(widget.initial.overtimeHourlyCents));
     _payDay = widget.initial.payDay;
   }
 
   @override
   void dispose() {
-    _hourly.dispose();
+    _normal.dispose();
+    _overtime.dispose();
     super.dispose();
   }
 
@@ -923,13 +852,22 @@ class _SettingsSheetState extends State<_SettingsSheet> {
   }
 
   Future<void> _save() async {
-    final double? yuan = double.tryParse(_hourly.text.trim());
-    if (yuan == null || yuan <= 0 || yuan > 5000) {
-      setState(() => _error = '默认时薪填 0–5000 之间的数');
+    final double? normal = double.tryParse(_normal.text.trim());
+    final double? overtime = double.tryParse(_overtime.text.trim());
+    if (normal == null || normal <= 0 || normal > 5000) {
+      setState(() => _error = '默认正常时薪填 0–5000 之间的数');
+      return;
+    }
+    if (overtime == null || overtime < 0 || overtime > 5000) {
+      setState(() => _error = '默认加班时薪填 0–5000 之间的数');
       return;
     }
     await WorkStore.instance.updateSettings(
-      WorkSettings(hourlyCents: (yuan * 100).round(), overtimePercent: _ot, payDay: _payDay),
+      WorkSettings(
+        normalHourlyCents: (normal * 100).round(),
+        overtimeHourlyCents: (overtime * 100).round(),
+        payDay: _payDay,
+      ),
     );
     if (mounted) Navigator.of(context).pop();
   }
@@ -964,36 +902,31 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   ),
                 ),
               ),
-              const SheetSection('默认时薪（新建班次时带出来，可逐条改）'),
+              const SheetSection('默认正常时薪'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: TextField(
-                  key: const ValueKey<String>('work_set_hourly'),
-                  controller: _hourly,
+                  key: const ValueKey<String>('work_set_normal_hourly'),
+                  controller: _normal,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                   onChanged: (_) => setState(() => _error = null),
                   decoration: const InputDecoration(isDense: true, suffixText: '元/小时'),
                 ),
               ),
-              const SheetSection('加班按正常时薪的多少算'),
+              const SheetSection('默认加班时薪'),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final int p in <int>[125, 150, 200, 300])
-                      ModuleChip(
-                        key: ValueKey<String>('work_set_ot_$p'),
-                        label: '$p%',
-                        selected: _ot == p,
-                        onTap: () => setState(() => _ot = p),
-                      ),
-                  ],
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: TextField(
+                  key: const ValueKey<String>('work_set_overtime_hourly'),
+                  controller: _overtime,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  onChanged: (_) => setState(() => _error = null),
+                  decoration: const InputDecoration(isDense: true, suffixText: '元/小时'),
                 ),
               ),
-              const SheetSection('每月几号发薪（记到账本时用）'),
+              const SheetSection('发薪日'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(

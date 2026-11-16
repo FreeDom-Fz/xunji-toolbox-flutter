@@ -58,6 +58,8 @@ class ModuleBackup {
         return json.containsKey('sessions');
       case 'fit':
         return json.containsKey('weights') || json.containsKey('workouts');
+      case 'checkin':
+        return json.containsKey('habits');
       default:
         return false;
     }

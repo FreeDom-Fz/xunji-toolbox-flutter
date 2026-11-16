@@ -51,7 +51,7 @@ class MemoTrashPage extends StatelessWidget {
                 ),
                 Expanded(
                   child: items.isEmpty
-                      ? const MemoEmpty(text: '回收站是空的\n删除的记录会在这里留 30 天', icon: Icons.restore_from_trash_rounded)
+                      ? const MemoEmpty(text: '回收站是空的', icon: Icons.restore_from_trash_rounded)
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
                           itemCount: items.length,

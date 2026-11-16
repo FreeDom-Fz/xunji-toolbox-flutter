@@ -99,7 +99,7 @@ class _TodayPageState extends State<TodayPage> {
                           ),
                         ),
                         Text(
-                          '${day.month} 月 ${day.day} 日 · 各模块干了什么',
+                          '${day.month} 月 ${day.day} 日',
                           style: TextStyle(fontSize: 11, color: palette.textTertiary),
                         ),
                       ],
@@ -137,12 +137,6 @@ class _TodayPageState extends State<TodayPage> {
                   ),
                 ),
                 if (snap.entries.isEmpty) _EmptyToday(palette: palette) else _Timeline(entries: snap.entries),
-                const SizedBox(height: 12),
-                Text(
-                  '口径：专注只算今天开始的轮次，休息段不计；账目按当前账本；'
-                  '工时按班次日期；训练按动作条数累计组数；错题重做按判题时间记，会了/还错都算一次。',
-                  style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                ),
               ],
             ),
           ),
@@ -428,12 +422,6 @@ class _EmptyToday extends StatelessWidget {
           Text(
             '今天还没有记录',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '记一笔账、跑一轮专注、写条便签，都会出现在这里',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
         ],
       ),

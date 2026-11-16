@@ -626,10 +626,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '概览、口径、构成、商户、碎笔、趋势全部按这个区间算；起止选同一个月就是单月视图',
-                      style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.4),
-                    ),
+                    Text('全部按此区间计算', style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.4)),
                     const SizedBox(height: 14),
                     Row(
                       children: [

@@ -169,12 +169,6 @@ class _UnitPageState extends State<UnitPage> {
                         _copy('${_fmtNum(_value)} $_from = ${_fmtNum(_converted)} $_to');
                       },
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：倍率按国际通用定义换算；温度是公式换算（摄氏 / 华氏 / 开尔文）。\n'
-                      '存储按 1024 进制，硬盘厂商按 1000 进制标称，同一容量会差一截。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

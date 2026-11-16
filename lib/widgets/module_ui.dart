@@ -151,12 +151,14 @@ class ModuleEmpty extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
           ),
-          const SizedBox(height: 6),
-          Text(
-            hint,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
-          ),
+          if (hint.trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              hint,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            ),
+          ],
         ],
       ),
     );

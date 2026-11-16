@@ -176,13 +176,6 @@ class _DiscountPageState extends State<DiscountPage> {
                   children: [
                     _buildModeSwitch(palette),
                     if (_compare) ..._buildCompare(palette) else ..._buildPromo(palette),
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：优惠按单笔订单、同款商品计算，不叠加优惠券、不跨店、不含平台补贴；'
-                      '第二件半价按「两件 1.5 件价」折算，奇数件最后一件按原价。\n'
-                      '单位价按商品标注净含量算，赠品不计入规格。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

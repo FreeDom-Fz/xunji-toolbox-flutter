@@ -173,12 +173,6 @@ class _InterestPageState extends State<InterestPage> {
                         );
                       },
                     ),
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：一次性存入、到期一次性还本付息；不含利息税、手续费、管理费，不含每月追加。\n'
-                      '名义年利率按产品标注填，实际收益随产品波动，结果只作估算。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

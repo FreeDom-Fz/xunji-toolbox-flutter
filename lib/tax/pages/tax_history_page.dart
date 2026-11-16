@@ -103,8 +103,6 @@ class _TaxHistoryPageState extends State<TaxHistoryPage> {
             Icon(Icons.history_rounded, size: 44, color: palette.textTertiary),
             const SizedBox(height: 12),
             Text('还没有计算记录', style: TextStyle(fontSize: 15, color: palette.textSecondary)),
-            const SizedBox(height: 6),
-            Text('算过一次就会自动存在这里，可一键回填参数', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
           ],
         ),
       ),

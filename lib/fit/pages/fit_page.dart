@@ -178,7 +178,6 @@ class _FitPageState extends State<FitPage> {
           children: <Widget>[
             ModuleTopBar(
               title: '体重与训练',
-              subtitle: _weightTab ? '称重 · 趋势 · 变化' : '动作 · 组数 · 容量',
               actions: <Widget>[
                 ModuleBackupButton(onPressed: _openBackup),
                 IconButton(
@@ -309,7 +308,7 @@ class _FitPageState extends State<FitPage> {
           ),
         ),
         if (byDay.isEmpty)
-          const ModuleEmpty(icon: Icons.monitor_weight_outlined, title: '还没记过体重', hint: '点右上角「+」记一条，第二天再记就能看到变化和趋势线')
+          const ModuleEmpty(icon: Icons.monitor_weight_outlined, title: '还没记过体重', hint: '点右上角「+」记一条')
         else
           ModuleCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -367,11 +366,7 @@ class _FitPageState extends State<FitPage> {
           ),
         ),
         if (groups.isEmpty)
-          const ModuleEmpty(
-            icon: Icons.fitness_center_rounded,
-            title: '还没记过训练',
-            hint: '点右上角「+」记一组：动作、组数、次数、重量，容量会自动算出来',
-          )
+          const ModuleEmpty(icon: Icons.fitness_center_rounded, title: '还没记过训练', hint: '点右上角「+」记一组')
         else
           for (final (DateTime day, List<WorkoutRecord> items) in groups)
             Padding(

@@ -93,7 +93,6 @@ class _CountdownPageState extends State<CountdownPage> {
           children: <Widget>[
             CountdownTopBar(
               title: '倒计时与纪念日',
-              subtitle: '还剩几天 · 已过几天',
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('cd_open_archive'),
@@ -135,7 +134,7 @@ class _CountdownPageState extends State<CountdownPage> {
                       const SizedBox(height: 12),
                       if (list.isEmpty)
                         CountdownEmpty(
-                          text: _store.activeEvents.isEmpty ? '还没有条目。\n新建一条：生日、还款日、考试、纪念日都能放进来。' : '这个分类下没有条目。',
+                          text: _store.activeEvents.isEmpty ? '还没有条目' : '这个分类下没有条目',
                           action: FilledButton(
                             key: const ValueKey<String>('cd_empty_add'),
                             onPressed: () => _openEdit(),
@@ -148,13 +147,6 @@ class _CountdownPageState extends State<CountdownPage> {
                         ...list.map(
                           (CountdownEvent e) => Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(e)),
                         ),
-                      const SizedBox(height: 14),
-                      Text(
-                        '口径：天数按本机时区的自然日算；「工作日」排除周末与法定节假日、含调休上班日，'
-                        '节假日数据覆盖 2001 年底至 2027 年国庆，之后年份只排除周末。\n'
-                        '桌面小组件展示前 5 条；提醒到点会发系统通知（需通知权限）。',
-                        style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                      ),
                     ],
                   );
                 },

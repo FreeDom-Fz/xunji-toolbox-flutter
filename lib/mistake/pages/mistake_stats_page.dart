@@ -51,7 +51,7 @@ class _MistakeStatsPageState extends State<MistakeStatsPage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '错题统计', subtitle: '哪里错得多、有没有真的会'),
+            const ModuleTopBar(title: '错题统计'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),

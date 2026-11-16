@@ -20,10 +20,7 @@ class TaxPolicy {
   static const String effectiveTo = '2027-12-31';
 
   /// 免责声明（首次进入弹一次，设置里可回看）
-  static const String disclaimer =
-      '本工具的计算结果依据公开税收政策推算，仅供参考，不构成专业财税建议，'
-      '也不能作为申报依据。实际应纳税额以主管税务机关的认定与核定为准。'
-      '政策会调整，请以财政部、国家税务总局最新公告为准。';
+  static const String disclaimer = '结果仅供参考，不构成专业财税建议，实际以税务机关认定为准。';
 }
 
 /// 增值税

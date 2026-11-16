@@ -86,7 +86,6 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
           children: <Widget>[
             CountdownTopBar(
               title: _isNew ? '新建条目' : '编辑条目',
-              subtitle: '日期 · 重复 · 分类 · 提醒',
               actions: <Widget>[
                 TextButton(
                   key: const ValueKey<String>('cd_save'),

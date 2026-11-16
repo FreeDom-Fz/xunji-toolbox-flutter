@@ -35,15 +35,14 @@ class WorkStore extends ChangeNotifier {
     final List<WorkShift> list = List<WorkShift>.from(_shifts);
     list.sort((WorkShift a, WorkShift b) {
       final int d = a.day.compareTo(b.day);
-      return d != 0 ? d : a.startMinute.compareTo(b.startMinute);
+      return d != 0 ? d : (a.startMinute ?? 24 * 60).compareTo(b.startMinute ?? 24 * 60);
     });
     return list;
   }
 
   List<WorkShift> shiftsOfMonth(DateTime month) => WorkEngine.ofMonth(_shifts, month);
 
-  WorkMonthSummary summaryOf(DateTime month) =>
-      WorkEngine.summarize(_shifts, month, overtimePercent: _settings.overtimePercent);
+  WorkMonthSummary summaryOf(DateTime month) => WorkEngine.summarize(_shifts, month);
 
   WorkShift? shiftById(String id) {
     for (final WorkShift s in _shifts) {
@@ -62,11 +61,11 @@ class WorkStore extends ChangeNotifier {
       try {
         final Object? decoded = jsonDecode(raw);
         if (decoded is Map) {
+          _settings = WorkSettings.fromJson(decoded['settings']);
           final Object? items = decoded['shifts'];
           if (items is List) {
-            _shifts = items.map(WorkShift.fromJson).whereType<WorkShift>().toList();
+            _shifts = _parseShifts(items, _settings);
           }
-          _settings = WorkSettings.fromJson(decoded['settings']);
         }
       } catch (error) {
         debugPrint('工时数据解析失败，按空数据处理：$error');
@@ -79,11 +78,10 @@ class WorkStore extends ChangeNotifier {
 
   Future<String> addShift({
     required DateTime day,
-    required int startMinute,
-    required int endMinute,
-    int breakMinutes = 0,
-    int? hourlyCents,
-    ShiftKind kind = ShiftKind.normal,
+    required int normalMinutes,
+    int overtimeMinutes = 0,
+    int? normalHourlyCents,
+    int? overtimeHourlyCents,
     String note = '',
   }) async {
     final String id = 'w${DateTime.now().microsecondsSinceEpoch}${_seq++ % 1000}';
@@ -91,11 +89,10 @@ class WorkStore extends ChangeNotifier {
       WorkShift(
         id: id,
         day: DateTime(day.year, day.month, day.day),
-        startMinute: startMinute,
-        endMinute: endMinute,
-        breakMinutes: breakMinutes,
-        hourlyCents: hourlyCents ?? _settings.hourlyCents,
-        kind: kind,
+        normalMinutes: normalMinutes,
+        overtimeMinutes: overtimeMinutes,
+        normalHourlyCents: normalHourlyCents ?? _settings.normalHourlyCents,
+        overtimeHourlyCents: overtimeHourlyCents ?? _settings.overtimeHourlyCents,
         note: note,
       ),
     );
@@ -146,12 +143,25 @@ class WorkStore extends ChangeNotifier {
     _shifts = <WorkShift>[];
     _settings = const WorkSettings();
     if (decoded is Map) {
+      _settings = WorkSettings.fromJson(decoded['settings']);
       final Object? items = decoded['shifts'];
       if (items is List) {
-        _shifts = items.map(WorkShift.fromJson).whereType<WorkShift>().toList();
+        _shifts = _parseShifts(items, _settings);
       }
-      _settings = WorkSettings.fromJson(decoded['settings']);
     }
+  }
+
+  List<WorkShift> _parseShifts(List<dynamic> items, WorkSettings settings) {
+    return items
+        .map(
+          (Object? raw) => WorkShift.fromJson(
+            raw,
+            defaultNormalHourlyCents: settings.normalHourlyCents,
+            defaultOvertimeHourlyCents: settings.overtimeHourlyCents,
+          ),
+        )
+        .whereType<WorkShift>()
+        .toList();
   }
 
   Future<void> _save() async {

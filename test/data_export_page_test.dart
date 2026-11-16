@@ -18,7 +18,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('数据导出'), findsOneWidget);
-    expect(find.text('一次导出一个模块'), findsOneWidget);
     for (final String label in <String>['记账', '极简便签', '倒计时与纪念日']) {
       expect(find.text(label), findsOneWidget);
     }

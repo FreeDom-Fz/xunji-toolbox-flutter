@@ -383,7 +383,7 @@ class _MemoPageState extends State<MemoPage> {
   Widget _todoList(AppPalette palette) {
     final List<MemoItem> items = _store.todos;
     if (items.isEmpty) {
-      return const MemoEmpty(text: '还没有待办\n点下方「待办」新建一条，长按可以拖动排序', icon: Icons.checklist_rounded);
+      return const MemoEmpty(text: '还没有待办', icon: Icons.checklist_rounded);
     }
     final List<MemoItem> undone = items.where((MemoItem e) => !e.done).toList();
     final List<MemoItem> done = items.where((MemoItem e) => e.done).toList();
@@ -451,7 +451,7 @@ class _MemoPageState extends State<MemoPage> {
     final List<MemoDayGroup> groups = MemoEngine.group(_filtered, _sort);
     if (groups.isEmpty) {
       return MemoEmpty(
-        text: _range.isAll && _type == null ? '还没有记录\n用下方三个按钮开始写第一条' : '这个范围里没有${_type == null ? '记录' : _type!.label}',
+        text: _range.isAll && _type == null ? '还没有记录' : '这个范围里没有${_type == null ? '记录' : _type!.label}',
         icon: Icons.event_note_rounded,
       );
     }
@@ -512,7 +512,7 @@ class _MemoPageState extends State<MemoPage> {
               children: <Widget>[
                 MemoTopBar(
                   title: '便签',
-                  subtitle: '${_store.activeCount} 条记录 · 本地加密',
+                  subtitle: '${_store.activeCount} 条',
                   actions: <Widget>[
                     MemoIconAction(icon: Icons.calendar_month_rounded, tooltip: '日历', onTap: _openCalendar),
                     MemoIconAction(icon: Icons.restore_from_trash_outlined, tooltip: '回收站', onTap: _openTrash),

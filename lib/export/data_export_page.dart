@@ -69,52 +69,24 @@ class _DataExportPageState extends State<DataExportPage> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '数据导出', subtitle: '四类数据 · 明文文件 · 只在本机生成'),
+            const ModuleTopBar(title: '数据导出'),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
                       children: <Widget>[
-                        _introCard(palette),
-                        const SizedBox(height: 12),
                         for (final DataExportKind kind in DataExportService.kinds) ...<Widget>[
                           _moduleCard(palette, kind),
                           const SizedBox(height: 10),
                         ],
                         const SizedBox(height: 6),
                         _rulesCard(palette),
-                        const SizedBox(height: 16),
-                        Text(
-                          '专注、工时与体重训练这次不纳入：它们还没有稳定的明细字段口径，'
-                          '先做有把握的四类，避免导出来的表格自己都对不上。',
-                          style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                        ),
                       ],
                     ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _introCard(AppPalette palette) {
-    return ModuleCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            '一次导出一个模块',
-            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: palette.textPrimary),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'CSV 给 Excel / WPS 看，JSON 保留完整字段。同一个模块的两种格式任选，'
-            '不用为了导出再把数据录一遍。',
-            style: TextStyle(fontSize: 12, height: 1.6, color: palette.textSecondary),
-          ),
-        ],
       ),
     );
   }
@@ -159,8 +131,6 @@ class _DataExportPageState extends State<DataExportPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(kind.description, style: TextStyle(fontSize: 11.5, height: 1.6, color: palette.textTertiary)),
-          const SizedBox(height: 12),
           Row(
             children: <Widget>[
               for (final DataExportFormat format in DataExportFormat.values) ...<Widget>[
@@ -203,46 +173,7 @@ class _DataExportPageState extends State<DataExportPage> {
   }
 
   Widget _rulesCard(AppPalette palette) {
-    return ModuleCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            '导出前要知道的三件事',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: palette.textPrimary),
-          ),
-          const SizedBox(height: 8),
-          _rule(palette, '1', '文件是明文。导出后谁拿到文件都能直接看，别随手发到公开群里。'),
-          _rule(palette, '2', 'CSV 带 UTF-8 BOM，首行是列名；用 Excel / WPS 双击打开不会乱码。'),
-          _rule(palette, '3', '要加密、要换机整体恢复，请走「备份与迁移」，那条链路才处理口令和图片。'),
-        ],
-      ),
-    );
-  }
-
-  Widget _rule(AppPalette palette, String index, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Container(
-            width: 18,
-            height: 18,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(9)),
-            child: Text(
-              index,
-              style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: palette.brandBlueDark),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(text, style: TextStyle(fontSize: 11.5, height: 1.6, color: palette.textSecondary)),
-          ),
-        ],
-      ),
-    );
+    return Text('导出文件是明文，注意保存与分享范围。', style: TextStyle(fontSize: 11.5, color: palette.textTertiary));
   }
 
   IconData _iconOf(DataExportKind kind) {

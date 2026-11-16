@@ -290,13 +290,6 @@ class _SalaryPageState extends State<SalaryPage> {
                         },
                       ),
                     ],
-                    const SizedBox(height: 18),
-                    Text(
-                      '口径：五险一金个人部分 = 基数 × 比例；个税按累计预扣预缴法，'
-                      '把同样的月薪推到第 N 个月；年终奖对比按发满 12 个月估算。\n'
-                      '各地社保、公积金比例与上下限不同，结果只作估算，实际以工资条和申报为准。',
-                      style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
-                    ),
                   ],
                 ),
               ),

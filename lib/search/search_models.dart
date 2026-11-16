@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 
 /// 全局搜索与今日复盘共用的模型
 ///
-/// 这两个页面是「横切」的：只读八个模块已有的 store，不接管它们的写入，
+/// 这两个页面是「横切」的：只读各模块已有的 store，不接管它们的写入，
 /// 所以这里只有「一条可搜的索引」和「今天的一条流水」两种轻量结构，
 /// 不复制任何模块自己的业务模型。
 
-/// 九个模块（搜索结果的来源标签）
-enum SearchModule { cognition, memo, ledger, focus, work, fit, countdown, calc, mistake }
+/// 十个模块（搜索结果的来源标签）
+enum SearchModule { cognition, memo, ledger, focus, work, fit, checkin, countdown, calc, mistake }
 
 extension SearchModuleX on SearchModule {
   String get label {
@@ -24,6 +24,8 @@ extension SearchModuleX on SearchModule {
         return '工时与工资';
       case SearchModule.fit:
         return '体重与训练';
+      case SearchModule.checkin:
+        return '打卡';
       case SearchModule.countdown:
         return '倒计时与纪念日';
       case SearchModule.calc:
@@ -47,6 +49,8 @@ extension SearchModuleX on SearchModule {
         return Icons.engineering_rounded;
       case SearchModule.fit:
         return Icons.monitor_weight_rounded;
+      case SearchModule.checkin:
+        return Icons.task_alt_rounded;
       case SearchModule.countdown:
         return Icons.event_note_rounded;
       case SearchModule.calc:

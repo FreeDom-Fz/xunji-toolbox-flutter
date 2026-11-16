@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../calc/pages/calc_hub_page.dart';
+import '../checkin/checkin_router.dart';
 import '../countdown/countdown_router.dart';
 import '../fit/fit_router.dart';
 import '../focus/focus_router.dart';
+import '../hash_tool/pages/hash_page.dart';
 import '../ledger/ledger_router.dart';
 import '../memo/memo_router.dart';
 import '../mistake/mistake_router.dart';
 import '../search/search_page.dart';
 import '../theme/app_theme.dart';
+import '../vault/pages/vault_page.dart';
 import '../work/work_router.dart';
 import 'cognition_tree_page.dart';
 
@@ -122,7 +125,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          // 九张入口卡：窄屏或大字号下会撑不下，所以卡片区改为可滚动
+          // 入口卡：窄屏或大字号下会撑不下，所以卡片区改为可滚动
           Expanded(
             child: SingleChildScrollView(
               key: const ValueKey<String>('home_scroll'),
@@ -138,7 +141,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.account_tree_rounded,
                       title: '认知树',
-                      subtitle: '按层级整理你的知识结构',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/cognition'),
@@ -154,11 +156,42 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.calculate_rounded,
                       title: '计算器',
-                      subtitle: '财税 · 贷款 · 换算 · 比价',
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc'),
                           builder: (_) => const CalcHubPage(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 密码保险箱入口
+                  Padding(
+                    key: const ValueKey<String>('home_vault'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _EntryCard(
+                      palette: palette,
+                      icon: Icons.password_rounded,
+                      title: '密码保险箱',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          settings: const RouteSettings(name: '/vault'),
+                          builder: (_) => const VaultPage(),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 哈希计算入口
+                  Padding(
+                    key: const ValueKey<String>('home_hash'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _EntryCard(
+                      palette: palette,
+                      icon: Icons.tag_rounded,
+                      title: '哈希计算',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          settings: const RouteSettings(name: '/hash'),
+                          builder: (_) => const HashPage(),
                         ),
                       ),
                     ),
@@ -170,7 +203,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.receipt_long_rounded,
                       title: '记账',
-                      subtitle: '流水 · 分类 · 统计 · 预算',
                       onTap: () => LedgerRouter.open(context),
                     ),
                   ),
@@ -181,7 +213,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.engineering_rounded,
                       title: '工时与工资',
-                      subtitle: '记班次 · 算工时 · 一键记成一笔收入',
                       onTap: () => WorkRouter.open(context),
                     ),
                   ),
@@ -192,7 +223,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.timer_rounded,
                       title: '学习专注',
-                      subtitle: '番茄计时 · 科目记录 · 连续天数',
                       onTap: () => FocusRouter.open(context),
                     ),
                   ),
@@ -203,7 +233,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.monitor_weight_rounded,
                       title: '体重与训练',
-                      subtitle: '称重趋势 · 动作组数 · 本周容量',
                       onTap: () => FitRouter.open(context),
                     ),
                   ),
@@ -215,7 +244,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.menu_book_rounded,
                       title: '错题本',
-                      subtitle: '拍照录入 · 三天一周 · 遮答案重做',
                       onTap: () => MistakeBookRouter.open(context),
                     ),
                   ),
@@ -226,7 +254,6 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.event_note_rounded,
                       title: '倒计时与纪念日',
-                      subtitle: '还剩几天 · 已过几天 · 农历与提醒',
                       onTap: () => CountdownRouter.open(context),
                     ),
                   ),
@@ -237,8 +264,18 @@ class _HomePageState extends State<HomePage> {
                       palette: palette,
                       icon: Icons.edit_note_rounded,
                       title: '极简便签',
-                      subtitle: '随手记 · 待办 · 日记 · 按日期归档',
                       onTap: () => MemoRouter.open(context),
+                    ),
+                  ),
+                  // 打卡入口
+                  Padding(
+                    key: const ValueKey<String>('home_checkin'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: _EntryCard(
+                      palette: palette,
+                      icon: Icons.task_alt_rounded,
+                      title: '打卡',
+                      onTap: () => CheckInRouter.open(context),
                     ),
                   ),
                 ],
@@ -252,18 +289,11 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _EntryCard extends StatelessWidget {
-  const _EntryCard({
-    required this.palette,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
+  const _EntryCard({required this.palette, required this.icon, required this.title, required this.onTap});
 
   final AppPalette palette;
   final IconData icon;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -280,7 +310,7 @@ class _EntryCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: palette.cardStroke),
@@ -288,23 +318,16 @@ class _EntryCard extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(color: palette.iconTileBg, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(icon, size: 26, color: palette.brandBlueDark),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: palette.iconTileBg, borderRadius: BorderRadius.circular(13)),
+                  child: Icon(icon, size: 24, color: palette.brandBlueDark),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(subtitle, style: TextStyle(fontSize: 12, color: palette.textSecondary)),
-                    ],
+                  child: Text(
+                    title,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                   ),
                 ),
                 Icon(Icons.chevron_right, size: 18, color: palette.textTertiary),

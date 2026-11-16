@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../data/calc_defs.dart';
 import '../data/tax_store.dart';
 import '../models/tax_models.dart';
-import '../rules/tax_rules.dart';
 import '../widgets/tax_result_card.dart';
 import '../widgets/tax_widgets.dart';
 import 'tax_history_page.dart';
@@ -195,39 +194,6 @@ class _TaxCalcPageState extends State<TaxCalcPage> {
                         ),
                       ),
                       ..._buildFieldGroups(palette),
-                      if (_def.tips.isNotEmpty) ...[
-                        TaxSectionHeader(title: '易错点'),
-                        TaxCard(
-                          color: palette.surfaceContainer,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final String tip in _def.tips)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(Icons.lightbulb_outline_rounded, size: 15, color: palette.textTertiary),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          tip,
-                                          style: TextStyle(fontSize: 12.5, height: 1.55, color: palette.textSecondary),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      Text(
-                        '政策口径 ${TaxPolicy.version}（适用 ${TaxPolicy.effectiveFrom} ~ ${TaxPolicy.effectiveTo}）\n${TaxPolicy.disclaimer}',
-                        style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
-                      ),
                     ],
                   ),
                 ),
@@ -348,23 +314,11 @@ class _TaxCalcPageState extends State<TaxCalcPage> {
             padding: EdgeInsets.zero,
           ),
           Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _def.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
-                ),
-                Text(
-                  _def.subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
-                ),
-              ],
+            child: Text(
+              _def.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
           ),
           IconButton(

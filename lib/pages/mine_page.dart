@@ -82,19 +82,7 @@ class _Board extends StatelessWidget {
                 children: [
                   _AppearanceSegments(mode: mode),
                   _Divider(color: scheme.outline),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '选择你喜欢的主题色',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: scheme.onSurface),
-                      ),
-                      const SizedBox(height: 2),
-                      Text('点一下，整页跟着换', style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant)),
-                      const SizedBox(height: 12),
-                      _SeedRow(seed: seed),
-                    ],
-                  ),
+                  _SeedRow(seed: seed),
                 ],
               ),
             ),
@@ -119,19 +107,9 @@ class _Board extends StatelessWidget {
                         ),
                         const SizedBox(width: 11),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                '备份与迁移',
-                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '九个模块 · 口令加密 · 换机一键恢复',
-                                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-                              ),
-                            ],
+                          child: Text(
+                            '备份与迁移',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
                           ),
                         ),
                         Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
@@ -161,19 +139,9 @@ class _Board extends StatelessWidget {
                         ),
                         const SizedBox(width: 11),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                '导出数据',
-                                style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '记账 / 便签 / 倒计时 / 错题本 · CSV 与 JSON',
-                                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-                              ),
-                            ],
+                          child: Text(
+                            '导出数据',
+                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
                           ),
                         ),
                         Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
@@ -197,14 +165,10 @@ class _Board extends StatelessWidget {
                     SnackBar(
                       behavior: SnackBarBehavior.floating,
                       backgroundColor: scheme.surfaceContainerHigh,
-                      content: Text('配色与外观档位已生效，也记在本机了', style: TextStyle(fontSize: 12.5, color: scheme.onSurface)),
+                      content: Text('已保存', style: TextStyle(fontSize: 12.5, color: scheme.onSurface)),
                     ),
                   );
               },
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text('配色和外观档位都会存到本机，下次打开仍然是这一套', style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
             ),
           ],
         ),

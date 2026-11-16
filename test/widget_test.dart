@@ -28,7 +28,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('寻烬工具箱'), findsOneWidget);
-    expect(find.text('按层级整理你的知识结构'), findsOneWidget);
+    expect(find.text('认知树'), findsOneWidget);
     expect(find.text('主页'), findsOneWidget);
     expect(find.text('记录'), findsOneWidget);
     expect(find.text('我的'), findsOneWidget);
@@ -145,7 +145,7 @@ void main() {
   });
 
   testWidgets('首页滚到底再换肤，扩散层不会从顶部起跳', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1800);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

@@ -459,7 +459,6 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
           children: <Widget>[
             ModuleTopBar(
               title: '学习专注',
-              subtitle: '番茄计时 · 科目记录 · 连续天数',
               actions: <Widget>[
                 ModuleBackupButton(onPressed: _openBackup),
                 IconButton(
@@ -525,11 +524,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                         ),
                       ),
                       if (recent.isEmpty)
-                        const ModuleEmpty(
-                          icon: Icons.timer_outlined,
-                          title: '还没有专注记录',
-                          hint: '选一个科目、定好一轮多久，点「开始」就会自动记下来',
-                        )
+                        const ModuleEmpty(icon: Icons.timer_outlined, title: '还没有专注记录', hint: '选科目、定轮次，点开始')
                       else
                         ModuleCard(
                           padding: const EdgeInsets.symmetric(vertical: 4),
