@@ -15,8 +15,9 @@ import '../vault/pages/vault_page.dart';
 import '../work/work_router.dart';
 import 'cognition_tree_page.dart';
 
-/// 主页：置顶标题栏（左软件名 / 右侧留给浮动的主题按钮）+「认知树」入口卡片
+/// 主页：置顶标题栏（左软件名 / 右侧留给浮动的主题按钮）+ 两组入口
 ///
+/// 主线是「记录与回看」，工具组单独放在下方并用小卡降权；模块和路由都不删。
 /// 主题按钮不在这里画：换肤时它必须浮在圆形裁剪层之上，所以由 `MainPage` 摆在
 /// 同一位置（右边距 16、标题栏正中）。这里只留一个 44×44 的空位。
 class HomePage extends StatefulWidget {
@@ -33,7 +34,9 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  late final ScrollController _scroll = ScrollController(initialScrollOffset: widget.homeOffset?.value ?? 0);
+  late final ScrollController _scroll = ScrollController(
+    initialScrollOffset: widget.homeOffset?.value ?? 0,
+  );
   bool _applyingExternal = false;
 
   @override
@@ -65,7 +68,9 @@ class _HomePageState extends State<HomePage> {
     if (source == null || !mounted || !_scroll.hasClients) return;
     final ScrollPosition position = _scroll.position;
     if (!position.hasContentDimensions) return;
-    final double target = source.value.clamp(position.minScrollExtent, position.maxScrollExtent).toDouble();
+    final double target = source.value
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
     if ((position.pixels - target).abs() < 0.5) return;
     _applyingExternal = true;
     _scroll.jumpTo(target);
@@ -116,11 +121,21 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     tooltip: '搜索',
-                    icon: Icon(Icons.search_rounded, size: 21, color: palette.textSecondary),
-                    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                    icon: Icon(
+                      Icons.search_rounded,
+                      size: 21,
+                      color: palette.textSecondary,
+                    ),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
                     padding: EdgeInsets.zero,
                   ),
-                  const SizedBox(width: HomePage.themeButtonSlot, height: HomePage.themeButtonSlot),
+                  const SizedBox(
+                    width: HomePage.themeButtonSlot,
+                    height: HomePage.themeButtonSlot,
+                  ),
                 ],
               ),
             ),
@@ -134,6 +149,11 @@ class _HomePageState extends State<HomePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const _SectionLabel(
+                    key: ValueKey<String>('home_section_record'),
+                    text: '记录与回看',
+                    padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  ),
                   // 认知树入口
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
@@ -145,53 +165,6 @@ class _HomePageState extends State<HomePage> {
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/cognition'),
                           builder: (_) => const CognitionTreePage(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 计算器入口（财税计算是其中的一个分区）
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.calculate_rounded,
-                      title: '计算器',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          settings: const RouteSettings(name: '/calc'),
-                          builder: (_) => const CalcHubPage(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 密码保险箱入口
-                  Padding(
-                    key: const ValueKey<String>('home_vault'),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.password_rounded,
-                      title: '密码保险箱',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          settings: const RouteSettings(name: '/vault'),
-                          builder: (_) => const VaultPage(),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 哈希计算入口
-                  Padding(
-                    key: const ValueKey<String>('home_hash'),
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: _EntryCard(
-                      palette: palette,
-                      icon: Icons.tag_rounded,
-                      title: '哈希计算',
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          settings: const RouteSettings(name: '/hash'),
-                          builder: (_) => const HashPage(),
                         ),
                       ),
                     ),
@@ -278,6 +251,64 @@ class _HomePageState extends State<HomePage> {
                       onTap: () => CheckInRouter.open(context),
                     ),
                   ),
+                  const _SectionLabel(
+                    key: ValueKey<String>('home_section_tools'),
+                    text: '工具',
+                    padding: EdgeInsets.fromLTRB(16, 22, 16, 0),
+                  ),
+                  Padding(
+                    key: const ValueKey<String>('home_tools'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Expanded(
+                          child: _ToolCard(
+                            key: const ValueKey<String>('home_tool_calc'),
+                            palette: palette,
+                            icon: Icons.calculate_rounded,
+                            title: '计算器',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                settings: const RouteSettings(name: '/calc'),
+                                builder: (_) => const CalcHubPage(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _ToolCard(
+                            key: const ValueKey<String>('home_vault'),
+                            palette: palette,
+                            icon: Icons.password_rounded,
+                            title: '密码保险箱',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                settings: const RouteSettings(name: '/vault'),
+                                builder: (_) => const VaultPage(),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _ToolCard(
+                            key: const ValueKey<String>('home_hash'),
+                            palette: palette,
+                            icon: Icons.tag_rounded,
+                            title: '哈希计算',
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                settings: const RouteSettings(name: '/hash'),
+                                builder: (_) => const HashPage(),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -289,7 +320,12 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _EntryCard extends StatelessWidget {
-  const _EntryCard({required this.palette, required this.icon, required this.title, required this.onTap});
+  const _EntryCard({
+    required this.palette,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
 
   final AppPalette palette;
   final IconData icon;
@@ -301,7 +337,13 @@ class _EntryCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x0F111827), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F111827),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Material(
         color: palette.surface,
@@ -320,19 +362,115 @@ class _EntryCard extends StatelessWidget {
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(color: palette.iconTileBg, borderRadius: BorderRadius.circular(13)),
+                  decoration: BoxDecoration(
+                    color: palette.iconTileBg,
+                    borderRadius: BorderRadius.circular(13),
+                  ),
                   child: Icon(icon, size: 24, color: palette.brandBlueDark),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     title,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 18, color: palette.textTertiary),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: palette.textTertiary,
+                ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel({super.key, required this.text, required this.padding});
+
+  final String text;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: padding,
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          color: paletteOf(context).textTertiary,
+        ),
+      ),
+    );
+  }
+}
+
+/// 工具组的小卡：保留入口，但比主记录卡更矮、更轻，不抢主线。
+class _ToolCard extends StatelessWidget {
+  const _ToolCard({
+    super.key,
+    required this.palette,
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final AppPalette palette;
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: palette.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: 92,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: palette.cardStroke),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: palette.iconTileBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 20, color: palette.brandBlueDark),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ],
           ),
         ),
       ),

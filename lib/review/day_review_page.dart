@@ -34,7 +34,7 @@ class DayReviewPage extends StatelessWidget {
           children: <Widget>[
             ModuleTopBar(
               title: '${date.year} 年 ${date.month} 月 ${date.day} 日',
-              subtitle: '$weekday · 当天记录',
+              subtitle: '$weekday · 当天记录 · 全部账本',
             ),
             Expanded(
               child: TodayPage(

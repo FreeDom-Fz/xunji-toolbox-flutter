@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
 import '../fit/data/fit_store.dart';
 import '../focus/data/focus_store.dart';
@@ -19,8 +20,8 @@ import 'search_page.dart';
 
 /// 今日复盘（「记录」Tab）：当天各模块的汇总 + 一条按时间排的流水
 ///
-/// 只读八个 store，不改任何模块的数据；六个 store 都是 ChangeNotifier，
-/// 这里合并监听，录完一笔账回到这一页就能看到。
+/// 只读各模块 store，不改任何模块的数据；这些 store 都是 ChangeNotifier，
+/// 这里合并监听，录完一笔账或打一次卡回到这一页就能看到。
 class TodayPage extends StatefulWidget {
   const TodayPage({
     super.key,
@@ -55,6 +56,7 @@ class _TodayPageState extends State<TodayPage> {
     FitStore.instance,
     CountdownStore.instance,
     MistakeStore.instance,
+    CheckInStore.instance,
   ]);
 
   @override
@@ -285,6 +287,7 @@ class _SummaryCard extends StatelessWidget {
             runSpacing: 6,
             children: <Widget>[
               Text(
+                '全部账本 · '
                 '收入 ${snap.incomeCents == 0 ? '¥0.00' : '¥${_plain(snap.incomeCents)}'} · '
                 '结余 ${netCents == 0 ? '¥0.00' : '${netCents < 0 ? '-' : ''}¥${_plain(netCents.abs())}'}',
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),

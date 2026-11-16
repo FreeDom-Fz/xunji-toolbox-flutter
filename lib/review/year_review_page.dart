@@ -185,7 +185,7 @@ class _YearHero extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '全年记录',
+                    '全年记录 · 全部账本',
                     style: TextStyle(fontSize: 10, color: palette.textTertiary),
                   ),
                 ],

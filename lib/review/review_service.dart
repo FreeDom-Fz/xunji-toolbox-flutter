@@ -28,7 +28,12 @@ class ReviewService {
   ReviewService._();
 
   /// 统计某一年。只保留该年的记录，页面按 12 个月拆开。
-  static YearReview year(int year) {
+  ///
+  /// [now] 只给测试固定“今天”；正式运行时取系统日期。目标日晚于今天的
+  /// 倒计时不计入，避免年汇总把未来计划算成已经发生的记录。
+  static YearReview year(int year, {DateTime? now}) {
+    final DateTime clock = now ?? DateTime.now();
+    final DateTime today = DateTime(clock.year, clock.month, clock.day);
     final Map<String, _DayAccumulator> byDay = <String, _DayAccumulator>{};
 
     // 专注
@@ -111,8 +116,14 @@ class ReviewService {
       a.mistakes++;
     }
 
-    // 倒计时：目标/纪念日当天算一条
-    for (final CountdownEvent e in CountdownStore.instance.allEvents) {
+    // 倒计时：目标/纪念日当天算一条；归档和未来目标都不算
+    for (final CountdownEvent e in CountdownStore.instance.activeEvents) {
+      final DateTime targetDay = DateTime(
+        e.target.year,
+        e.target.month,
+        e.target.day,
+      );
+      if (targetDay.isAfter(today)) continue;
       final _DayAccumulator? a = _at(byDay, e.target, year);
       if (a == null) continue;
       a.records++;

@@ -462,11 +462,11 @@ class SearchService {
       );
     }
 
-    // 记账（当前账本，与记账页同口径）
+    // 记账（全部账本：日回放和年视图都按同一口径汇总）
     final LedgerStore ledger = LedgerStore.instance;
     int expenseCents = 0;
     int incomeCents = 0;
-    for (final LedgerEntry e in ledger.entries) {
+    for (final LedgerEntry e in ledger.allEntries) {
       if (!inDay(e.time)) continue;
       if (e.type == EntryType.expense) expenseCents += e.amountCents;
       if (e.type == EntryType.income) incomeCents += e.amountCents;
@@ -481,8 +481,11 @@ class SearchService {
         TodayEntry(
           module: SearchModule.ledger,
           text: e.note.trim().isEmpty ? (cat?.name ?? kind) : e.note.trim(),
-          meta:
-              '$kind${cat != null && e.note.trim().isNotEmpty ? ' · ${cat.name}' : ''}',
+          meta: <String>[
+            kind,
+            if (cat != null && e.note.trim().isNotEmpty) cat.name,
+            if (ledger.books.length > 1) ledger.bookNameOf(e.bookId),
+          ].join(' · '),
           time: e.time,
           amountText: '$sign${L.money(e.amountCents)}',
           good: e.type == EntryType.income,
