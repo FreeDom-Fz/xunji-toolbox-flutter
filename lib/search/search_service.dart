@@ -33,7 +33,7 @@ class SearchService {
 
   /// 先保证各 store 都已加载，再收集索引
   static Future<List<SearchDoc>> collect() async {
-    await _ensureLoaded();
+    await ensureLoaded();
     final List<SearchDoc> docs = <SearchDoc>[];
 
     _collectCognition(docs);
@@ -49,7 +49,9 @@ class SearchService {
     return docs;
   }
 
-  static Future<void> _ensureLoaded() async {
+  /// 只读页面的统一加载入口：树、便签、账本、专注、工时、健身、打卡、
+  /// 倒计时、错题。重复调用是安全的，内部只补没加载过的。
+  static Future<void> ensureLoaded() async {
     // init 只在真没加载过时调：它内部不清空列表，重复调用会把同一棵树叠两遍
     if (TreeRepository.instance.trees.isEmpty) {
       await TreeRepository.instance.init();
@@ -118,16 +120,26 @@ class SearchService {
     }
   }
 
-  static void _walkTree(TreeItem tree, List<TreeNode> nodes, String path, List<SearchDoc> out) {
+  static void _walkTree(
+    TreeItem tree,
+    List<TreeNode> nodes,
+    String path,
+    List<SearchDoc> out,
+  ) {
     for (final TreeNode node in nodes) {
-      final String title = node.title.trim().isEmpty ? TreeNode.untitled : node.title.trim();
-      final String plain = node.isFolder ? '' : NoteDoc.fromContent(node.content).toPlainText().trim();
+      final String title = node.title.trim().isEmpty
+          ? TreeNode.untitled
+          : node.title.trim();
+      final String plain = node.isFolder
+          ? ''
+          : NoteDoc.fromContent(node.content).toPlainText().trim();
       out.add(
         SearchDoc(
           module: SearchModule.cognition,
           title: title,
           body: plain,
-          meta: '${tree.name}${path.isEmpty ? '' : ' / $path'} · ${node.isFolder ? '文件夹' : '笔记'}',
+          meta:
+              '${tree.name}${path.isEmpty ? '' : ' / $path'} · ${node.isFolder ? '文件夹' : '笔记'}',
           time: DateTime.fromMillisecondsSinceEpoch(node.updatedAt),
           detail: plain,
           entryId: node.id,
@@ -136,7 +148,12 @@ class SearchService {
         ),
       );
       if (node.children.isNotEmpty) {
-        _walkTree(tree, node.children, path.isEmpty ? title : '$path / $title', out);
+        _walkTree(
+          tree,
+          node.children,
+          path.isEmpty ? title : '$path / $title',
+          out,
+        );
       }
     }
   }
@@ -145,13 +162,19 @@ class SearchService {
     for (final MemoItem item in MemoStore.instance.activeItems) {
       final String title = item.displayTitle;
       final String rest = item.remainder;
-      final String status = item.kind == MemoKind.todo ? (item.done ? '已完成' : '未完成') : '';
+      final String status = item.kind == MemoKind.todo
+          ? (item.done ? '已完成' : '未完成')
+          : '';
       out.add(
         SearchDoc(
           module: SearchModule.memo,
           title: title,
           body: item.text,
-          meta: <String>[item.kind.label, if (status.isNotEmpty) status, L.dayShort(item.createdAt)].join(' · '),
+          meta: <String>[
+            item.kind.label,
+            if (status.isNotEmpty) status,
+            L.dayShort(item.createdAt),
+          ].join(' · '),
           time: item.createdAt,
           detail: item.kind == MemoKind.diary && item.title.trim().isNotEmpty
               ? item.text
@@ -182,12 +205,18 @@ class SearchService {
           kind = '转账';
           break;
       }
-      final String sign = e.type == EntryType.income ? '+' : (e.type == EntryType.expense ? '-' : '');
+      final String sign = e.type == EntryType.income
+          ? '+'
+          : (e.type == EntryType.expense ? '-' : '');
       out.add(
         SearchDoc(
           module: SearchModule.ledger,
           title: title,
-          body: <String>[if (cat != null) cat.name, if (e.tags.isNotEmpty) e.tags.join(' '), e.note].join(' '),
+          body: <String>[
+            if (cat != null) cat.name,
+            if (e.tags.isNotEmpty) e.tags.join(' '),
+            e.note,
+          ].join(' '),
           meta:
               '${store.bookNameOf(e.bookId)} · $kind $sign${L.money(e.amountCents)} · '
               '${L.dayShort(e.time)} ${L.time(e.time)}',
@@ -243,7 +272,8 @@ class SearchService {
           module: SearchModule.work,
           title: title,
           body: s.note,
-          meta: '${L.dayShort(s.day)} ${WorkEngine.spanText(s)} · ${L.money(pay)}',
+          meta:
+              '${L.dayShort(s.day)} ${WorkEngine.spanText(s)} · ${L.money(pay)}',
           time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
           detail: <String>[
             '日期：${L.dayLabel(s.day)}',
@@ -293,7 +323,8 @@ class SearchService {
             t.name,
             _setsText(t),
             if (t.minutes > 0) '用时：${t.minutes} 分钟',
-            if (t.weightTenthKg > 0) '单组重量：${_kg(t.weightTenthKg)} · 总容量 ${_kg(t.volumeTenthKg)}',
+            if (t.weightTenthKg > 0)
+              '单组重量：${_kg(t.weightTenthKg)} · 总容量 ${_kg(t.volumeTenthKg)}',
             if (t.note.trim().isNotEmpty) '备注：${t.note.trim()}',
           ].join('\n'),
           entryId: t.id,
@@ -339,10 +370,14 @@ class SearchService {
           module: SearchModule.countdown,
           title: e.title,
           body: <String>[e.note, if (e.archived) '已归档'].join(' '),
-          meta: '$dayText${e.hasTime ? ' ${CountdownEngine.timeText(target)}' : ''}',
+          meta:
+              '$dayText${e.hasTime ? ' ${CountdownEngine.timeText(target)}' : ''}',
           time: target,
           detail: <String>[
-            if (e.mode == CountdownMode.countdown) '目标：$dayText' else '起始：$dayText',
+            if (e.mode == CountdownMode.countdown)
+              '目标：$dayText'
+            else
+              '起始：$dayText',
             if (e.hasTime) '时刻：${CountdownEngine.timeText(target)}',
             if (e.repeating) '重复：每年',
             if (e.archived) '状态：已归档',
@@ -359,12 +394,20 @@ class SearchService {
     final DateTime now = DateTime.now();
     for (final MistakeItem item in MistakeStore.instance.allItems) {
       final String status = MistakeEngine.statusText(item, now);
-      final String title = item.title.trim().isEmpty ? '未命名错题' : item.title.trim();
+      final String title = item.title.trim().isEmpty
+          ? '未命名错题'
+          : item.title.trim();
       out.add(
         SearchDoc(
           module: SearchModule.mistake,
           title: title,
-          body: <String>[item.question, item.answerText, item.note, item.tags.join(' '), item.cause.label].join(' '),
+          body: <String>[
+            item.question,
+            item.answerText,
+            item.note,
+            item.tags.join(' '),
+            item.cause.label,
+          ].join(' '),
           meta: <String>[
             if (item.subject.trim().isNotEmpty) item.subject.trim(),
             if (item.chapter.trim().isNotEmpty) item.chapter.trim(),
@@ -373,13 +416,15 @@ class SearchService {
           ].join(' · '),
           time: item.createdAt,
           detail: <String>[
-            if (item.subject.trim().isNotEmpty || item.chapter.trim().isNotEmpty)
+            if (item.subject.trim().isNotEmpty ||
+                item.chapter.trim().isNotEmpty)
               '归类：${<String>[item.subject.trim(), item.chapter.trim()].where((String e) => e.isNotEmpty).join(' · ')}',
             '错因：${item.cause.label}',
             '状态：$status',
             if (item.tags.isNotEmpty) '标签：${item.tags.join('、')}',
             if (item.question.trim().isNotEmpty) '题干：${item.question.trim()}',
-            if (item.answerText.trim().isNotEmpty) '答案：${item.answerText.trim()}',
+            if (item.answerText.trim().isNotEmpty)
+              '答案：${item.answerText.trim()}',
             if (item.note.trim().isNotEmpty) '复盘：${item.note.trim()}',
             '录入：${L.dayLabel(item.createdAt)} ${L.time(item.createdAt)}',
           ].join('\n'),
@@ -426,13 +471,18 @@ class SearchService {
       if (e.type == EntryType.expense) expenseCents += e.amountCents;
       if (e.type == EntryType.income) incomeCents += e.amountCents;
       final LedgerCategory? cat = ledger.categoryById(e.categoryId);
-      final String kind = e.type == EntryType.income ? '收入' : (e.type == EntryType.expense ? '支出' : '转账');
-      final String sign = e.type == EntryType.income ? '+' : (e.type == EntryType.expense ? '-' : '');
+      final String kind = e.type == EntryType.income
+          ? '收入'
+          : (e.type == EntryType.expense ? '支出' : '转账');
+      final String sign = e.type == EntryType.income
+          ? '+'
+          : (e.type == EntryType.expense ? '-' : '');
       entries.add(
         TodayEntry(
           module: SearchModule.ledger,
           text: e.note.trim().isEmpty ? (cat?.name ?? kind) : e.note.trim(),
-          meta: '$kind${cat != null && e.note.trim().isNotEmpty ? ' · ${cat.name}' : ''}',
+          meta:
+              '$kind${cat != null && e.note.trim().isNotEmpty ? ' · ${cat.name}' : ''}',
           time: e.time,
           amountText: '$sign${L.money(e.amountCents)}',
           good: e.type == EntryType.income,
@@ -452,7 +502,8 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.work,
-          text: '上班 ${WorkEngine.spanText(s)}${s.note.trim().isEmpty ? '' : ' · ${s.note.trim()}'}',
+          text:
+              '上班 ${WorkEngine.spanText(s)}${s.note.trim().isEmpty ? '' : ' · ${s.note.trim()}'}',
           meta: '${s.kindLabel} · ${WorkEngine.durationText(m)}',
           time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
           amountText: L.money(pay),
@@ -466,12 +517,26 @@ class SearchService {
     for (final WeightRecord w in FitStore.instance.weights) {
       if (!inDay(w.day)) continue;
       weightText = _kg(w.tenthKg);
-      entries.add(TodayEntry(module: SearchModule.fit, text: '称重 ${_kg(w.tenthKg)}', meta: w.note.trim(), time: w.day));
+      entries.add(
+        TodayEntry(
+          module: SearchModule.fit,
+          text: '称重 ${_kg(w.tenthKg)}',
+          meta: w.note.trim(),
+          time: w.day,
+        ),
+      );
     }
     for (final WorkoutRecord t in FitStore.instance.workouts) {
       if (!inDay(t.day)) continue;
       workoutSets += t.sets;
-      entries.add(TodayEntry(module: SearchModule.fit, text: t.name, meta: _setsText(t), time: t.day));
+      entries.add(
+        TodayEntry(
+          module: SearchModule.fit,
+          text: t.name,
+          meta: _setsText(t),
+          time: t.day,
+        ),
+      );
     }
 
     // 打卡：当天打了哪几项
@@ -504,10 +569,17 @@ class SearchService {
               good: true,
             ),
           );
-        } else if (!item.done && item.dueAt != null && item.dueAt!.isBefore(end)) {
+        } else if (!item.done &&
+            item.dueAt != null &&
+            item.dueAt!.isBefore(end)) {
           todoOpen++;
           entries.add(
-            TodayEntry(module: SearchModule.memo, text: '待办到期：${item.text.trim()}', meta: '待办', time: item.dueAt),
+            TodayEntry(
+              module: SearchModule.memo,
+              text: '待办到期：${item.text.trim()}',
+              meta: '待办',
+              time: item.dueAt,
+            ),
           );
         }
       }
@@ -523,6 +595,11 @@ class SearchService {
       }
     }
 
+    // 认知树：当天最后修改过的笔记。起点模块不能漏在日回放里。
+    for (final TreeItem tree in TreeRepository.instance.trees) {
+      _walkCognitionEntries(tree, tree.nodes, '', start, end, entries);
+    }
+
     // 错题本：今天录的、今天重做的；到期数按此刻算
     int mistakeAdded = 0;
     int mistakeReviewed = 0;
@@ -534,8 +611,12 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.mistake,
-          text: '录入错题：${item.title.trim().isEmpty ? '未命名错题' : item.title.trim()}',
-          meta: <String>[if (item.subject.trim().isNotEmpty) item.subject.trim(), item.cause.shortLabel].join(' · '),
+          text:
+              '录入错题：${item.title.trim().isEmpty ? '未命名错题' : item.title.trim()}',
+          meta: <String>[
+            if (item.subject.trim().isNotEmpty) item.subject.trim(),
+            item.cause.shortLabel,
+          ].join(' · '),
           time: item.createdAt,
         ),
       );
@@ -548,7 +629,8 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.mistake,
-          text: '重做错题：${item == null || item.title.trim().isEmpty ? '已删除的题' : item.title.trim()}',
+          text:
+              '重做错题：${item == null || item.title.trim().isEmpty ? '已删除的题' : item.title.trim()}',
           meta: log.known ? '会了' : '还错',
           time: log.at,
           good: log.known,
@@ -566,7 +648,12 @@ class SearchService {
           module: SearchModule.countdown,
           text: e.title,
           meta: e.mode == CountdownMode.countdown ? '今天到点' : '今天是纪念日',
-          time: DateTime(start.year, start.month, start.day, e.hasTime ? e.remindHour : 0),
+          time: DateTime(
+            start.year,
+            start.month,
+            start.day,
+            e.hasTime ? e.remindHour : 0,
+          ),
           good: true,
         ),
       );
@@ -598,6 +685,47 @@ class SearchService {
       mistakeKnown: mistakeKnown,
       entries: entries,
     );
+  }
+
+  static void _walkCognitionEntries(
+    TreeItem tree,
+    List<TreeNode> nodes,
+    String path,
+    DateTime start,
+    DateTime end,
+    List<TodayEntry> out,
+  ) {
+    for (final TreeNode node in nodes) {
+      if (!node.isFolder) {
+        final DateTime at = DateTime.fromMillisecondsSinceEpoch(node.updatedAt);
+        if (!at.isBefore(start) && at.isBefore(end)) {
+          final String title = node.title.trim().isEmpty
+              ? TreeNode.untitled
+              : node.title.trim();
+          out.add(
+            TodayEntry(
+              module: SearchModule.cognition,
+              text: '笔记：$title',
+              meta: '${tree.name}${path.isEmpty ? '' : ' / $path'} · 笔记',
+              time: at,
+            ),
+          );
+        }
+      }
+      if (node.children.isNotEmpty) {
+        final String title = node.title.trim().isEmpty
+            ? TreeNode.untitled
+            : node.title.trim();
+        _walkCognitionEntries(
+          tree,
+          node.children,
+          path.isEmpty ? title : '$path / $title',
+          start,
+          end,
+          out,
+        );
+      }
+    }
   }
 
   static String _kg(int tenthKg) => '${(tenthKg / 10).toStringAsFixed(1)} kg';

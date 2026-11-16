@@ -6,7 +6,11 @@ import '../focus/data/focus_store.dart';
 import '../ledger/data/ledger_store.dart';
 import '../memo/data/memo_store.dart';
 import '../mistake/data/mistake_store.dart';
+import '../review/review_models.dart';
+import '../review/review_service.dart';
+import '../review/year_review_page.dart';
 import '../theme/app_theme.dart';
+import '../widgets/module_ui.dart';
 import '../work/data/work_store.dart';
 import '../work/engine/work_engine.dart';
 import 'search_models.dart';
@@ -18,10 +22,25 @@ import 'search_page.dart';
 /// 只读八个 store，不改任何模块的数据；六个 store 都是 ChangeNotifier，
 /// 这里合并监听，录完一笔账回到这一页就能看到。
 class TodayPage extends StatefulWidget {
-  const TodayPage({super.key, this.day});
+  const TodayPage({
+    super.key,
+    this.day,
+    this.showHeader = true,
+    this.showYearCard = true,
+    this.bottomPadding = 100,
+  });
 
   /// 测试用固定日期；正式运行时取系统当天
   final DateTime? day;
+
+  /// 独立日复盘页复用时关掉顶部标题，改由外层返回栏承担
+  final bool showHeader;
+
+  /// 历史某天不需要再显示「查看全年」
+  final bool showYearCard;
+
+  /// 今日 Tab 要给底部导航留空间；独立页只需要普通底距
+  final double bottomPadding;
 
   @override
   State<TodayPage> createState() => _TodayPageState();
@@ -51,13 +70,7 @@ class _TodayPageState extends State<TodayPage> {
 
   Future<void> _ensureLoaded() async {
     // Tab 是常驻的：冷启动时各 store 可能还没被别的入口拉起来，这里补一次
-    if (!MemoStore.instance.loaded) await MemoStore.instance.load();
-    if (!LedgerStore.instance.loaded) await LedgerStore.instance.load();
-    if (!FocusStore.instance.loaded) await FocusStore.instance.load();
-    if (!WorkStore.instance.loaded) await WorkStore.instance.load();
-    if (!FitStore.instance.loaded) await FitStore.instance.load();
-    if (!CountdownStore.instance.loaded) await CountdownStore.instance.load();
-    if (!MistakeStore.instance.loaded) await MistakeStore.instance.load();
+    await SearchService.ensureLoaded();
     if (mounted) setState(() {});
   }
 
@@ -72,71 +85,110 @@ class _TodayPageState extends State<TodayPage> {
     final AppPalette palette = paletteOf(context);
     final TodaySnapshot snap = SearchService.today(day: widget.day);
     final DateTime day = snap.day;
+    final YearReview? yearReview = widget.showYearCard
+        ? ReviewService.year(DateTime.now().year)
+        : null;
 
     return SafeArea(
       bottom: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: SizedBox(
-              height: 52,
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          '今天',
-                          style: TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                            color: palette.textPrimary,
+          if (widget.showHeader)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: SizedBox(
+                height: 52,
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            '今天',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                              color: palette.textPrimary,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '${day.month} 月 ${day.day} 日',
-                          style: TextStyle(fontSize: 11, color: palette.textTertiary),
-                        ),
-                      ],
+                          Text(
+                            '${day.month} 月 ${day.day} 日',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: palette.textTertiary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    key: const ValueKey<String>('today_search'),
-                    onPressed: () => _openSearch(context),
-                    tooltip: '全局搜索',
-                    icon: Icon(Icons.search_rounded, size: 20, color: palette.textSecondary),
-                    constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-                    padding: EdgeInsets.zero,
-                  ),
-                ],
+                    IconButton(
+                      key: const ValueKey<String>('today_search'),
+                      onPressed: () => _openSearch(context),
+                      tooltip: '全局搜索',
+                      icon: Icon(
+                        Icons.search_rounded,
+                        size: 20,
+                        color: palette.textSecondary,
+                      ),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                widget.showHeader ? 4 : 0,
+                16,
+                widget.bottomPadding,
+              ),
               children: <Widget>[
                 _SummaryCard(snap: snap),
+                if (yearReview != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  _YearReviewCard(review: yearReview),
+                ],
                 const SizedBox(height: 14),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                   child: Row(
                     children: <Widget>[
                       Text(
-                        '今天的流水',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textSecondary),
+                        widget.day == null ? '今天的流水' : '当天流水',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textSecondary,
+                        ),
                       ),
                       const Spacer(),
-                      Text('${snap.entries.length} 条', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                      Text(
+                        '${snap.entries.length} 条',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: palette.textTertiary,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                if (snap.entries.isEmpty) _EmptyToday(palette: palette) else _Timeline(entries: snap.entries),
+                if (snap.entries.isEmpty)
+                  _EmptyToday(
+                    palette: palette,
+                    title: widget.day == null ? '今天还没有记录' : '这一天还没有记录',
+                  )
+                else
+                  _Timeline(entries: snap.entries),
               ],
             ),
           ),
@@ -171,7 +223,13 @@ class _SummaryCard extends StatelessWidget {
         color: palette.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: palette.cardStroke),
-        boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x0F111827), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0F111827),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,14 +237,20 @@ class _SummaryCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Expanded(
-                child: _Metric(icon: Icons.timer_rounded, label: '专注', value: _focusText(snap.focusMinutes)),
+                child: _Metric(
+                  icon: Icons.timer_rounded,
+                  label: '专注',
+                  value: _focusText(snap.focusMinutes),
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _Metric(
                   icon: Icons.receipt_long_rounded,
                   label: '支出',
-                  value: snap.expenseCents == 0 ? '¥0.00' : '¥${_plain(snap.expenseCents)}',
+                  value: snap.expenseCents == 0
+                      ? '¥0.00'
+                      : '¥${_plain(snap.expenseCents)}',
                 ),
               ),
             ],
@@ -198,12 +262,18 @@ class _SummaryCard extends StatelessWidget {
                 child: _Metric(
                   icon: Icons.engineering_rounded,
                   label: '工时',
-                  value: snap.workMinutes == 0 ? '0 小时' : WorkEngine.durationText(snap.workMinutes),
+                  value: snap.workMinutes == 0
+                      ? '0 小时'
+                      : WorkEngine.durationText(snap.workMinutes),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _Metric(icon: Icons.monitor_weight_rounded, label: '训练', value: '${snap.workoutSets} 组'),
+                child: _Metric(
+                  icon: Icons.monitor_weight_rounded,
+                  label: '训练',
+                  value: '${snap.workoutSets} 组',
+                ),
               ),
             ],
           ),
@@ -225,7 +295,10 @@ class _SummaryCard extends StatelessWidget {
                   style: TextStyle(fontSize: 12, color: palette.textSecondary),
                 ),
               if (snap.weightText.isNotEmpty)
-                Text('体重 ${snap.weightText}', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                Text(
+                  '体重 ${snap.weightText}',
+                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                ),
               if (snap.todoDone > 0 || snap.todoOpen > 0)
                 Text(
                   '待办 完成 ${snap.todoDone} · 未完成 ${snap.todoOpen}',
@@ -233,7 +306,9 @@ class _SummaryCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (snap.mistakeAdded > 0 || snap.mistakeDue > 0 || snap.mistakeReviewed > 0) ...<Widget>[
+          if (snap.mistakeAdded > 0 ||
+              snap.mistakeDue > 0 ||
+              snap.mistakeReviewed > 0) ...<Widget>[
             const SizedBox(height: 6),
             Text(
               '错题 新录 ${snap.mistakeAdded} · 待重做 ${snap.mistakeDue} · '
@@ -261,6 +336,76 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
+class _YearReviewCard extends StatelessWidget {
+  const _YearReviewCard({required this.review});
+
+  final YearReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return ModuleCard(
+      key: const ValueKey<String>('today_year_review'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/year-review'),
+            builder: (_) => YearReviewPage(initialYear: review.year),
+          ),
+        );
+      },
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: palette.iconTileBg,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(
+              Icons.calendar_month_rounded,
+              size: 20,
+              color: palette.brandBlueDark,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '${review.year} 年',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  review.activeDays == 0
+                      ? '还没有记录，点开看看这一年'
+                      : '已记录 ${review.activeDays} 天 · ${review.records} 条',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            size: 20,
+            color: palette.textTertiary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _Metric extends StatelessWidget {
   const _Metric({required this.icon, required this.label, required this.value});
 
@@ -273,7 +418,10 @@ class _Metric extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: palette.surfaceContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: Row(
         children: <Widget>[
           Icon(icon, size: 15, color: palette.brandBlueDark),
@@ -286,9 +434,16 @@ class _Metric extends StatelessWidget {
                   value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
                 ),
-                Text(label, style: TextStyle(fontSize: 10, color: palette.textTertiary)),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 10, color: palette.textTertiary),
+                ),
               ],
             ),
           ),
@@ -315,7 +470,13 @@ class _Timeline extends StatelessWidget {
       child: Column(
         children: <Widget>[
           for (int i = 0; i < entries.length; i++) ...<Widget>[
-            if (i > 0) Divider(height: 1, indent: 56, endIndent: 14, color: palette.cardStroke),
+            if (i > 0)
+              Divider(
+                height: 1,
+                indent: 56,
+                endIndent: 14,
+                color: palette.cardStroke,
+              ),
             _TimelineRow(entry: entries[i]),
           ],
         ],
@@ -340,8 +501,15 @@ class _TimelineRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        onTap: () =>
-            showHitSheet(context, SearchDoc(module: entry.module, title: entry.text, body: entry.meta, meta: timeText)),
+        onTap: () => showHitSheet(
+          context,
+          SearchDoc(
+            module: entry.module,
+            title: entry.text,
+            body: entry.meta,
+            meta: timeText,
+          ),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
           child: Row(
@@ -349,13 +517,23 @@ class _TimelineRow extends StatelessWidget {
             children: <Widget>[
               SizedBox(
                 width: 34,
-                child: Text(timeText, style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                child: Text(
+                  timeText,
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               ),
               Container(
                 width: 26,
                 height: 26,
-                decoration: BoxDecoration(color: palette.iconTileBg, borderRadius: BorderRadius.circular(8)),
-                child: Icon(entry.module.icon, size: 15, color: palette.brandBlueDark),
+                decoration: BoxDecoration(
+                  color: palette.iconTileBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  entry.module.icon,
+                  size: 15,
+                  color: palette.brandBlueDark,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -369,7 +547,9 @@ class _TimelineRow extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: entry.good ? const Color(0xFF25A26B) : palette.textPrimary,
+                        color: entry.good
+                            ? const Color(0xFF25A26B)
+                            : palette.textPrimary,
                       ),
                     ),
                     if (entry.meta.trim().isNotEmpty)
@@ -379,7 +559,10 @@ class _TimelineRow extends StatelessWidget {
                           entry.meta,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: palette.textTertiary,
+                          ),
                         ),
                       ),
                   ],
@@ -390,7 +573,11 @@ class _TimelineRow extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8, top: 1),
                   child: Text(
                     entry.amountText,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textSecondary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textSecondary,
+                    ),
                   ),
                 ),
             ],
@@ -402,9 +589,10 @@ class _TimelineRow extends StatelessWidget {
 }
 
 class _EmptyToday extends StatelessWidget {
-  const _EmptyToday({required this.palette});
+  const _EmptyToday({required this.palette, required this.title});
 
   final AppPalette palette;
+  final String title;
 
   @override
   Widget build(BuildContext context) {
@@ -417,11 +605,19 @@ class _EmptyToday extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          Icon(Icons.wb_sunny_outlined, size: 36, color: palette.textTertiary.withValues(alpha: 0.6)),
+          Icon(
+            Icons.wb_sunny_outlined,
+            size: 36,
+            color: palette.textTertiary.withValues(alpha: 0.6),
+          ),
           const SizedBox(height: 10),
           Text(
-            '今天还没有记录',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: palette.textPrimary,
+            ),
           ),
         ],
       ),
