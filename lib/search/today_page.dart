@@ -12,7 +12,6 @@ import '../review/review_service.dart';
 import '../review/year_review_page.dart';
 import '../theme/app_theme.dart';
 import '../work/data/work_store.dart';
-import '../work/engine/work_engine.dart';
 import 'search_models.dart';
 import 'search_page.dart';
 import 'search_service.dart';
@@ -276,8 +275,9 @@ bool _sameGroupDay(DateTime? a, DateTime? b) {
   return _sameDay(a, b);
 }
 
-/// 一天里只要有一项值得看的数，就给汇总；全是 0 时把首屏让给时间线/空态。
+/// 区间里只要有一条记录就给概览；完全没有数据时把首屏让给空态。
 bool _hasSummary(TodaySnapshot snap) =>
+    snap.entries.isNotEmpty ||
     snap.focusMinutes > 0 ||
     snap.expenseCents > 0 ||
     snap.incomeCents > 0 ||
@@ -287,6 +287,26 @@ bool _hasSummary(TodaySnapshot snap) =>
     snap.mistakeAdded > 0 ||
     snap.mistakeReviewed > 0 ||
     snap.weightText.isNotEmpty;
+
+/// 有记录的日期数：周/月复盘里用来判断“这个区间真正写了几天”。
+int _activeDayCount(List<TodayEntry> entries) {
+  final Set<int> days = <int>{};
+  for (final TodayEntry entry in entries) {
+    final DateTime? time = entry.time;
+    if (time == null) continue;
+    days.add(time.year * 10000 + time.month * 100 + time.day);
+  }
+  if (days.isEmpty && entries.isNotEmpty) return 1;
+  return days.length;
+}
+
+Color _positiveColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFF62D6A4)
+    : const Color(0xFF178A56);
+
+Color _warningColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFF0B45A)
+    : const Color(0xFFA96600);
 
 const List<String> _weekdays = <String>[
   '周一',
@@ -344,7 +364,10 @@ class _RecordHeader extends StatelessWidget {
                     key: const ValueKey<String>('today_date_label'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: palette.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -432,7 +455,19 @@ class _SummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final Brightness brightness = Theme.of(context).brightness;
     final int netCents = snap.incomeCents - snap.expenseCents;
+    final int activeDays = _activeDayCount(snap.entries);
+    final int focusCount = snap.entries
+        .where((TodayEntry e) => e.module == SearchModule.focus)
+        .length;
+    final bool hasMoney = snap.expenseCents > 0 || snap.incomeCents > 0;
+    final Color positive = _positiveColor(brightness);
+    final Color warning = _warningColor(brightness);
+    final Color todoTone = snap.todoDone > 0
+        ? positive
+        : (snap.todoOpen > 0 ? warning : palette.textSecondary);
+    final Color netTone = netCents > 0 ? positive : palette.textPrimary;
 
     return Container(
       key: const ValueKey<String>('today_summary'),
@@ -442,111 +477,101 @@ class _SummaryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Wrap(
-            spacing: 18,
-            runSpacing: 8,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              if (snap.focusMinutes > 0)
-                _InlineMetric(
+              Expanded(
+                child: _SummaryMetric(
+                  key: const ValueKey<String>('today_summary_records'),
+                  icon: Icons.notes_rounded,
+                  tone: palette.brandBlueDark,
+                  label: '记录',
+                  value: '${snap.entries.length} 条',
+                  detail: '$activeDays 天有记录',
+                ),
+              ),
+              _MetricDivider(color: palette.cardStroke),
+              Expanded(
+                child: _SummaryMetric(
+                  key: const ValueKey<String>('today_summary_focus'),
                   icon: Icons.timer_rounded,
-                  value: _focusText(snap.focusMinutes),
+                  tone: palette.brandBlueDark,
                   label: '专注',
+                  value: _focusText(snap.focusMinutes),
+                  detail: '$focusCount 次',
                 ),
-              if (snap.expenseCents > 0)
-                _InlineMetric(
-                  icon: Icons.receipt_long_rounded,
-                  value: '¥${_plain(snap.expenseCents)}',
-                  label: '支出',
-                ),
-              if (snap.workMinutes > 0)
-                _InlineMetric(
-                  icon: Icons.engineering_rounded,
-                  value: WorkEngine.durationText(snap.workMinutes),
-                  label: '工时',
-                ),
-              if (snap.workoutSets > 0)
-                _InlineMetric(
-                  icon: Icons.fitness_center_rounded,
-                  value: '${snap.workoutSets} 组',
-                  label: '训练',
-                ),
+              ),
             ],
           ),
-          if (_hasExtra(snap)) ...<Widget>[
-            const SizedBox(height: 9),
-            Wrap(
-              spacing: 14,
-              runSpacing: 5,
-              children: <Widget>[
-                if (snap.incomeCents > 0)
-                  Text(
-                    '收入 ¥${_plain(snap.incomeCents)}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                if (snap.incomeCents > 0 && snap.expenseCents > 0)
-                  Text(
-                    '结余 ${netCents < 0 ? '-' : ''}¥${_plain(netCents.abs())}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                if (snap.workPayCents > 0)
-                  Text(
-                    '工钱 ¥${_plain(snap.workPayCents)}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                if (snap.weightText.isNotEmpty)
-                  Text(
-                    '体重 ${snap.weightText}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                if (snap.todoDone > 0 || snap.todoOpen > 0)
-                  Text(
-                    '待办 ${snap.todoDone}/${snap.todoDone + snap.todoOpen}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                if (snap.mistakeAdded > 0 ||
-                    snap.mistakeDue > 0 ||
-                    snap.mistakeReviewed > 0)
-                  Text(
-                    '错题 新 ${snap.mistakeAdded} · 待 ${snap.mistakeDue} · 重做 ${snap.mistakeReviewed}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Divider(height: 1, color: palette.cardStroke),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: _SummaryMetric(
+                  key: const ValueKey<String>('today_summary_todo'),
+                  icon: Icons.checklist_rounded,
+                  tone: todoTone,
+                  label: '待办完成',
+                  value: '${snap.todoDone} 项',
+                  detail: '待处理 ${snap.todoOpen} 项',
+                ),
+              ),
+              _MetricDivider(color: palette.cardStroke),
+              Expanded(
+                child: _SummaryMetric(
+                  key: const ValueKey<String>('today_summary_balance'),
+                  icon: Icons.account_balance_wallet_rounded,
+                  tone: hasMoney ? netTone : palette.textSecondary,
+                  label: '结余',
+                  value: hasMoney ? _netText(netCents) : '—',
+                  detail: hasMoney ? '' : '暂无收支',
+                  detailWidget: hasMoney
+                      ? Text.rich(
+                          TextSpan(
+                            children: <InlineSpan>[
+                              if (snap.incomeCents > 0)
+                                TextSpan(
+                                  text: '收 ¥${_plain(snap.incomeCents)}',
+                                  style: TextStyle(color: positive),
+                                ),
+                              if (snap.incomeCents > 0 && snap.expenseCents > 0)
+                                TextSpan(
+                                  text: ' · ',
+                                  style: TextStyle(
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                              if (snap.expenseCents > 0)
+                                TextSpan(
+                                  text: '支 ¥${_plain(snap.expenseCents)}',
+                                  style: TextStyle(
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  static bool _hasExtra(TodaySnapshot snap) =>
-      snap.incomeCents > 0 ||
-      snap.workPayCents > 0 ||
-      snap.weightText.isNotEmpty ||
-      snap.todoDone > 0 ||
-      snap.todoOpen > 0 ||
-      snap.mistakeAdded > 0 ||
-      snap.mistakeDue > 0 ||
-      snap.mistakeReviewed > 0;
+  static String _netText(int cents) {
+    if (cents == 0) return '¥0.00';
+    return '${cents > 0 ? '+' : '-'}¥${_plain(cents.abs())}';
+  }
 
   static String _focusText(int minutes) {
     if (minutes <= 0) return '0 分钟';
@@ -563,37 +588,106 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _InlineMetric extends StatelessWidget {
-  const _InlineMetric({
+class _MetricDivider extends StatelessWidget {
+  const _MetricDivider({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 48,
+      margin: const EdgeInsets.symmetric(horizontal: 12),
+      color: color,
+    );
+  }
+}
+
+class _SummaryMetric extends StatelessWidget {
+  const _SummaryMetric({
+    super.key,
     required this.icon,
-    required this.value,
+    required this.tone,
     required this.label,
+    required this.value,
+    this.detail = '',
+    this.detailWidget,
   });
 
   final IconData icon;
-  final String value;
+  final Color tone;
   final String label;
+  final String value;
+  final String detail;
+  final Widget? detailWidget;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
     return Row(
-      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Icon(icon, size: 15, color: palette.brandBlueDark),
-        const SizedBox(width: 5),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: palette.textPrimary,
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: tone.withValues(
+              alpha: dark ? 0.16 : (palette.mono ? 0.10 : 0.09),
+            ),
+            borderRadius: BorderRadius.circular(9),
           ),
+          child: Icon(icon, size: 16, color: tone),
         ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: TextStyle(fontSize: 11, color: palette.textTertiary),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
+                  color: palette.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: tone,
+                ),
+              ),
+              const SizedBox(height: 2),
+              if (detailWidget != null)
+                DefaultTextStyle.merge(
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    color: palette.textSecondary,
+                  ),
+                  child: detailWidget!,
+                )
+              else
+                Text(
+                  detail,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    color: palette.textSecondary,
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -620,16 +714,16 @@ class _YearLink extends StatelessWidget {
         key: const ValueKey<String>('today_year_review'),
         onPressed: onTap,
         style: TextButton.styleFrom(
-          foregroundColor: palette.textTertiary,
+          foregroundColor: palette.textSecondary,
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           minimumSize: const Size(0, 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
         ),
         icon: Icon(
           Icons.calendar_month_rounded,
-          size: 15,
-          color: palette.textTertiary,
+          size: 16,
+          color: palette.textSecondary,
         ),
         label: Text(
           activeDays == 0
@@ -656,15 +750,15 @@ class _SectionHead extends StatelessWidget {
           Text(
             '时间线',
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: palette.textSecondary,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
             ),
           ),
           const Spacer(),
           Text(
             '$count 条',
-            style: TextStyle(fontSize: 11, color: palette.textTertiary),
+            style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
         ],
       ),
@@ -679,11 +773,24 @@ class _Timeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return _EntryCard(entries: entries);
+  }
+}
+
+/// 一天内的流水卡：日视图与周/月分组共用，保证行高、圆角和分隔线一致。
+class _EntryCard extends StatelessWidget {
+  const _EntryCard({required this.entries});
+
+  final List<TodayEntry> entries;
+
+  @override
+  Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: palette.cardStroke),
       ),
       child: Column(
@@ -692,7 +799,7 @@ class _Timeline extends StatelessWidget {
             if (i > 0)
               Divider(
                 height: 1,
-                indent: 56,
+                indent: 58,
                 endIndent: 14,
                 color: palette.cardStroke,
               ),
@@ -719,7 +826,6 @@ class _PeriodTimeline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
     final List<_PeriodGroup> groups = <_PeriodGroup>[];
     for (final TodayEntry entry in entries) {
       final DateTime? time = entry.time;
@@ -733,61 +839,68 @@ class _PeriodTimeline extends StatelessWidget {
     }
 
     final DateTime now = DateTime.now();
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.cardStroke),
-      ),
-      child: Column(
-        children: <Widget>[
-          for (int g = 0; g < groups.length; g++) ...<Widget>[
-            if (g > 0)
-              Divider(
-                height: 1,
-                indent: 14,
-                endIndent: 14,
-                color: palette.cardStroke,
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 5),
-              child: Row(
-                children: <Widget>[
-                  Text(
-                    groups[g].day == null
-                        ? '未标日期'
-                        : _dateLabel(
-                            groups[g].day!,
-                            _sameDay(groups[g].day!, now),
-                          ),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${groups[g].entries.length} 条',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: palette.textTertiary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            for (int i = 0; i < groups[g].entries.length; i++) ...<Widget>[
-              if (i > 0)
-                Divider(
-                  height: 1,
-                  indent: 56,
-                  endIndent: 14,
-                  color: palette.cardStroke,
+    return Column(
+      children: <Widget>[
+        for (int g = 0; g < groups.length; g++)
+          Padding(
+            padding: EdgeInsets.only(top: g == 0 ? 0 : 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _DayHeader(
+                  label: groups[g].day == null
+                      ? '未标日期'
+                      : _dateLabel(
+                          groups[g].day!,
+                          _sameDay(groups[g].day!, now),
+                        ),
+                  count: groups[g].entries.length,
                 ),
-              _TimelineRow(entry: groups[g].entries[i]),
-            ],
-          ],
+                const SizedBox(height: 7),
+                _EntryCard(entries: groups[g].entries),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _DayHeader extends StatelessWidget {
+  const _DayHeader({required this.label, required this.count});
+
+  final String label;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 3,
+            height: 14,
+            decoration: BoxDecoration(
+              color: palette.brandBlueDark,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            '$count 条',
+            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+          ),
         ],
       ),
     );
@@ -802,10 +915,17 @@ class _TimelineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final Brightness brightness = Theme.of(context).brightness;
     final DateTime? time = entry.time;
-    final String timeText = time == null
-        ? ''
-        : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    final String timeText = entry.allDay
+        ? '全天'
+        : (time == null
+              ? ''
+              : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}');
+    final _EntryVisual visual = _visualOf(context, entry);
+    final Color amountColor = entry.good
+        ? _positiveColor(brightness)
+        : palette.textPrimary;
 
     return Material(
       type: MaterialType.transparency,
@@ -825,24 +945,28 @@ class _TimelineRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               SizedBox(
-                width: 34,
+                width: 38,
                 child: Text(
                   timeText,
-                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.3,
+                    color: palette.textSecondary,
+                  ),
                 ),
               ),
               Container(
-                width: 26,
-                height: 26,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
-                  color: palette.iconTileBg,
-                  borderRadius: BorderRadius.circular(8),
+                  color: visual.tone.withValues(
+                    alpha: brightness == Brightness.dark
+                        ? 0.16
+                        : (palette.mono ? 0.10 : 0.09),
+                  ),
+                  borderRadius: BorderRadius.circular(9),
                 ),
-                child: Icon(
-                  entry.module.icon,
-                  size: 15,
-                  color: palette.brandBlueDark,
-                ),
+                child: Icon(visual.icon, size: 17, color: visual.tone),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -854,25 +978,23 @@ class _TimelineRow extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: entry.good
-                            ? (palette.mono
-                                  ? palette.textPrimary
-                                  : const Color(0xFF25A26B))
-                            : palette.textPrimary,
+                        height: 1.32,
+                        color: palette.textPrimary,
                       ),
                     ),
                     if (entry.meta.trim().isNotEmpty)
                       Padding(
-                        padding: const EdgeInsets.only(top: 2),
+                        padding: const EdgeInsets.only(top: 3),
                         child: Text(
                           entry.meta,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11,
-                            color: palette.textTertiary,
+                            fontSize: 12,
+                            height: 1.35,
+                            color: palette.textSecondary,
                           ),
                         ),
                       ),
@@ -884,10 +1006,12 @@ class _TimelineRow extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8, top: 1),
                   child: Text(
                     entry.amountText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: palette.textSecondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: amountColor,
                     ),
                   ),
                 ),
@@ -897,6 +1021,39 @@ class _TimelineRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _EntryVisual {
+  const _EntryVisual(this.icon, this.tone);
+
+  final IconData icon;
+  final Color tone;
+}
+
+_EntryVisual _visualOf(BuildContext context, TodayEntry entry) {
+  final AppPalette palette = paletteOf(context);
+  final Brightness brightness = Theme.of(context).brightness;
+  final IconData icon = entry.icon ?? entry.module.icon;
+  final Color positive = _positiveColor(brightness);
+  final Color warning = _warningColor(brightness);
+  final Color tone;
+
+  if (entry.module == SearchModule.ledger && entry.amountText.isNotEmpty) {
+    tone = entry.good ? positive : palette.textSecondary;
+  } else if (entry.good) {
+    tone = positive;
+  } else if (entry.module == SearchModule.memo && entry.meta.contains('未完成')) {
+    tone = warning;
+  } else if (entry.module == SearchModule.mistake &&
+      entry.meta.contains('还错')) {
+    tone = palette.danger;
+  } else if (entry.module == SearchModule.countdown) {
+    tone = warning;
+  } else {
+    tone = palette.brandBlueDark;
+  }
+
+  return _EntryVisual(icon, tone);
 }
 
 class _EmptyToday extends StatelessWidget {
@@ -933,7 +1090,7 @@ class _EmptyToday extends StatelessWidget {
           Text(
             isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11, color: palette.textTertiary),
+            style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
         ],
       ),

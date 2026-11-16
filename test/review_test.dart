@@ -163,7 +163,7 @@ void main() {
       final TodaySnapshot snap = SearchService.today(
         day: DateTime(2026, 11, 15),
       );
-      expect(snap.entries.any((TodayEntry e) => e.text == '笔记：年视图笔记'), isTrue);
+      expect(snap.entries.any((TodayEntry e) => e.text == '年视图笔记'), isTrue);
       expect(
         snap.entries.any((TodayEntry e) => e.meta.contains('认知树')),
         isTrue,
@@ -184,6 +184,11 @@ void main() {
       await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('today_year_review')),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(
         find.byKey(const ValueKey<String>('today_year_review')),
         findsOneWidget,

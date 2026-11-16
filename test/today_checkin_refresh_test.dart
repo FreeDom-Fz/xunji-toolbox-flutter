@@ -45,12 +45,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('还没有记录，点开看看这一年'), findsOneWidget);
-    expect(find.textContaining('打卡：晨读'), findsNothing);
+    expect(find.text('晨读'), findsNothing);
 
     await checkins.toggleDay(habit!.id, now);
     await tester.pump();
 
     expect(find.textContaining('已记录 1 天'), findsOneWidget);
-    expect(find.textContaining('打卡：晨读'), findsWidgets);
+    expect(find.text('晨读'), findsWidgets);
+    expect(find.textContaining('打卡 · 当天'), findsOneWidget);
   });
 }

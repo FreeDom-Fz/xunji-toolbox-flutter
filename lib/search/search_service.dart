@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../checkin/data/checkin_store.dart';
 import '../checkin/engine/checkin_engine.dart';
 import '../checkin/models/checkin_models.dart';
@@ -457,10 +459,14 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.focus,
-          text: '专注 ${s.minutes} 分钟 · ${focusSubjectLabel(s.subject)}',
-          meta: s.note.trim(),
+          text: focusSubjectLabel(s.subject),
+          meta: <String>[
+            '专注',
+            if (s.note.trim().isNotEmpty) s.note.trim(),
+          ].join(' · '),
           time: s.startedAt,
           amountText: '${s.minutes} 分钟',
+          icon: Icons.timer_rounded,
         ),
       );
     }
@@ -492,6 +498,11 @@ class SearchService {
           time: e.time,
           amountText: '$sign${L.money(e.amountCents)}',
           good: e.type == EntryType.income,
+          icon: e.type == EntryType.income
+              ? Icons.payments_rounded
+              : (e.type == EntryType.expense
+                    ? Icons.receipt_long_rounded
+                    : Icons.swap_horiz_rounded),
         ),
       );
     }
@@ -508,11 +519,12 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.work,
-          text:
-              '上班 ${WorkEngine.spanText(s)}${s.note.trim().isEmpty ? '' : ' · ${s.note.trim()}'}',
-          meta: '${s.kindLabel} · ${WorkEngine.durationText(m)}',
+          text: s.note.trim().isEmpty ? '上班' : '上班 · ${s.note.trim()}',
+          meta: WorkEngine.spanText(s).replaceAll(' + ', ' · '),
           time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
           amountText: L.money(pay),
+          icon: Icons.badge_rounded,
+          allDay: s.startMinute == null,
         ),
       );
     }
@@ -526,9 +538,14 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.fit,
-          text: '称重 ${_kg(w.tenthKg)}',
-          meta: w.note.trim(),
+          text: _kg(w.tenthKg),
+          meta: <String>[
+            '称重',
+            if (w.note.trim().isNotEmpty) w.note.trim(),
+          ].join(' · '),
           time: w.day,
+          icon: Icons.monitor_weight_rounded,
+          allDay: true,
         ),
       );
     }
@@ -541,6 +558,8 @@ class SearchService {
           text: t.name,
           meta: _setsText(t),
           time: t.day,
+          icon: Icons.fitness_center_rounded,
+          allDay: true,
         ),
       );
     }
@@ -562,11 +581,13 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.checkin,
-          text: '打卡：${habit.name}',
+          text: habit.name,
           meta:
-              '${checkedDays == 1 ? '当天' : '$checkedDays 天'} · 连续 ${CheckInEngine.stats(habit, lastChecked!).current} 天',
+              '打卡 · ${checkedDays == 1 ? '当天' : '$checkedDays 天'} · 连续 ${CheckInEngine.stats(habit, lastChecked!).current} 天',
           time: lastChecked,
           good: true,
+          icon: Icons.verified_rounded,
+          allDay: true,
         ),
       );
     }
@@ -581,10 +602,11 @@ class SearchService {
           entries.add(
             TodayEntry(
               module: SearchModule.memo,
-              text: '完成待办：${item.text.trim()}',
-              meta: '待办',
+              text: item.text.trim(),
+              meta: '待办 · 已完成',
               time: item.doneAt,
               good: true,
+              icon: Icons.checklist_rounded,
             ),
           );
         } else if (!item.done &&
@@ -594,9 +616,10 @@ class SearchService {
           entries.add(
             TodayEntry(
               module: SearchModule.memo,
-              text: '待办到期：${item.text.trim()}',
-              meta: '待办',
+              text: item.text.trim(),
+              meta: '待办 · 到期未完成',
               time: item.dueAt,
+              icon: Icons.pending_actions_rounded,
             ),
           );
         }
@@ -605,9 +628,12 @@ class SearchService {
         entries.add(
           TodayEntry(
             module: SearchModule.memo,
-            text: '${item.kind.label}：${item.displayTitle}',
-            meta: '',
+            text: item.displayTitle,
+            meta: item.kind.label,
             time: item.createdAt,
+            icon: item.kind == MemoKind.diary
+                ? Icons.auto_stories_rounded
+                : Icons.sticky_note_2_rounded,
           ),
         );
       }
@@ -629,13 +655,14 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.mistake,
-          text:
-              '录入错题：${item.title.trim().isEmpty ? '未命名错题' : item.title.trim()}',
+          text: item.title.trim().isEmpty ? '未命名错题' : item.title.trim(),
           meta: <String>[
+            '错题 · 录入',
             if (item.subject.trim().isNotEmpty) item.subject.trim(),
             item.cause.shortLabel,
           ].join(' · '),
           time: item.createdAt,
+          icon: Icons.assignment_late_rounded,
         ),
       );
     }
@@ -647,11 +674,13 @@ class SearchService {
       entries.add(
         TodayEntry(
           module: SearchModule.mistake,
-          text:
-              '重做错题：${item == null || item.title.trim().isEmpty ? '已删除的题' : item.title.trim()}',
-          meta: log.known ? '会了' : '还错',
+          text: item == null || item.title.trim().isEmpty
+              ? '已删除的题'
+              : item.title.trim(),
+          meta: '错题 · 重做 · ${log.known ? '会了' : '还错'}',
           time: log.at,
           good: log.known,
+          icon: Icons.replay_rounded,
         ),
       );
     }
@@ -668,14 +697,14 @@ class SearchService {
         TodayEntry(
           module: SearchModule.countdown,
           text: e.title,
-          meta: e.mode == CountdownMode.countdown ? '到点' : '纪念日',
+          meta: e.mode == CountdownMode.countdown ? '倒计时 · 到点' : '纪念日',
           time: DateTime(
             e.target.year,
             e.target.month,
             e.target.day,
             e.hasTime ? e.remindHour : 0,
           ),
-          good: true,
+          icon: Icons.event_rounded,
         ),
       );
     }
@@ -726,8 +755,8 @@ class SearchService {
           out.add(
             TodayEntry(
               module: SearchModule.cognition,
-              text: '笔记：$title',
-              meta: '${tree.name}${path.isEmpty ? '' : ' / $path'} · 笔记',
+              text: title,
+              meta: '笔记 · ${tree.name}${path.isEmpty ? '' : ' / $path'}',
               time: at,
             ),
           );

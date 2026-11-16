@@ -257,7 +257,10 @@ void main() {
         isTrue,
       );
       expect(
-        snap.entries.any((TodayEntry e) => e.text.contains('完成待办：交作业')),
+        snap.entries.any(
+          (TodayEntry e) =>
+              e.text.contains('交作业') && e.meta.contains('待办 · 已完成'),
+        ),
         isTrue,
       );
     });
@@ -404,14 +407,22 @@ void main() {
       await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
       await tester.pumpAndSettle();
 
-      expect(find.text('记录'), findsOneWidget);
+      expect(find.text('记录'), findsWidgets);
       expect(find.textContaining('11 月 14 日'), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('today_calendar')),
         findsOneWidget,
       );
-      expect(find.text('专注'), findsOneWidget);
-      expect(find.text('支出'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('today_summary_records')),
+        findsOneWidget,
+      );
+      expect(find.text('专注'), findsWidgets);
+      expect(
+        find.byKey(const ValueKey<String>('today_summary_balance')),
+        findsOneWidget,
+      );
+      expect(find.text('+¥87.50'), findsOneWidget);
       expect(find.textContaining('食堂午饭'), findsWidgets);
     });
 
@@ -428,7 +439,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('11 月 9 日 – 11 月 15 日'), findsOneWidget);
       expect(find.text('55 分钟'), findsOneWidget);
-      expect(find.text('昨天的数学'), findsOneWidget);
+      expect(find.text('数学'), findsOneWidget);
       expect(find.text('11 月 14 日 · 周六'), findsWidgets);
 
       await tester.tap(

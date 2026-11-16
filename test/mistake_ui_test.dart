@@ -217,7 +217,9 @@ void main() {
     expect(
       today.entries.any(
         (TodayEntry e) =>
-            e.module == SearchModule.mistake && e.text.contains('录入错题'),
+            e.module == SearchModule.mistake &&
+            e.text.contains('二次函数最值') &&
+            e.meta.contains('错题 · 录入'),
       ),
       isTrue,
     );

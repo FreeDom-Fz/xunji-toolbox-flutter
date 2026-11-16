@@ -7,7 +7,18 @@ import 'package:flutter/material.dart';
 /// 不复制任何模块自己的业务模型。
 
 /// 十个模块（搜索结果的来源标签）
-enum SearchModule { cognition, memo, ledger, focus, work, fit, checkin, countdown, calc, mistake }
+enum SearchModule {
+  cognition,
+  memo,
+  ledger,
+  focus,
+  work,
+  fit,
+  checkin,
+  countdown,
+  calc,
+  mistake,
+}
 
 extension SearchModuleX on SearchModule {
   String get label {
@@ -109,6 +120,8 @@ class TodayEntry {
     this.time,
     this.amountText = '',
     this.good = false,
+    this.icon,
+    this.allDay = false,
   });
 
   final SearchModule module;
@@ -121,6 +134,12 @@ class TodayEntry {
 
   /// 收入、完成待办这类正向事件用绿色（这里只给页面一个标记，颜色由页面决定）
   final bool good;
+
+  /// 同一模块下细分类型的图标。为空时回落到模块图标。
+  final IconData? icon;
+
+  /// 只有日期、没有具体时刻的记录（打卡、称重、训练、无上下班时刻的工时）。
+  final bool allDay;
 }
 
 /// 今日复盘的一份快照
