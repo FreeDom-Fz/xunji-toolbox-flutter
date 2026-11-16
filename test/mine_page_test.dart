@@ -6,9 +6,10 @@ import 'package:studyapp/main.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
 import 'package:studyapp/pages/home_page.dart';
 import 'package:studyapp/pages/mine_page.dart';
+import 'package:studyapp/theme/app_theme.dart';
 import 'package:studyapp/theme/seed_store.dart';
 import 'package:studyapp/theme/theme_store.dart';
-import 'package:studyapp/widgets/glass_tab_bar.dart';
+import 'package:studyapp/widgets/app_tab_bar.dart';
 
 Future<void> openMine(WidgetTester tester) async {
   await tester.tap(find.text('我的'));
@@ -30,7 +31,7 @@ void main() {
     SeedStore.instance.seed.value = SeedStore.options.first.color;
   });
 
-  testWidgets('我的页按提示词排布：标题、外观三档、色板、通知列表、主按钮', (tester) async {
+  testWidgets('我的页排布：标题、外观三档、色板、通知列表，无应用配色按钮', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
@@ -44,8 +45,7 @@ void main() {
       expect(find.text(option.name), findsOneWidget);
     }
     expect(find.text('通知与同步'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('应用这套配色'), 120, scrollable: find.byType(Scrollable).first);
-    expect(find.text('应用这套配色'), findsOneWidget);
+    expect(find.text('应用这套配色'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -58,15 +58,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(ThemeStore.instance.mode.value, ThemeMode.dark);
-    final expected = ColorScheme.fromSeed(
-      seedColor: SeedStore.instance.seed.value,
-      brightness: Brightness.dark,
+    final expected = AppPalette.fromSeed(
+      SeedStore.instance.seed.value,
+      Brightness.dark,
+      mono: SeedStore.instance.isMono,
     ).surface;
     expect(mineSurface(tester), expected, reason: '整页底色要跟着换成深色表面色');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('点一颗新种子：整页配色跟着换，而不是只换按钮', (tester) async {
+  testWidgets('点一颗新种子：立即生效并持久化，不出现应用按钮', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
@@ -76,13 +77,18 @@ void main() {
       brightness: Brightness.light,
     ).surfaceContainer;
 
-    final green = SeedStore.options[1];
-    await tester.tap(find.text(green.name));
+    final blue = SeedStore.options.firstWhere((o) => o.name == '蓝色');
+    await tester.tap(find.text(blue.name));
     await tester.pumpAndSettle();
 
-    expect(SeedStore.instance.seed.value.toARGB32(), green.color.toARGB32());
+    expect(SeedStore.instance.seed.value.toARGB32(), blue.color.toARGB32());
 
-    // 选中态要跟着走：绿色标签用 primary，原来那颗退回次要文字色
+    // 点击即保存，不需要再点「应用这套配色」
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('theme_seed'), blue.color.toARGB32());
+    expect(find.text('应用这套配色'), findsNothing);
+
+    // 选中态要跟着走：蓝色标签用 primary，黑白退回次要文字色
     Color labelColor(String name) {
       final animated = tester.widget<AnimatedDefaultTextStyle>(
         find.ancestor(of: find.text(name), matching: find.byType(AnimatedDefaultTextStyle)).first,
@@ -90,11 +96,12 @@ void main() {
       return animated.style.color!;
     }
 
-    final scheme = ColorScheme.fromSeed(seedColor: green.color, brightness: Brightness.light);
-    expect(labelColor(green.name), scheme.primary);
+    final scheme = ColorScheme.fromSeed(seedColor: blue.color, brightness: Brightness.light);
+    final bluePalette = AppPalette.fromSeed(blue.color, Brightness.light);
+    expect(labelColor(blue.name), bluePalette.brandBlue);
     expect(labelColor(SeedStore.options.first.name), scheme.onSurfaceVariant);
 
-    final afterCard = ColorScheme.fromSeed(seedColor: green.color, brightness: Brightness.light).surfaceContainer;
+    final afterCard = bluePalette.surfaceContainer;
     expect(afterCard, isNot(beforeCard));
 
     // 卡片实际用的就是新种子的 surfaceContainer，说明这层 token 真的铺到了组件上
@@ -108,27 +115,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('换种子色整站跟着换：主页主题、玻璃栏、认知树一起走', (tester) async {
+  testWidgets('换种子色整站跟着换：主页主题、底栏、认知树一起走', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
-    final Color blue = SeedStore.options.first.color;
-    final Color green = SeedStore.options[1].color;
+    final SeedOption mono = SeedStore.options.first;
+    final Color green =
+        SeedStore.options.firstWhere((SeedOption o) => o.name == '绿色').color;
 
-    // 起始：整站强调色 = 蓝种子
-    expect(Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary, blue);
-    expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).palette.brandBlue, blue);
+    // 起始：整站默认是黑白中性强调色
+    expect(
+      Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary,
+      AppPalette.fromSeed(mono.color, Brightness.light, mono: true).brandBlue,
+    );
+    expect(
+      tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue,
+      AppPalette.fromSeed(mono.color, Brightness.light, mono: true).brandBlue,
+    );
 
     // 到「我的」页点绿色
     await openMine(tester);
     await tester.tap(find.text('绿色'));
     await tester.pumpAndSettle();
 
-    // 回到主页：主题、玻璃栏、认知树入口卡的强调色都换成了绿种子
+    // 回到主页：主题、底栏、认知树入口卡的强调色都换成了绿种子
     await tester.tap(find.text('主页'));
     await tester.pumpAndSettle();
     expect(Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary, green);
-    expect(tester.widget<GlassTabBar>(find.byType(GlassTabBar)).palette.brandBlue, green);
+    expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue, green);
 
     // 认知树页也吃同一颗种子
     await tester.tap(find.text('认知树'));
@@ -146,20 +160,43 @@ void main() {
     await tester.pumpAndSettle();
     await openMine(tester);
 
-    final expected = ColorScheme.fromSeed(
-      seedColor: SeedStore.instance.seed.value,
-      brightness: Brightness.dark,
+    final expected = AppPalette.fromSeed(
+      SeedStore.instance.seed.value,
+      Brightness.dark,
+      mono: SeedStore.instance.isMono,
     ).surface;
     expect(mineSurface(tester), expected);
 
     // 系统切到浅色，页面自己跟着变，不需要再点一次
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     await tester.pumpAndSettle();
-    final expectedLight = ColorScheme.fromSeed(
-      seedColor: SeedStore.instance.seed.value,
-      brightness: Brightness.light,
+    final expectedLight = AppPalette.fromSeed(
+      SeedStore.instance.seed.value,
+      Brightness.light,
+      mono: SeedStore.instance.isMono,
     ).surface;
     expect(mineSurface(tester), expectedLight);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('黑白是第一颗并作为默认，浅深两档都是中性强调色', (tester) async {
+    final SeedOption mono = SeedStore.options.first;
+    expect(mono.name, '黑白');
+    expect(mono.mono, isTrue);
+    expect(SeedStore.instance.isMono, isTrue);
+
+    final light = AppPalette.fromSeed(mono.color, Brightness.light, mono: true);
+    final dark = AppPalette.fromSeed(mono.color, Brightness.dark, mono: true);
+    expect(light.mono, isTrue);
+    expect(dark.mono, isTrue);
+    expect(light.brandBlue.computeLuminance(), lessThan(0.1));
+    expect(dark.brandBlue.computeLuminance(), greaterThan(0.7));
+
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary,
+      light.brandBlue,
+    );
   });
 }

@@ -24,10 +24,17 @@ void main() {
     await MistakeStore.instance.setReminderOn(false);
   });
 
-  Future<void> pumpPage(WidgetTester tester, Widget page, {bool settle = true}) async {
+  Future<void> pumpPage(
+    WidgetTester tester,
+    Widget page, {
+    bool settle = true,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: buildAppTheme(AppPalette.fromSeed(const Color(0xFF3B82F6), Brightness.light), Brightness.light),
+        theme: buildAppTheme(
+          AppPalette.fromSeed(const Color(0xFF3B82F6), Brightness.light),
+          Brightness.light,
+        ),
         home: page,
       ),
     );
@@ -41,7 +48,11 @@ void main() {
 
   Future<void> enterField(WidgetTester tester, String key, String text) async {
     final Finder field = find.byKey(ValueKey<String>(key));
-    await tester.scrollUntilVisible(field, 180, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(
+      field,
+      180,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(field, text);
     await tester.pump();
   }
@@ -94,7 +105,11 @@ void main() {
 
   testWidgets('遮住答案，翻开会了进一周后', (WidgetTester tester) async {
     final MistakeItem item = await seed();
-    await MistakeStore.instance.update(item.copyWith(nextReviewAt: DateTime.now().subtract(const Duration(days: 1))));
+    await MistakeStore.instance.update(
+      item.copyWith(
+        nextReviewAt: DateTime.now().subtract(const Duration(days: 1)),
+      ),
+    );
 
     await pumpPage(tester, const MistakeReviewPage(), settle: false);
 
@@ -122,7 +137,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(MistakeStore.instance.itemById(item.id)!.stage, ReviewStage.second);
-    final List<String?> texts = tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).toList();
+    final List<String?> texts = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((Text t) => t.data)
+        .toList();
     expect(find.text('这一轮做完了'), findsWidgets, reason: texts.join('|'));
     expect(find.textContaining('会了 1'), findsOneWidget);
   });
@@ -130,7 +148,10 @@ void main() {
   testWidgets('还错退回三天后，错误次数加一', (WidgetTester tester) async {
     final MistakeItem item = await seed(title: '还错一次');
     await MistakeStore.instance.update(
-      item.copyWith(nextReviewAt: DateTime.now().subtract(const Duration(days: 1)), wrongCount: 1),
+      item.copyWith(
+        nextReviewAt: DateTime.now().subtract(const Duration(days: 1)),
+        wrongCount: 1,
+      ),
     );
 
     await pumpPage(tester, const MistakeReviewPage(), settle: false);
@@ -148,22 +169,30 @@ void main() {
     expect(after.stage, ReviewStage.first);
     expect(after.wrongCount, 2);
     final DateTime now = DateTime.now();
-    expect(after.nextReviewAt!.isAfter(now.add(const Duration(days: 2))), isTrue);
-    expect(after.nextReviewAt!.isBefore(now.add(const Duration(days: 4))), isTrue);
+    expect(
+      after.nextReviewAt!.isAfter(now.add(const Duration(days: 2))),
+      isTrue,
+    );
+    expect(
+      after.nextReviewAt!.isBefore(now.add(const Duration(days: 4))),
+      isTrue,
+    );
     expect(find.textContaining('还错 1'), findsOneWidget);
   });
 
-  testWidgets('首页全部记录入口进入错题本', (WidgetTester tester) async {
+  testWidgets('首页更多入口进入错题本', (WidgetTester tester) async {
     await pumpPage(tester, const HomePage());
 
-    expect(find.text('全部记录'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey<String>('home_all_records')));
+    expect(find.text('更多'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey<String>('home_more')));
     await tester.pumpAndSettle();
 
     expect(find.text('错题本'), findsOneWidget);
-    await tester.ensureVisible(find.text('错题本'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('more_module_mistake')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('错题本'));
+    await tester.tap(find.byKey(const ValueKey<String>('more_module_mistake')));
     await tester.pumpAndSettle();
 
     expect(find.byType(MistakeBookPage), findsOneWidget);
@@ -175,10 +204,22 @@ void main() {
     final List<SearchDoc> docs = await SearchService.collect();
     final List<SearchDoc> hits = SearchService.search(docs, '二次函数');
     expect(hits.any((SearchDoc d) => d.module == SearchModule.mistake), isTrue);
-    expect(docs.any((SearchDoc d) => d.module == SearchModule.mistake && d.meta.contains('概念不清')), isTrue);
+    expect(
+      docs.any(
+        (SearchDoc d) =>
+            d.module == SearchModule.mistake && d.meta.contains('概念不清'),
+      ),
+      isTrue,
+    );
 
     final TodaySnapshot today = SearchService.today();
     expect(today.mistakeAdded, greaterThanOrEqualTo(1));
-    expect(today.entries.any((TodayEntry e) => e.module == SearchModule.mistake && e.text.contains('录入错题')), isTrue);
+    expect(
+      today.entries.any(
+        (TodayEntry e) =>
+            e.module == SearchModule.mistake && e.text.contains('录入错题'),
+      ),
+      isTrue,
+    );
   });
 }

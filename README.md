@@ -1,6 +1,6 @@
 # 寻烬工具箱（Flutter 版）
 
-原生 Java 版的完整重写：同一套三 Tab 布局、液态玻璃底栏、主页置顶标题栏 + 圆形扩散换肤、认知树三层结构，改用 Flutter/Dart 实现。
+原生 Java 版的完整重写：同一套三 Tab 布局、轻底浮条底栏、主页置顶标题栏 + 圆形扩散换肤、认知树三层结构，改用 Flutter/Dart 实现。
 
 ## 环境与参数
 
@@ -27,7 +27,7 @@ lib/
 │   └── circle_reveal.dart        # 换肤参数 RevealSpec（900ms / 两条曲线 / 半径）+ CircleRevealClipper
 ├── widgets/
 │   ├── theme_button.dart         # 44dp 圆按钮 + 日月 CustomPaint + 半圈纯旋转（无淡入淡出）
-│   ├── glass_tab_bar.dart        # 液态玻璃底栏（BackdropFilter + 渐变 + 描边 + 胶囊）
+│   ├── app_tab_bar.dart          # 轻底浮条底栏（细边 + 选中图标底色 + 底部 SafeArea）
 │   ├── simple_sheet.dart         # 底部弹层容器 + 分组标签 + 单行
 │   ├── name_dialog.dart          # 命名输入弹框（全选 + 确定/取消）
 │   ├── note_export_card.dart     # 分享用长图渲染（只读）
@@ -79,8 +79,8 @@ lib/
 ├── util/
 │   └── note_meta.dart            # 时间格式化、字数统计、网址识别与选区命中
 └── pages/
-    ├── main_page.dart            # 三 Tab + 悬浮玻璃栏 + 圆形扩散换肤（两套场景叠放）
-    ├── home_page.dart            # 置顶标题栏（标题 + 搜索按钮 + 右侧留 44dp 主题按钮位）+ 九张入口卡，卡片区可滚动
+    ├── main_page.dart            # 三 Tab + 轻底浮条底栏 + 圆形扩散换肤（两套场景叠放）
+    ├── home_page.dart            # 置顶标题栏（标题 + 搜索按钮 + 44dp 主题按钮位）+ 横向快捷栏 + 最近记录
     ├── mine_page.dart            # 我的：外观与主题配色板（种子色派生整页）
     ├── cognition_tree_page.dart  # 认知树主页：搜索 / 卡片流 / 功能选项 / 设置
     ├── folder_detail_page.dart   # 文件夹详情：子文件夹轮播 + 文件列表 + 空目录引导
@@ -88,17 +88,11 @@ lib/
     └── file_detail_page.dart     # 便签详情：chip / 标题 / 元信息 / 正文，点哪落哪 + 800ms 自动保存
 ```
 
-## 三个 Tab 与玻璃底栏
+## 三个 Tab 与底栏
 
-`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，玻璃栏以 `Positioned` 叠在内容之上，页面底部预留 100dp 不遮挡内容。底栏高 72、外边距 16，材质由几层叠出：
+`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 16、20 圆角，`surfaceContainer` 填充、`cardStroke` 细边、轻阴影；`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
 
-1. `BackdropFilter` blur sigma 20（真模糊，不是抓帧降采样）；
-2. 上下渐变半透明填充，压住模糊底；
-3. 上亮描边 `Border.all`；
-4. 顶部 28px 内高光 + 左上淡径向反光；
-5. 底部 18px 内阴影做厚度。
-
-选中胶囊用 `AnimatedPositioned` 320ms `Curves.easeOutBack` 回弹滑动。胶囊必须是 `Stack` 的直接子级 —— 早期版本把它塞进 `LayoutBuilder` 里，运行时会抛 `Incorrect use of ParentDataWidget`，测试里已经抓到并修复。
+选中态只包图标：34×34、10 圆角，种子色 12%（浅色）/18%（深色）底色，图标 21、文字 11.5；选中文字 `w600`，未选中用 `textSecondary`，切换 180ms `easeOutCubic`。不再使用 `BackdropFilter`、玻璃渐变、顶部高光、径向反光和全宽胶囊；「记录」用 `history_rounded`，选中与未选中同图。
 
 ## 主页标题栏与圆形扩散换肤
 
@@ -108,8 +102,8 @@ lib/
 
 | | 圆底 | 图标 |
 | --- | --- | --- |
-| 浅色主题 | `#16181D` | 蓝色月亮 `#4A7DFF` |
-| 深色主题 | `#F5F7FB` | 金色太阳 `#FFB302` |
+| 浅色主题 | `#FFFFFF` | 蓝色月亮 `#4A7DFF` |
+| 深色主题 | `#0F1319` | 金色太阳 `#FFB302` |
 
 > 提示词里写的是「浅色态太阳 / 深色态月亮」，与你上一轮明确要求的「太阳对应深色主题、月亮对应浅色」相反。这里按你上一轮的口径实现；要换回提示词写法，把 `ThemeButton` 里 `dark` 与太阳/月亮的对应关系对调即可（一处）。
 
@@ -117,7 +111,7 @@ lib/
 
 **扩散怎么做的**（`MainPage` 里完成，`ClipPath` + `CustomClipper`）：
 
-1. 同一份场景（三 Tab + 玻璃栏）用两套配色各渲染一遍，上下叠放，布局逐像素一致；每层自带 `ColoredBox(color: palette.surface)` 底色，否则裁出来的圆里只有卡片换色、页底会透出下层旧配色。
+1. 同一份场景（三 Tab + 底栏）用两套配色各渲染一遍，上下叠放，布局逐像素一致；每层自带 `ColoredBox(color: palette.surface)` 底色，否则裁出来的圆里只有卡片换色、页底会透出下层旧配色。
 2. 上层是目标配色，套 `ClipPath(clipper: CircleRevealClipper)`，每次只改半径 —— 布局不动、文字不缩放、不重新排版，变的只是可见区域。
 3. **半径 = 按钮中心到页面四个角的最远距离 × 曲线进度**（`RevealSpec.reach` 取四角最大值），保证任何屏幕比例都能铺满。
 4. 上层包 `IgnorePointer`，只展示不接事件；扩散期间底层再加一层全屏 `GestureDetector` 吞掉点击，避免中途切 Tab 或重复触发。
@@ -210,18 +204,18 @@ SeedStore.seed  ─┐
 ThemeStore.mode ─┘        （HCT，自带对比度保证）
 ```
 
-- `AppSeedColor`（`ThemeExtension`）挂在 `ThemeData` 上，`paletteOf(context)` 从主题里取种子 + 亮度，再用 `AppPalette.fromSeed()` 换算出整套 palette。主页、认知树、文件夹页、便签页、弹窗、底部弹层、液态玻璃栏全都走这一个入口，所以换种子是整站换色。
+- `AppSeedColor`（`ThemeExtension`）挂在 `ThemeData` 上，`paletteOf(context)` 从主题里取种子 + 亮度，再用 `AppPalette.fromSeed()` 换算出整套 palette。主页、认知树、文件夹页、便签页、弹窗、底部弹层、底栏全都走这一个入口，所以换种子是整站换色。
 - 用扩展而不是全局单例，是为了让「我的」页那层 `AnimatedTheme` 把种子一起插值：切色时颜色渐变过去，不是硬切。
-- `AppPalette.fromSeed` 的角色映射：强调色 = 种子本身（`brandBlue`），`brandBlueDark`/玻璃胶囊激活色 = 同色相提亮或压暗；表面、卡片、描边、搜索栏、弹层底色 = `surface` / `surfaceContainer` / `outlineVariant` / `surfaceContainerHigh` / `surfaceContainerLow`；文字 = `onSurface` / `onSurfaceVariant` / `outline`；危险色 = `error`；图标块底色 = 种子 14%（深色档 20%）压到表面上。
-- 玻璃栏不再固定蓝：填充色从 `surfaceContainer` 派生，胶囊和反光取种子色相，描边/高光保持中性白。
+- `AppPalette.fromSeed` 的角色映射：强调色 = 种子本身（`brandBlue`），`brandBlueDark`/选中态激活色 = 同色相提亮或压暗；表面、卡片、描边、搜索栏、弹层底色 = `surface` / `surfaceContainer` / `outlineVariant` / `surfaceContainerHigh` / `surfaceContainerLow`；文字 = `onSurface` / `onSurfaceVariant` / `outline`；危险色 = `error`；图标块底色 = 种子 14%（深色档 20%）压到表面上。
+- 底栏不再固定蓝：填充色从 `surfaceContainer` 派生，选中图标底色与选中文字取种子色相，细边保持中性。
 - 种子色只有 6 颗，蓝色用的是原生版一直沿用的品牌蓝 `#1E88E5`；提示词里那颗 `#4A6CF7` 偏靛紫，落到整站强调色上会改变既有观感，所以初始默认仍保持原来的蓝。已经存过 `#4A6CF7` 的旧数据在 `SeedStore.load()` 里一次性迁移成 `#1E88E5`。
 - 持久化仍是两个键：`flutter.theme_mode`（`light`/`dark`/`system`）+ `flutter.theme_seed`（ARGB 整型）。
-- 回归断言：`test/mine_page_test.dart` 里「换种子色整站跟着换」把种子切绿后，逐个检查 `HomePage` 的 `colorScheme.primary`、`GlassTabBar.palette.brandBlue`、`CognitionTreePage` 的 `colorScheme.primary` 都变成了绿。
+- 回归断言：`test/mine_page_test.dart` 里「换种子色整站跟着换」把种子切绿后，逐个检查 `HomePage` 的 `colorScheme.primary`、`AppTabBar.palette.brandBlue`、`CognitionTreePage` 的 `colorScheme.primary` 都变成了绿。
 
 
 ## 认知树三层结构
 
-三个页面都不显示底部玻璃栏（独立 `Navigator` 路由压栈）。
+三个页面都不显示底部 Tab 栏（独立 `Navigator` 路由压栈）。
 
 ### 第一层：认知树主页
 

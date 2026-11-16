@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/module_ui.dart';
 import '../widgets/simple_sheet.dart';
 import '../work/work_router.dart';
+import 'search_history_store.dart';
 import 'search_models.dart';
 import 'search_service.dart';
 
@@ -32,20 +33,49 @@ class _SearchPageState extends State<SearchPage> {
   List<SearchDoc> _docs = const <SearchDoc>[];
   bool _loading = true;
   String _query = '';
+  List<String> _history = const <String>[];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadHistory();
+    _loadIndex();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadHistory() async {
+    final List<String> history = await SearchHistoryStore.load();
+    if (!mounted) return;
+    setState(() => _history = history);
+  }
+
+  Future<void> _loadIndex() async {
     final List<SearchDoc> docs = await SearchService.collect();
     if (!mounted) return;
     setState(() {
       _docs = docs;
       _loading = false;
     });
+  }
+
+  Future<void> _remember(String query) async {
+    final String value = query.trim();
+    if (value.isEmpty) return;
+    final List<String> history = await SearchHistoryStore.add(value);
+    if (mounted) setState(() => _history = history);
+  }
+
+  Future<void> _clearHistory() async {
+    await SearchHistoryStore.clear();
+    if (mounted) setState(() => _history = const <String>[]);
+  }
+
+  void _useHistory(String value) {
+    _controller.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    setState(() => _query = value);
+    _remember(value);
   }
 
   @override
@@ -67,7 +97,7 @@ class _SearchPageState extends State<SearchPage> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '全局搜索'),
+            const ModuleTopBar(title: '搜索'),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Container(
@@ -86,16 +116,16 @@ class _SearchPageState extends State<SearchPage> {
                       child: TextField(
                         key: const ValueKey<String>('global_search_input'),
                         controller: _controller,
-                        autofocus: true,
                         textInputAction: TextInputAction.search,
                         style: TextStyle(fontSize: 14, color: palette.textPrimary),
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: '搜便签、笔记、账单、记录…',
+                          hintText: '搜索记录、账单、便签…',
                           hintStyle: TextStyle(fontSize: 14, color: palette.textTertiary),
                         ),
                         onChanged: (String v) => setState(() => _query = v),
+                        onSubmitted: _remember,
                       ),
                     ),
                     if (_query.isNotEmpty)
@@ -114,13 +144,21 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
             Expanded(
-              child: _loading
+              child: _query.trim().isEmpty
+                  ? _HistoryView(
+                      history: _history,
+                      onUse: _useHistory,
+                      onClear: _clearHistory,
+                    )
+                  : _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : _query.trim().isEmpty
-                  ? _IdleView(total: _docs.length, docs: _docs)
                   : results.isEmpty
                   ? _EmptyView(query: _query)
-                  : _ResultList(results: results, query: _query),
+                  : _ResultList(
+                      results: results,
+                      query: _query,
+                      onOpen: (SearchDoc doc) => _remember(_query),
+                    ),
             ),
           ],
         ),
@@ -129,56 +167,129 @@ class _SearchPageState extends State<SearchPage> {
   }
 }
 
-class _IdleView extends StatelessWidget {
-  const _IdleView({required this.total, required this.docs});
+class _HistoryView extends StatelessWidget {
+  const _HistoryView({
+    required this.history,
+    required this.onUse,
+    required this.onClear,
+  });
 
-  final int total;
-  final List<SearchDoc> docs;
+  final List<String> history;
+  final ValueChanged<String> onUse;
+  final Future<void> Function() onClear;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final Map<SearchModule, int> counts = <SearchModule, int>{};
-    for (final SearchDoc d in docs) {
-      counts[d.module] = (counts[d.module] ?? 0) + 1;
+
+    if (history.isEmpty) {
+      return Padding(
+        key: const ValueKey<String>('search_history_empty'),
+        padding: const EdgeInsets.fromLTRB(24, 44, 24, 0),
+        child: Column(
+          children: <Widget>[
+            Icon(
+              Icons.manage_search_rounded,
+              size: 32,
+              color: palette.textTertiary.withValues(alpha: 0.7),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '输入关键词，搜全部记录',
+              style: TextStyle(fontSize: 13, color: palette.textSecondary),
+            ),
+          ],
+        ),
+      );
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+      key: const ValueKey<String>('search_history'),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
       children: <Widget>[
-        Text('已索引 $total 条', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
-        const SizedBox(height: 10),
-        ModuleCard(
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+        Row(
+          children: <Widget>[
+            Text(
+              '最近搜索',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.textSecondary,
+              ),
+            ),
+            const Spacer(),
+            TextButton(
+              key: const ValueKey<String>('search_history_clear'),
+              onPressed: onClear,
+              style: TextButton.styleFrom(
+                foregroundColor: palette.textTertiary,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: const TextStyle(fontSize: 12),
+              ),
+              child: const Text('清空'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            for (int i = 0; i < history.length; i++)
+              _HistoryChip(
+                index: i,
+                label: history[i],
+                onTap: () => onUse(history[i]),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryChip extends StatelessWidget {
+  const _HistoryChip({
+    required this.index,
+    required this.label,
+    required this.onTap,
+  });
+
+  final int index;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Material(
+      color: palette.surfaceContainer,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: ValueKey<String>('search_history_chip_$index'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              for (final SearchModule m in SearchModule.values)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: palette.surfaceContainer,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: palette.cardStroke),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(m.icon, size: 14, color: palette.brandBlueDark),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${m.label} ${counts[m] ?? 0}',
-                        style: TextStyle(fontSize: 12, color: palette.textSecondary),
-                      ),
-                    ],
-                  ),
-                ),
+              Icon(
+                Icons.history_rounded,
+                size: 14,
+                color: palette.textTertiary,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(fontSize: 13, color: palette.textSecondary),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 18),
-        Text('可以搜：笔记、便签、账单、专注、班次、训练、打卡、纪念日', style: TextStyle(fontSize: 12, height: 1.6, color: palette.textTertiary)),
-      ],
+      ),
     );
   }
 }
@@ -218,10 +329,15 @@ class _EmptyView extends StatelessWidget {
 }
 
 class _ResultList extends StatelessWidget {
-  const _ResultList({required this.results, required this.query});
+  const _ResultList({
+    required this.results,
+    required this.query,
+    required this.onOpen,
+  });
 
   final List<SearchDoc> results;
   final String query;
+  final ValueChanged<SearchDoc> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +360,7 @@ class _ResultList extends StatelessWidget {
             children: <Widget>[
               for (int i = 0; i < shown; i++) ...<Widget>[
                 if (i > 0) Divider(height: 1, thickness: 1, indent: 52, endIndent: 14, color: palette.cardStroke),
-                _HitRow(doc: results[i], query: query),
+                _HitRow(doc: results[i], query: query, onTap: onOpen),
               ],
             ],
           ),
@@ -255,10 +371,11 @@ class _ResultList extends StatelessWidget {
 }
 
 class _HitRow extends StatelessWidget {
-  const _HitRow({required this.doc, required this.query});
+  const _HitRow({required this.doc, required this.query, required this.onTap});
 
   final SearchDoc doc;
   final String query;
+  final ValueChanged<SearchDoc> onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -268,9 +385,12 @@ class _HitRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        onTap: () => showHitSheet(context, doc),
+        onTap: () {
+          onTap(doc);
+          showHitSheet(context, doc);
+        },
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -304,7 +424,7 @@ class _HitRow extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 3),
                         child: Text(
                           preview.replaceAll('\n', ' '),
-                          maxLines: 2,
+                          maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 12, height: 1.4, color: palette.textSecondary),
                         ),

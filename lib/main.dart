@@ -12,6 +12,7 @@ import 'mistake/mistake_router.dart';
 import 'mistake/services/mistake_native.dart';
 import 'mistake/services/mistake_reminder.dart';
 import 'pages/main_page.dart';
+import 'pages/quick_access_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/seed_store.dart';
 import 'theme/theme_store.dart';
@@ -23,6 +24,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeStore.instance.load();
   await SeedStore.instance.load();
+  await QuickAccessStore.instance.load();
   await TreeRepository.instance.init();
   // 快捷方式与账本锁都要先知道账本状态，冷启动时读一次
   await LedgerStore.instance.load();
@@ -65,14 +67,23 @@ class XunjiApp extends StatelessWidget {
   Widget build(BuildContext context) {
     // 外观档位与种子色任一变化，整套 ThemeData 都重新派生 —— 换种子是全站换色
     return ListenableBuilder(
-      listenable: Listenable.merge([ThemeStore.instance.mode, SeedStore.instance.seed]),
+      listenable: Listenable.merge([
+        ThemeStore.instance.mode,
+        SeedStore.instance.seed,
+      ]),
       builder: (context, _) {
         final Color seed = SeedStore.instance.seed.value;
         return MaterialApp(
           title: '寻烬工具箱',
           debugShowCheckedModeBanner: false,
-          theme: buildAppTheme(AppPalette.fromSeed(seed, Brightness.light), Brightness.light),
-          darkTheme: buildAppTheme(AppPalette.fromSeed(seed, Brightness.dark), Brightness.dark),
+          theme: buildAppTheme(
+            AppPalette.fromSeed(seed, Brightness.light),
+            Brightness.light,
+          ),
+          darkTheme: buildAppTheme(
+            AppPalette.fromSeed(seed, Brightness.dark),
+            Brightness.dark,
+          ),
           themeMode: ThemeStore.instance.mode.value,
           // 全站中文：选区工具条装不下时那个折叠按钮、系统弹层文案都取这套 delegate
           locale: const Locale('zh', 'CN'),

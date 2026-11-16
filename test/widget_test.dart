@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_models.dart';
 import 'package:studyapp/data/tree_repository.dart';
+import 'package:studyapp/focus/data/focus_store.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/theme/circle_reveal.dart';
 import 'package:studyapp/theme/theme_store.dart';
@@ -12,6 +13,7 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await TreeRepository.instance.init();
+    await FocusStore.instance.load(force: true);
     // ThemeStore 是单例，上一个用例切到深色会漏到下一个用例
     ThemeStore.instance.mode.value = ThemeMode.light;
   });
@@ -22,7 +24,7 @@ void main() {
     expect(TreeRepository.instance.defaultTreeId, isNotEmpty);
   });
 
-  testWidgets('启动后显示软件名、入口卡片与玻璃底栏', (tester) async {
+  testWidgets('启动后显示软件名、入口卡片与底栏', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
@@ -97,9 +99,9 @@ void main() {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
-    // 浅色态：只有太阳
-    expect(find.byKey(sunKey), findsOneWidget);
-    expect(find.byKey(moonKey), findsNothing);
+    // 浅色态：只有月亮
+    expect(find.byKey(sunKey), findsNothing);
+    expect(find.byKey(moonKey), findsOneWidget);
 
     await tester.tap(find.byType(ThemeButton));
     await tester.pump();
@@ -109,19 +111,26 @@ void main() {
       final sun = find.byKey(sunKey).evaluate().length;
       final moon = find.byKey(moonKey).evaluate().length;
       // 判据：同一帧两个图元数量之和恒为 1（一个都不多、一个都不少）
-      expect(sun + moon, 1, reason: '第 ${(i + 1) * 60}ms 帧应只有一个图元（太阳 $sun / 月亮 $moon）');
+      expect(
+        sun + moon,
+        1,
+        reason: '第 ${(i + 1) * 60}ms 帧应只有一个图元（太阳 $sun / 月亮 $moon）',
+      );
       // 也不应该有任何透明度过渡
       expect(
-        find.descendant(of: find.byType(ThemeButton), matching: find.byType(Opacity)),
+        find.descendant(
+          of: find.byType(ThemeButton),
+          matching: find.byType(Opacity),
+        ),
         findsNothing,
         reason: '第 ${(i + 1) * 60}ms 帧不应出现透明度动画',
       );
     }
 
     await tester.pumpAndSettle();
-    // 深色态：只有月亮
-    expect(find.byKey(sunKey), findsNothing);
-    expect(find.byKey(moonKey), findsOneWidget);
+    // 深色态：只有太阳
+    expect(find.byKey(sunKey), findsOneWidget);
+    expect(find.byKey(moonKey), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -138,25 +147,45 @@ void main() {
     await tester.pumpAndSettle();
 
     final context = tester.element(find.text('寻烬工具箱'));
-    expect(Theme.of(context).brightness, Brightness.dark, reason: '连点后仍然只翻了这一次');
-    final clipPaths = tester.widgetList<ClipPath>(find.byType(ClipPath)).where((w) => w.clipper is CircleRevealClipper);
+    expect(
+      Theme.of(context).brightness,
+      Brightness.dark,
+      reason: '连点后仍然只翻了这一次',
+    );
+    final clipPaths = tester
+        .widgetList<ClipPath>(find.byType(ClipPath))
+        .where((w) => w.clipper is CircleRevealClipper);
     expect(clipPaths, isEmpty, reason: '动画结束后上层应当撤掉');
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('首页滚到底再换肤，扩散层不会从顶部起跳', (tester) async {
-    tester.view.physicalSize = const Size(1080, 1200);
+    tester.view.physicalSize = const Size(1080, 800);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
+    final DateTime now = DateTime.now();
+    for (var i = 0; i < 3; i++) {
+      await FocusStore.instance.addSession(
+        startedAt: now.subtract(Duration(minutes: i * 30)),
+        minutes: 25,
+        note: '滚动测试 $i',
+      );
+    }
+
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
-    final finder = find.byKey(const ValueKey<String>('home_scroll'), skipOffstage: false);
+    final finder = find.byKey(
+      const ValueKey<String>('home_scroll'),
+      skipOffstage: false,
+    );
     // 静止态只挂基础场景；目标场景在扩散半径 > 0 时才真正进入树
     expect(finder, findsOneWidget);
-    final ScrollController base = tester.widget<SingleChildScrollView>(finder).controller!;
+    final ScrollController base = tester
+        .widget<SingleChildScrollView>(finder)
+        .controller!;
 
     base.jumpTo(base.position.maxScrollExtent);
     await tester.pump();

@@ -15,18 +15,8 @@ class AppPalette {
   final Color sheetBg;
   final Color danger;
 
-  final Color glassFillTop;
-  final Color glassFillBottom;
-  final Color glassBorderTop;
-  final Color glassBorderBottom;
-  final Color glassRim;
-  final Color glassInnerShadow;
-  final Color glassSpecular;
-  final Color glassCapsuleTop;
-  final Color glassCapsuleBottom;
-  final Color glassCapsuleStroke;
-  final Color glassTabActive;
-  final Color glassTabInactive;
+  /// 黑白配色：不取任何彩色种子，用 Material 中性灰推导整套角色色。
+  final bool mono;
 
   const AppPalette({
     required this.brandBlue,
@@ -41,61 +31,86 @@ class AppPalette {
     required this.iconTileBg,
     required this.sheetBg,
     required this.danger,
-    required this.glassFillTop,
-    required this.glassFillBottom,
-    required this.glassBorderTop,
-    required this.glassBorderBottom,
-    required this.glassRim,
-    required this.glassInnerShadow,
-    required this.glassSpecular,
-    required this.glassCapsuleTop,
-    required this.glassCapsuleBottom,
-    required this.glassCapsuleStroke,
-    required this.glassTabActive,
-    required this.glassTabInactive,
+    this.mono = false,
   });
+
+  /// 黑白选项的存储标记。它不是最终强调色，只用来让 `SeedStore` 记住
+  /// “用户选的是中性方案”；真正的明暗强调色由 `ColorScheme.fromSeed` 派生。
+  static const Color monoSeed = Color(0xFF757575);
 
   /// 种子色 → 整套角色色 → 全站 palette。
   /// Material 3 的 `ColorScheme.fromSeed` 走 HCT，自带文字对比度保证；
-  /// 强调色（brandBlue）保留种子本身，深浅两档只是同一颗种子的两端（同一色相、换 tone）。
-  static AppPalette fromSeed(Color seed, Brightness brightness) {
-    final String key = '${seed.toARGB32()}-${brightness.index}';
+  /// 彩色种子保留种子本身作强调色，深浅两档只是同一颗种子的两端（同一色相、换 tone）。
+  /// 黑白种子则取 `fromSeed` 派生出的中性 primary，避免用纯灰做强调色时明暗两档都发灰。
+  static AppPalette fromSeed(
+    Color seed,
+    Brightness brightness, {
+    bool mono = false,
+  }) {
+    final bool isMono = mono || seed.toARGB32() == monoSeed.toARGB32();
+    final String key =
+        '${isMono ? 'mono' : seed.toARGB32()}-${brightness.index}';
     final cached = _cache[key];
     if (cached != null) return cached;
 
     final bool dark = brightness == Brightness.dark;
-    final s = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
-    final tile = Color.alphaBlend(seed.withValues(alpha: dark ? 0.20 : 0.14), s.surface);
+    final s = ColorScheme.fromSeed(
+      seedColor: isMono ? monoSeed : seed,
+      brightness: brightness,
+    );
+    // `fromSeed` 对低饱和灰种子仍可能带出一点色相；黑白方案直接指定中性墨色，
+    // 浅色用近黑、深色用近白，保证“黑白”是真的黑白。
+    final Color monoInk = dark ? const Color(0xFFEDEDED) : const Color(0xFF1A1A1A);
+    final Color accent = isMono ? monoInk : seed;
+    final Color accentStrong = isMono
+        ? monoInk
+        : _shift(seed, dark ? 0.16 : -0.14);
+    final Color tile = isMono
+        ? (dark ? const Color(0xFF262626) : const Color(0xFFECECEC))
+        : Color.alphaBlend(
+            seed.withValues(alpha: dark ? 0.20 : 0.14),
+            s.surface,
+          );
+
+    final Color surface = isMono
+        ? (dark ? const Color(0xFF0F0F0F) : const Color(0xFFFFFFFF))
+        : s.surface;
+    final Color surfaceContainer = isMono
+        ? (dark ? const Color(0xFF1A1A1A) : const Color(0xFFF2F2F2))
+        : s.surfaceContainer;
+    final Color textPrimary = isMono
+        ? (dark ? const Color(0xFFF0F0F0) : const Color(0xFF141414))
+        : s.onSurface;
+    final Color textSecondary = isMono
+        ? (dark ? const Color(0xFFB3B3B3) : const Color(0xFF4D4D4D))
+        : s.onSurfaceVariant;
+    final Color textTertiary = isMono
+        ? (dark ? const Color(0xFF8C8C8C) : const Color(0xFF737373))
+        : s.outline;
+    final Color cardStroke = isMono
+        ? (dark ? const Color(0xFF2E2E2E) : const Color(0xFFE6E6E6))
+        : s.outlineVariant;
+    final Color searchBarBg = isMono
+        ? (dark ? const Color(0xFF232323) : const Color(0xFFF5F5F5))
+        : s.surfaceContainerHigh;
+    final Color sheetBg = isMono
+        ? (dark ? const Color(0xFF161616) : const Color(0xFFFAFAFA))
+        : s.surfaceContainerLow;
 
     final p = AppPalette(
-      brandBlue: seed,
-      brandBlueDark: _shift(seed, dark ? 0.16 : -0.14),
-      surface: s.surface,
-      surfaceContainer: s.surfaceContainer,
-      textPrimary: s.onSurface,
-      textSecondary: s.onSurfaceVariant,
-      textTertiary: s.outline,
-      cardStroke: s.outlineVariant,
-      searchBarBg: s.surfaceContainerHigh,
+      brandBlue: accent,
+      brandBlueDark: accentStrong,
+      surface: surface,
+      surfaceContainer: surfaceContainer,
+      textPrimary: textPrimary,
+      textSecondary: textSecondary,
+      textTertiary: textTertiary,
+      cardStroke: cardStroke,
+      searchBarBg: searchBarBg,
       iconTileBg: tile,
-      sheetBg: s.surfaceContainerLow,
+      sheetBg: sheetBg,
       danger: s.error,
-      // 液态玻璃：底色从表面色派生，胶囊和反光跟着种子色的色相
-      glassFillTop: s.surfaceContainer.withValues(alpha: dark ? 0.88 : 0.90),
-      glassFillBottom: Color.alphaBlend(
-        seed.withValues(alpha: dark ? 0.12 : 0.10),
-        s.surfaceContainer,
-      ).withValues(alpha: dark ? 0.62 : 0.60),
-      glassBorderTop: Colors.white.withValues(alpha: dark ? 0.38 : 0.78),
-      glassBorderBottom: (dark ? Colors.white : const Color(0xFF455A75)).withValues(alpha: dark ? 0.10 : 0.18),
-      glassRim: Colors.white.withValues(alpha: dark ? 0.30 : 0.88),
-      glassInnerShadow: Colors.black.withValues(alpha: dark ? 0.35 : 0.10),
-      glassSpecular: Colors.white.withValues(alpha: dark ? 0.10 : 0.18),
-      glassCapsuleTop: seed.withValues(alpha: dark ? 0.30 : 0.28),
-      glassCapsuleBottom: seed.withValues(alpha: dark ? 0.16 : 0.14),
-      glassCapsuleStroke: Colors.white.withValues(alpha: dark ? 0.36 : 0.46),
-      glassTabActive: _shift(seed, dark ? 0.18 : -0.14),
-      glassTabInactive: s.onSurfaceVariant,
+      mono: isMono,
     );
     if (_cache.length > 24) _cache.clear();
     _cache[key] = p;
@@ -110,8 +125,8 @@ class AppPalette {
     return hsl.withLightness((hsl.lightness + delta).clamp(0.0, 1.0)).toColor();
   }
 
-  /// 默认种子（与「我的」页第一颗色点一致），Theme 上没有扩展时用它兜底
-  static const Color defaultSeed = Color(0xFF1E88E5);
+  /// 默认种子：黑白（与「我的」页第一颗色点一致），Theme 上没有扩展时用它兜底
+  static const Color defaultSeed = monoSeed;
 
   static const light = AppPalette(
     brandBlue: Color(0xFF1E88E5),
@@ -126,18 +141,6 @@ class AppPalette {
     iconTileBg: Color(0xFFE3F0FD),
     sheetBg: Color(0xFFFFFFFF),
     danger: Color(0xFFE5484D),
-    glassFillTop: Color(0xE0FFFFFF),
-    glassFillBottom: Color(0xA6E4EDF9),
-    glassBorderTop: Color(0xCCFFFFFF),
-    glassBorderBottom: Color(0x2E455A75),
-    glassRim: Color(0xE6FFFFFF),
-    glassInnerShadow: Color(0x1A2B4058),
-    glassSpecular: Color(0x2EFFFFFF),
-    glassCapsuleTop: Color(0x4D1E88E5),
-    glassCapsuleBottom: Color(0x241E88E5),
-    glassCapsuleStroke: Color(0x80FFFFFF),
-    glassTabActive: Color(0xFF1565C0),
-    glassTabInactive: Color(0xFF59616D),
   );
 
   static const dark = AppPalette(
@@ -153,46 +156,48 @@ class AppPalette {
     iconTileBg: Color(0xFF1B2A3D),
     sheetBg: Color(0xFF1B2230),
     danger: Color(0xFFFF6B70),
-    glassFillTop: Color(0xD91E2431),
-    glassFillBottom: Color(0x99151A24),
-    glassBorderTop: Color(0x66FFFFFF),
-    glassBorderBottom: Color(0x1AFFFFFF),
-    glassRim: Color(0x4DFFFFFF),
-    glassInnerShadow: Color(0x33000000),
-    glassSpecular: Color(0x1AFFFFFF),
-    glassCapsuleTop: Color(0x4D64B5F6),
-    glassCapsuleBottom: Color(0x2664B5F6),
-    glassCapsuleStroke: Color(0x66FFFFFF),
-    glassTabActive: Color(0xFF90CAF9),
-    glassTabInactive: Color(0xFFA6AFBD),
   );
 }
 
 /// 主题切换按钮的专用色（两套主题各自固定，不参与调色）
 class ToggleColors {
-  static const buttonLightTheme = Color(0xFF16181D); // 浅色主题下的深圆底
-  static const buttonDarkTheme = Color(0xFFF5F7FB); // 深色主题下的浅圆底
+  static const buttonLightTheme = Color(0xFFFFFFFF); // 浅色主题：白底 + 月亮
+  static const buttonDarkTheme = Color(0xFF0F1319); // 深色主题：黑底 + 太阳
   static const sun = Color(0xFFFFB302);
   static const moon = Color(0xFF4A7DFF);
+
+  // 黑白配色下按钮也走中性墨色，不留下蓝月亮 / 金太阳。
+  static const monoButtonDark = Color(0xFF0F0F0F);
+  static const monoIconLight = Color(0xFF1A1A1A);
+  static const monoIconDark = Color(0xFFEDEDED);
 }
 
 /// 当前种子色挂在 Theme 上：所有页面都从它派生 palette，换种子整站跟着换。
 /// 用 ThemeExtension 而不是全局单例，是为了让「我的」页自己那层 `AnimatedTheme`
 /// 也能把种子一起插值，切种子时颜色是渐变过去的，不是硬切。
 class AppSeedColor extends ThemeExtension<AppSeedColor> {
-  const AppSeedColor({required this.seed});
+  const AppSeedColor({required this.seed, this.mono = false});
 
   final Color seed;
+  final bool mono;
 
-  static Color of(BuildContext context) => Theme.of(context).extension<AppSeedColor>()?.seed ?? AppPalette.defaultSeed;
+  static AppSeedColor? maybeOf(BuildContext context) =>
+      Theme.of(context).extension<AppSeedColor>();
+
+  static Color of(BuildContext context) =>
+      maybeOf(context)?.seed ?? AppPalette.defaultSeed;
 
   @override
-  AppSeedColor copyWith({Color? seed}) => AppSeedColor(seed: seed ?? this.seed);
+  AppSeedColor copyWith({Color? seed, bool? mono}) =>
+      AppSeedColor(seed: seed ?? this.seed, mono: mono ?? this.mono);
 
   @override
   AppSeedColor lerp(ThemeExtension<AppSeedColor>? other, double t) {
     if (other is! AppSeedColor) return this;
-    return AppSeedColor(seed: Color.lerp(seed, other.seed, t) ?? seed);
+    return AppSeedColor(
+      seed: Color.lerp(seed, other.seed, t) ?? seed,
+      mono: t < 0.5 ? mono : other.mono,
+    );
   }
 }
 
@@ -200,32 +205,72 @@ class AppSeedColor extends ThemeExtension<AppSeedColor> {
 /// 页面只读 `paletteOf(context)` 拿到的东西，不自己写死颜色。
 AppPalette paletteOf(BuildContext context) {
   final brightness = Theme.of(context).brightness;
-  return AppPalette.fromSeed(AppSeedColor.of(context), brightness);
+  final AppSeedColor? ext = AppSeedColor.maybeOf(context);
+  return AppPalette.fromSeed(
+    ext?.seed ?? AppPalette.defaultSeed,
+    brightness,
+    mono: ext?.mono ?? false,
+  );
 }
 
 /// 弹窗操作按钮：比默认更紧凑，保证三个中文按钮能在一行内排开
-ButtonStyle dialogActionStyle(AppPalette p, {Color? color}) => TextButton.styleFrom(
-  padding: const EdgeInsets.symmetric(horizontal: 8),
-  minimumSize: const Size(0, 40),
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-  foregroundColor: color ?? p.brandBlueDark,
-);
+ButtonStyle dialogActionStyle(AppPalette p, {Color? color}) =>
+    TextButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 40),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      foregroundColor: color ?? p.brandBlueDark,
+    );
 
 /// 弹窗标题 / 正文统一字号（对齐原生版的视觉层级）
-TextStyle dialogTitleStyle(AppPalette p) => TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.textPrimary);
+TextStyle dialogTitleStyle(AppPalette p) =>
+    TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: p.textPrimary);
 
-TextStyle dialogBodyStyle(AppPalette p) => TextStyle(fontSize: 15, height: 1.5, color: p.textSecondary);
+TextStyle dialogBodyStyle(AppPalette p) =>
+    TextStyle(fontSize: 15, height: 1.5, color: p.textSecondary);
 
 ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
-  final scheme = ColorScheme.fromSeed(seedColor: p.brandBlue, brightness: brightness).copyWith(
-    primary: p.brandBlue,
-    onPrimary: Colors.white,
-    secondary: p.brandBlueDark,
-    surface: p.surface,
-    onSurface: p.textPrimary,
-    error: p.danger,
-  );
+  ColorScheme scheme =
+      ColorScheme.fromSeed(
+        seedColor: p.brandBlue,
+        brightness: brightness,
+      ).copyWith(
+        primary: p.brandBlue,
+        onPrimary: ThemeData.estimateBrightnessForColor(p.brandBlue) ==
+                Brightness.dark
+            ? Colors.white
+            : Colors.black,
+        secondary: p.brandBlueDark,
+        surface: p.surface,
+        onSurface: p.textPrimary,
+        error: p.danger,
+      );
+
+  // 黑白方案不能只换 primary：`fromSeed` 对灰种子仍给出一套带冷色的 container。
+  // 这里把会被 Material 组件和页面直接读取的容器/描边/文字角色全部钉成中性色。
+  if (p.mono) {
+    scheme = scheme.copyWith(
+      surfaceContainerLowest: p.surface,
+      surfaceContainerLow: p.sheetBg,
+      surfaceContainer: p.surfaceContainer,
+      surfaceContainerHigh: p.searchBarBg,
+      surfaceContainerHighest: p.iconTileBg,
+      onSurfaceVariant: p.textSecondary,
+      outline: p.textTertiary,
+      outlineVariant: p.cardStroke,
+      primaryContainer: p.surfaceContainer,
+      onPrimaryContainer: p.textPrimary,
+      secondaryContainer: p.surfaceContainer,
+      onSecondaryContainer: p.textPrimary,
+      tertiary: p.brandBlueDark,
+      onTertiary: scheme.onPrimary,
+      surfaceTint: p.brandBlue,
+      inverseSurface: p.textPrimary,
+      onInverseSurface: p.surface,
+      inversePrimary: p.textPrimary,
+    );
+  }
 
   return ThemeData(
     useMaterial3: true,
@@ -233,8 +278,14 @@ ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
     colorScheme: scheme,
     scaffoldBackgroundColor: p.surface,
     // 种子色随 Theme 下发，paletteOf(context) 在全站拿到同一套推导结果
-    extensions: <ThemeExtension<dynamic>>[AppSeedColor(seed: p.brandBlue)],
-    fontFamilyFallback: const ['PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC'],
+    extensions: <ThemeExtension<dynamic>>[
+      AppSeedColor(seed: p.brandBlue, mono: p.mono),
+    ],
+    fontFamilyFallback: const [
+      'PingFang SC',
+      'Microsoft YaHei',
+      'Noto Sans CJK SC',
+    ],
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: p.brandBlue,
       selectionColor: p.brandBlue.withValues(alpha: 0.25),

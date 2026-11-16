@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import '../theme/circle_reveal.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
-import '../widgets/glass_tab_bar.dart';
+import '../widgets/app_tab_bar.dart';
 import '../widgets/theme_button.dart';
 import 'home_page.dart';
 import 'mine_page.dart';
@@ -13,7 +13,7 @@ import 'mine_page.dart';
 /// 主界面：三个 Tab + 悬浮玻璃导航栏，同时负责整屏换肤
 ///
 /// 换肤结构（对齐 Mobile UI Studio 那版）：
-/// 1. 同一份场景（三 Tab + 玻璃栏）用两套配色各渲染一遍，上下叠放，布局逐像素一致；
+/// 1. 同一份场景（三 Tab + 底栏）用两套配色各渲染一遍，上下叠放，布局逐像素一致；
 /// 2. 上层是目标配色，套一个 `ClipPath`，圆半径跟动画从 0 长到“圆心到四角的最远距离”；
 /// 3. 主题按钮单独浮在裁剪层之上，全程只有一个按钮；
 /// 4. 扩散铺满的那一帧才把主题提交给 ThemeStore，同时撤掉上层 —— 底层此刻已经是新配色，看不出切换。
@@ -24,11 +24,24 @@ class MainPage extends StatefulWidget {
   State<MainPage> createState() => _MainPageState();
 }
 
-class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin {
-  static const List<GlassTabItem> _items = [
-    GlassTabItem(icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: '主页'),
-    GlassTabItem(icon: Icons.menu_rounded, activeIcon: Icons.menu_rounded, label: '记录'),
-    GlassTabItem(icon: Icons.person_outline_rounded, activeIcon: Icons.person_rounded, label: '我的'),
+class _MainPageState extends State<MainPage>
+    with SingleTickerProviderStateMixin {
+  static const List<AppTabItem> _items = [
+    AppTabItem(
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: '主页',
+    ),
+    AppTabItem(
+      icon: Icons.history_rounded,
+      activeIcon: Icons.history_rounded,
+      label: '记录',
+    ),
+    AppTabItem(
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: '我的',
+    ),
   ];
 
   /// 按钮直径 44，右边距与主页标题栏一致（16）
@@ -43,6 +56,15 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   /// 首页模块列表的滚动偏移。换肤时新旧两套场景共用这个值，避免扩散层从顶部起跳。
   final ValueNotifier<double> _homeOffset = ValueNotifier<double>(0);
 
+  /// 横向快捷栏的滚动偏移；同样要在两套场景之间共享。
+  final ValueNotifier<double> _quickOffset = ValueNotifier<double>(0);
+
+  /// 扩散开始时驱动离屏场景对齐上面两条偏移。
+  final ValueNotifier<int> _syncTick = ValueNotifier<int>(0);
+
+  /// 首页「最近记录 → 全部」切到记录 Tab；保持同一个回调实例，避免换肤场景被反复重建。
+  void _openRecords() => _selectTab(1);
+
   /// 按钮自身的形态（true = 深色态 / 太阳）。点击瞬间就翻，不等主题提交。
   bool? _iconDarkOverride;
 
@@ -51,8 +73,10 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   Widget? _sceneBase;
   Widget? _sceneTarget;
 
-  late final AnimationController _reveal = AnimationController(vsync: this, duration: RevealSpec.duration)
-    ..addStatusListener(_onRevealStatus);
+  late final AnimationController _reveal = AnimationController(
+    vsync: this,
+    duration: RevealSpec.duration,
+  )..addStatusListener(_onRevealStatus);
 
   void _onRevealStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) {
@@ -66,6 +90,7 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
       _iconDarkOverride = target;
     });
     _reveal.reset();
+    _syncTick.value++;
   }
 
   void _toggleTheme() {
@@ -78,6 +103,10 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
       _iconDarkOverride = !committedDark;
     });
     _reveal.forward(from: 0);
+    // 目标场景首帧才解除 Offstage 并完成布局；等这一帧过去再让它对齐滚动位置。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _syncTick.value++;
+    });
   }
 
   void _selectTab(int index) {
@@ -88,6 +117,8 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   void dispose() {
     SeedStore.instance.seed.removeListener(_onSeedChanged);
     _homeOffset.dispose();
+    _quickOffset.dispose();
+    _syncTick.dispose();
     _reveal.dispose();
     super.dispose();
   }
@@ -103,7 +134,11 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   }
 
   /// 一份完整的场景。`palette` 决定配色，`brightness` 让里面的 `paletteOf(context)` 取到同一套。
-  Widget _scene(AppPalette palette, Brightness brightness) {
+  Widget _scene(
+    AppPalette palette,
+    Brightness brightness, {
+    required bool reportOffsets,
+  }) {
     return Theme(
       data: buildAppTheme(palette, brightness),
       // 上层必须自带底色：否则裁出来的圆里只有卡片换色，页底还是透出下层旧配色
@@ -117,7 +152,13 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
                 child: IndexedStack(
                   index: _index,
                   children: [
-                    HomePage(homeOffset: _homeOffset),
+                    HomePage(
+                      homeOffset: _homeOffset,
+                      quickOffset: _quickOffset,
+                      syncTick: _syncTick,
+                      reportOffsets: reportOffsets,
+                      onOpenRecords: _openRecords,
+                    ),
                     const TodayPage(),
                     const MinePage(),
                   ],
@@ -127,7 +168,12 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: GlassTabBar(selected: _index, onSelect: _selectTab, palette: palette, items: _items),
+                child: AppTabBar(
+                  selected: _index,
+                  onSelect: _selectTab,
+                  palette: palette,
+                  items: _items,
+                ),
               ),
             ],
           ),
@@ -139,12 +185,22 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
   @override
   Widget build(BuildContext context) {
     final bool committedDark = Theme.of(context).brightness == Brightness.dark;
-    // 两套叠放的场景都由同一个种子色派生：换种子时整站（主页 / 认知树 / 玻璃栏）一起换色
+    // 两套叠放的场景都由同一个种子色派生：换种子时整站（主页 / 认知树 / 底栏）一起换色
     final Color seed = SeedStore.instance.seed.value;
-    final AppPalette basePalette = AppPalette.fromSeed(seed, committedDark ? Brightness.dark : Brightness.light);
-    final AppPalette targetPalette = AppPalette.fromSeed(seed, committedDark ? Brightness.light : Brightness.dark);
-    final Brightness baseBrightness = committedDark ? Brightness.dark : Brightness.light;
-    final Brightness targetBrightness = committedDark ? Brightness.light : Brightness.dark;
+    final AppPalette basePalette = AppPalette.fromSeed(
+      seed,
+      committedDark ? Brightness.dark : Brightness.light,
+    );
+    final AppPalette targetPalette = AppPalette.fromSeed(
+      seed,
+      committedDark ? Brightness.light : Brightness.dark,
+    );
+    final Brightness baseBrightness = committedDark
+        ? Brightness.dark
+        : Brightness.light;
+    final Brightness targetBrightness = committedDark
+        ? Brightness.light
+        : Brightness.dark;
     final double topInset = MediaQuery.paddingOf(context).top;
     final bool iconDark = _iconDarkOverride ?? committedDark;
 
@@ -164,8 +220,12 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
         final String sceneKey = '${seed.toARGB32()}|$committedDark|$_index';
         if (sceneKey != _sceneKey) {
           _sceneKey = sceneKey;
-          _sceneBase = RepaintBoundary(child: _scene(basePalette, baseBrightness));
-          _sceneTarget = RepaintBoundary(child: _scene(targetPalette, targetBrightness));
+          _sceneBase = RepaintBoundary(
+            child: _scene(basePalette, baseBrightness, reportOffsets: true),
+          );
+          _sceneTarget = RepaintBoundary(
+            child: _scene(targetPalette, targetBrightness, reportOffsets: false),
+          );
         }
         final Widget baseScene = _sceneBase!;
         final Widget targetScene = _sceneTarget!;
@@ -177,7 +237,10 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
             // 扩散期间吞掉底层点击，避免中途切 Tab 或重复触发
             if (_revealing)
               Positioned.fill(
-                child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () {}),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {},
+                ),
               ),
 
             // 目标配色那层，只露出圆内一块；场景用 child 传入，逐帧只有裁剪在变。
@@ -191,12 +254,16 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
                     animation: _reveal,
                     child: targetScene,
                     builder: (context, child) {
-                      final double radius = reach * RevealSpec.curve.transform(_reveal.value);
+                      final double radius =
+                          reach * RevealSpec.curve.transform(_reveal.value);
                       if (radius <= 0) {
                         return const SizedBox.expand();
                       }
                       return ClipPath(
-                        clipper: CircleRevealClipper(center: center, radius: radius),
+                        clipper: CircleRevealClipper(
+                          center: center,
+                          radius: radius,
+                        ),
                         child: child,
                       );
                     },
@@ -209,16 +276,28 @@ class _MainPageState extends State<MainPage> with SingleTickerProviderStateMixin
             if (_index == 0)
               Positioned(
                 left: size.width - _edge - _buttonSize,
-                top: topInset + _titleBarTop + (_titleBarHeight - _buttonSize) / 2,
+                top:
+                    topInset +
+                    _titleBarTop +
+                    (_titleBarHeight - _buttonSize) / 2,
                 child: AnimatedBuilder(
                   animation: _reveal,
                   builder: (context, _) {
                     // 图标层与扩散共用这个控制器，只是曲线不同：同一帧起跑、同一帧收尾
-                    final double progress = RevealSpec.iconCurve.transform(_reveal.value);
+                    final double progress = RevealSpec.iconCurve.transform(
+                      _reveal.value,
+                    );
                     final double startProgress = committedDark ? 1.0 : 0.0;
                     final double endProgress = iconDark ? 1.0 : 0.0;
-                    final double iconProgress = startProgress + (endProgress - startProgress) * progress;
-                    return ThemeButton(dark: iconDark, progress: iconProgress, onTap: _toggleTheme);
+                    final double iconProgress =
+                        startProgress +
+                        (endProgress - startProgress) * progress;
+                    return ThemeButton(
+                      dark: iconDark,
+                      progress: iconProgress,
+                      mono: paletteOf(context).mono,
+                      onTap: _toggleTheme,
+                    );
                   },
                 ),
               ),

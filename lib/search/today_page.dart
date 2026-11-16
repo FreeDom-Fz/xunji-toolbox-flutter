@@ -11,12 +11,11 @@ import '../review/review_models.dart';
 import '../review/review_service.dart';
 import '../review/year_review_page.dart';
 import '../theme/app_theme.dart';
-import '../widgets/module_ui.dart';
 import '../work/data/work_store.dart';
 import '../work/engine/work_engine.dart';
 import 'search_models.dart';
-import 'search_service.dart';
 import 'search_page.dart';
+import 'search_service.dart';
 
 /// 今日复盘（「记录」Tab）：当天各模块的汇总 + 一条按时间排的流水
 ///
@@ -48,6 +47,7 @@ class TodayPage extends StatefulWidget {
 }
 
 class _TodayPageState extends State<TodayPage> {
+  late DateTime _day;
   late final Listenable _merged = Listenable.merge(<Listenable>[
     MemoStore.instance,
     LedgerStore.instance,
@@ -62,8 +62,17 @@ class _TodayPageState extends State<TodayPage> {
   @override
   void initState() {
     super.initState();
+    _day = widget.day ?? DateTime.now();
     _merged.addListener(_onChanged);
     _ensureLoaded();
+  }
+
+  @override
+  void didUpdateWidget(covariant TodayPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.day != widget.day) {
+      _day = widget.day ?? DateTime.now();
+    }
   }
 
   void _onChanged() {
@@ -76,6 +85,20 @@ class _TodayPageState extends State<TodayPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _pickDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _day,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      helpText: '选择记录日期',
+      cancelText: '取消',
+      confirmText: '确定',
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _day = DateTime(picked.year, picked.month, picked.day));
+  }
+
   @override
   void dispose() {
     _merged.removeListener(_onChanged);
@@ -84,12 +107,9 @@ class _TodayPageState extends State<TodayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    final TodaySnapshot snap = SearchService.today(day: widget.day);
-    final DateTime day = snap.day;
-    final YearReview? yearReview = widget.showYearCard
-        ? ReviewService.year(DateTime.now().year)
-        : null;
+    final TodaySnapshot snap = SearchService.today(day: _day);
+    final YearReview review = ReviewService.year(_day.year);
+    final bool hasSummary = _hasSummary(snap);
 
     return SafeArea(
       bottom: false,
@@ -97,100 +117,47 @@ class _TodayPageState extends State<TodayPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           if (widget.showHeader)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SizedBox(
-                height: 52,
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            '今天',
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                              color: palette.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            '${day.month} 月 ${day.day} 日',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: palette.textTertiary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      key: const ValueKey<String>('today_search'),
-                      onPressed: () => _openSearch(context),
-                      tooltip: '全局搜索',
-                      icon: Icon(
-                        Icons.search_rounded,
-                        size: 20,
-                        color: palette.textSecondary,
-                      ),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 40,
-                        height: 40,
-                      ),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ],
-                ),
-              ),
+            _RecordHeader(
+              day: _day,
+              isToday: _sameDay(_day, DateTime.now()),
+              onPickDate: _pickDate,
             ),
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 16,
-                widget.showHeader ? 4 : 0,
+                widget.showHeader ? 8 : 0,
                 16,
                 widget.bottomPadding,
               ),
               children: <Widget>[
-                _SummaryCard(snap: snap),
-                if (yearReview != null) ...<Widget>[
-                  const SizedBox(height: 10),
-                  _YearReviewCard(review: yearReview),
+                if (hasSummary) ...<Widget>[
+                  _SummaryCard(snap: snap),
+                  const SizedBox(height: 18),
                 ],
-                const SizedBox(height: 14),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  child: Row(
-                    children: <Widget>[
-                      Text(
-                        widget.day == null ? '今天的流水' : '当天流水',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: palette.textSecondary,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${snap.entries.length} 条',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: palette.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                _SectionHead(count: snap.entries.length),
+                const SizedBox(height: 8),
                 if (snap.entries.isEmpty)
                   _EmptyToday(
-                    palette: palette,
-                    title: widget.day == null ? '今天还没有记录' : '这一天还没有记录',
+                    title: widget.day == null
+                        ? '今天还没有记录'
+                        : '这一天还没有记录',
+                    isToday: _sameDay(_day, DateTime.now()),
                   )
                 else
                   _Timeline(entries: snap.entries),
+                if (widget.showYearCard) ...<Widget>[
+                  const SizedBox(height: 14),
+                  _YearLink(
+                    year: review.year,
+                    activeDays: review.activeDays,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => YearReviewPage(initialYear: review.year),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -200,13 +167,97 @@ class _TodayPageState extends State<TodayPage> {
   }
 }
 
-void _openSearch(BuildContext context) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: const RouteSettings(name: '/search'),
-      builder: (_) => const SearchPage(),
-    ),
-  );
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// 一天里只要有一项值得看的数，就给汇总；全是 0 时把首屏让给时间线/空态。
+bool _hasSummary(TodaySnapshot snap) =>
+    snap.focusMinutes > 0 ||
+    snap.expenseCents > 0 ||
+    snap.incomeCents > 0 ||
+    snap.workMinutes > 0 ||
+    snap.workoutSets > 0 ||
+    snap.todoDone > 0 ||
+    snap.mistakeAdded > 0 ||
+    snap.mistakeReviewed > 0 ||
+    snap.weightText.isNotEmpty;
+
+const List<String> _weekdays = <String>[
+  '周一',
+  '周二',
+  '周三',
+  '周四',
+  '周五',
+  '周六',
+  '周日',
+];
+
+String _dateLabel(DateTime day, bool isToday) {
+  final String base = '${day.month} 月 ${day.day} 日';
+  return isToday ? '$base · 今天' : '$base · ${_weekdays[day.weekday - 1]}';
+}
+
+class _RecordHeader extends StatelessWidget {
+  const _RecordHeader({
+    required this.day,
+    required this.isToday,
+    required this.onPickDate,
+  });
+
+  final DateTime day;
+  final bool isToday;
+  final VoidCallback onPickDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      child: SizedBox(
+        height: 52,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    '记录',
+                    key: const ValueKey<String>('today_title'),
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _dateLabel(day, isToday),
+                    key: const ValueKey<String>('today_date_label'),
+                    style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              key: const ValueKey<String>('today_calendar'),
+              onPressed: onPickDate,
+              tooltip: '选择日期',
+              icon: Icon(
+                Icons.calendar_today_rounded,
+                size: 19,
+                color: palette.textSecondary,
+              ),
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              padding: EdgeInsets.zero,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _SummaryCard extends StatelessWidget {
@@ -220,109 +271,100 @@ class _SummaryCard extends StatelessWidget {
     final int netCents = snap.incomeCents - snap.expenseCents;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      key: const ValueKey<String>('today_summary'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: palette.cardStroke),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x0F111827),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
+        color: palette.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _Metric(
-                  icon: Icons.timer_rounded,
-                  label: '专注',
-                  value: _focusText(snap.focusMinutes),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Metric(
-                  icon: Icons.receipt_long_rounded,
-                  label: '支出',
-                  value: snap.expenseCents == 0
-                      ? '¥0.00'
-                      : '¥${_plain(snap.expenseCents)}',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: _Metric(
-                  icon: Icons.engineering_rounded,
-                  label: '工时',
-                  value: snap.workMinutes == 0
-                      ? '0 小时'
-                      : WorkEngine.durationText(snap.workMinutes),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Metric(
-                  icon: Icons.monitor_weight_rounded,
-                  label: '训练',
-                  value: '${snap.workoutSets} 组',
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: palette.cardStroke),
-          const SizedBox(height: 10),
           Wrap(
-            spacing: 14,
-            runSpacing: 6,
+            spacing: 18,
+            runSpacing: 8,
             children: <Widget>[
-              Text(
-                '全部账本 · '
-                '收入 ${snap.incomeCents == 0 ? '¥0.00' : '¥${_plain(snap.incomeCents)}'} · '
-                '结余 ${netCents == 0 ? '¥0.00' : '${netCents < 0 ? '-' : ''}¥${_plain(netCents.abs())}'}',
-                style: TextStyle(fontSize: 12, color: palette.textSecondary),
-              ),
-              if (snap.workPayCents > 0)
-                Text(
-                  '今天工钱 ¥${_plain(snap.workPayCents)}',
-                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              if (snap.focusMinutes > 0)
+                _InlineMetric(
+                  icon: Icons.timer_rounded,
+                  value: _focusText(snap.focusMinutes),
+                  label: '专注',
                 ),
-              if (snap.weightText.isNotEmpty)
-                Text(
-                  '体重 ${snap.weightText}',
-                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              if (snap.expenseCents > 0)
+                _InlineMetric(
+                  icon: Icons.receipt_long_rounded,
+                  value: '¥${_plain(snap.expenseCents)}',
+                  label: '支出',
                 ),
-              if (snap.todoDone > 0 || snap.todoOpen > 0)
-                Text(
-                  '待办 完成 ${snap.todoDone} · 未完成 ${snap.todoOpen}',
-                  style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              if (snap.workMinutes > 0)
+                _InlineMetric(
+                  icon: Icons.engineering_rounded,
+                  value: WorkEngine.durationText(snap.workMinutes),
+                  label: '工时',
+                ),
+              if (snap.workoutSets > 0)
+                _InlineMetric(
+                  icon: Icons.fitness_center_rounded,
+                  value: '${snap.workoutSets} 组',
+                  label: '训练',
                 ),
             ],
           ),
-          if (snap.mistakeAdded > 0 ||
-              snap.mistakeDue > 0 ||
-              snap.mistakeReviewed > 0) ...<Widget>[
-            const SizedBox(height: 6),
-            Text(
-              '错题 新录 ${snap.mistakeAdded} · 待重做 ${snap.mistakeDue} · '
-              '今天重做 ${snap.mistakeReviewed} 次（会了 ${snap.mistakeKnown}）',
-              style: TextStyle(fontSize: 12, color: palette.textSecondary),
+          if (_hasExtra(snap)) ...<Widget>[
+            const SizedBox(height: 9),
+            Wrap(
+              spacing: 14,
+              runSpacing: 5,
+              children: <Widget>[
+                if (snap.incomeCents > 0)
+                  Text(
+                    '收入 ¥${_plain(snap.incomeCents)}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+                if (snap.incomeCents > 0 && snap.expenseCents > 0)
+                  Text(
+                    '结余 ${netCents < 0 ? '-' : ''}¥${_plain(netCents.abs())}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+                if (snap.workPayCents > 0)
+                  Text(
+                    '工钱 ¥${_plain(snap.workPayCents)}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+                if (snap.weightText.isNotEmpty)
+                  Text(
+                    '体重 ${snap.weightText}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+                if (snap.todoDone > 0 || snap.todoOpen > 0)
+                  Text(
+                    '待办 ${snap.todoDone}/${snap.todoDone + snap.todoOpen}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+                if (snap.mistakeAdded > 0 ||
+                    snap.mistakeDue > 0 ||
+                    snap.mistakeReviewed > 0)
+                  Text(
+                    '错题 新 ${snap.mistakeAdded} · 待 ${snap.mistakeDue} · 重做 ${snap.mistakeReviewed}',
+                    style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                  ),
+              ],
             ),
           ],
         ],
       ),
     );
   }
+
+  static bool _hasExtra(TodaySnapshot snap) =>
+      snap.incomeCents > 0 ||
+      snap.workPayCents > 0 ||
+      snap.weightText.isNotEmpty ||
+      snap.todoDone > 0 ||
+      snap.todoOpen > 0 ||
+      snap.mistakeAdded > 0 ||
+      snap.mistakeDue > 0 ||
+      snap.mistakeReviewed > 0;
 
   static String _focusText(int minutes) {
     if (minutes <= 0) return '0 分钟';
@@ -339,116 +381,108 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _YearReviewCard extends StatelessWidget {
-  const _YearReviewCard({required this.review});
+class _InlineMetric extends StatelessWidget {
+  const _InlineMetric({
+    required this.icon,
+    required this.value,
+    required this.label,
+  });
 
-  final YearReview review;
+  final IconData icon;
+  final String value;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return ModuleCard(
-      key: const ValueKey<String>('today_year_review'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-      onTap: () {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/year-review'),
-            builder: (_) => YearReviewPage(initialYear: review.year),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Icon(icon, size: 15, color: palette.brandBlueDark),
+        const SizedBox(width: 5),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: palette.textPrimary,
           ),
-        );
-      },
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: palette.iconTileBg,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(
-              Icons.calendar_month_rounded,
-              size: 20,
-              color: palette.brandBlueDark,
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '${review.year} 年',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  review.activeDays == 0
-                      ? '还没有记录，点开看看这一年'
-                      : '已记录 ${review.activeDays} 天 · ${review.records} 条',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
-                ),
-              ],
-            ),
-          ),
-          Icon(
-            Icons.chevron_right_rounded,
-            size: 20,
-            color: palette.textTertiary,
-          ),
-        ],
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, color: palette.textTertiary),
+        ),
+      ],
+    );
+  }
+}
+
+class _YearLink extends StatelessWidget {
+  const _YearLink({
+    required this.year,
+    required this.activeDays,
+    required this.onTap,
+  });
+
+  final int year;
+  final int activeDays;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: TextButton.icon(
+        key: const ValueKey<String>('today_year_review'),
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          foregroundColor: palette.textTertiary,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w400),
+        ),
+        icon: Icon(
+          Icons.calendar_month_rounded,
+          size: 15,
+          color: palette.textTertiary,
+        ),
+        label: Text(
+          activeDays == 0
+              ? '$year 年 · 还没有记录，点开看看这一年'
+              : '$year 年 · 已记录 $activeDays 天',
+        ),
       ),
     );
   }
 }
 
-class _Metric extends StatelessWidget {
-  const _Metric({required this.icon, required this.label, required this.value});
+class _SectionHead extends StatelessWidget {
+  const _SectionHead({required this.count});
 
-  final IconData icon;
-  final String label;
-  final String value;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: palette.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 15, color: palette.brandBlueDark),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 10, color: palette.textTertiary),
-                ),
-              ],
+          Text(
+            '时间线',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
             ),
+          ),
+          const Spacer(),
+          Text(
+            '$count 条',
+            style: TextStyle(fontSize: 11, color: palette.textTertiary),
           ),
         ],
       ),
@@ -551,7 +585,9 @@ class _TimelineRow extends StatelessWidget {
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: entry.good
-                            ? const Color(0xFF25A26B)
+                            ? (palette.mono
+                                  ? palette.textPrimary
+                                  : const Color(0xFF25A26B))
                             : palette.textPrimary,
                       ),
                     ),
@@ -592,35 +628,38 @@ class _TimelineRow extends StatelessWidget {
 }
 
 class _EmptyToday extends StatelessWidget {
-  const _EmptyToday({required this.palette, required this.title});
+  const _EmptyToday({required this.title, required this.isToday});
 
-  final AppPalette palette;
   final String title;
+  final bool isToday;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.cardStroke),
-      ),
+    final AppPalette palette = paletteOf(context);
+    return Padding(
+      key: const ValueKey<String>('today_empty'),
+      padding: const EdgeInsets.fromLTRB(20, 38, 20, 38),
       child: Column(
         children: <Widget>[
           Icon(
-            Icons.wb_sunny_outlined,
-            size: 36,
-            color: palette.textTertiary.withValues(alpha: 0.6),
+            isToday ? Icons.wb_sunny_outlined : Icons.history_toggle_off_rounded,
+            size: 30,
+            color: palette.textTertiary.withValues(alpha: 0.65),
           ),
           const SizedBox(height: 10),
           Text(
             title,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14,
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
             ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: palette.textTertiary),
           ),
         ],
       ),

@@ -44,7 +44,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('还没有记录，点开看看这一年'), findsOneWidget);
+    expect(find.textContaining('还没有记录，点开看看这一年'), findsOneWidget);
     expect(find.textContaining('打卡：晨读'), findsNothing);
 
     await checkins.toggleDay(habit!.id, now);

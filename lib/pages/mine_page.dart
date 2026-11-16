@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../backup/backup_page.dart';
 import '../export/data_export_page.dart';
+import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 
@@ -35,15 +36,14 @@ class MinePage extends StatelessWidget {
 
         // Flutter 端直接用 Material 3 的 HCT 推导；Web/RN 那边用「种子 → HSL → 按角色分配 tone」
         // 近似同一套角色名（浓度 65% 是那套近似算法的参数），这里交给 fromSeed 处理。
-        final scheme = ColorScheme.fromSeed(seedColor: seed, brightness: brightness);
+        final AppPalette palette = AppPalette.fromSeed(
+          seed,
+          brightness,
+          mono: SeedStore.instance.isMono,
+        );
 
         return AnimatedTheme(
-          data: ThemeData(
-            useMaterial3: true,
-            brightness: brightness,
-            colorScheme: scheme,
-            fontFamilyFallback: const ['PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC'],
-          ),
+          data: buildAppTheme(palette, brightness),
           duration: colorTransition,
           child: _Board(mode: mode, seed: seed),
         );
@@ -155,21 +155,6 @@ class _Board extends StatelessWidget {
             _SectionLabel('通知与同步'),
             const SizedBox(height: 8),
             const _NotifyCard(),
-            const SizedBox(height: 12),
-            _PrimaryButton(
-              label: '应用这套配色',
-              onTap: () {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      behavior: SnackBarBehavior.floating,
-                      backgroundColor: scheme.surfaceContainerHigh,
-                      content: Text('已保存', style: TextStyle(fontSize: 12.5, color: scheme.onSurface)),
-                    ),
-                  );
-              },
-            ),
           ],
         ),
       ),
@@ -333,15 +318,32 @@ class _Swatch extends StatefulWidget {
 }
 
 class _SwatchState extends State<_Swatch> {
-  static const double _diameter = 42;
+  /// 七个色点要在一行内放下：38 + 4 的外环，总宽 42
+  static const double _diameter = 38;
 
   bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    // 下半圆用这颗种子派生出的浅色 primaryContainer（同一色相、更淡的 tone）
-    final bottom = ColorScheme.fromSeed(seedColor: widget.option.color, brightness: Brightness.light).primaryContainer;
+    final bool mono = widget.option.mono;
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final AppPalette monoPalette = AppPalette.fromSeed(
+      widget.option.color,
+      Theme.of(context).brightness,
+      mono: mono,
+    );
+    // 黑白不能借用 fromSeed 的 primaryContainer：灰种子在 HCT 里仍可能带出
+    // 一点冷色。这里直接用中性墨色 + 中性浅灰，保证色点本身也是黑白。
+    final Color topColor = mono ? monoPalette.brandBlue : widget.option.color;
+    final Color bottom = mono
+        ? monoPalette.surfaceContainer
+        : ColorScheme.fromSeed(
+            seedColor: widget.option.color,
+            brightness: Brightness.light,
+          ).primaryContainer;
+    final Color monoBadge = isDark ? monoPalette.iconTileBg : Colors.white;
+    final Color monoCheck = isDark ? Colors.white : Colors.black;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -354,14 +356,14 @@ class _SwatchState extends State<_Swatch> {
         duration: const Duration(milliseconds: 140),
         curve: Curves.easeOutCubic,
         child: SizedBox(
-          width: _diameter + 6,
+          width: _diameter + 4,
           child: Column(
             children: [
               AnimatedContainer(
                 duration: MinePage.colorTransition,
                 curve: Curves.easeOut,
-                width: _diameter + 6,
-                height: _diameter + 6,
+                width: _diameter + 4,
+                height: _diameter + 4,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
@@ -383,12 +385,32 @@ class _SwatchState extends State<_Swatch> {
                       children: [
                         // 上深下浅，硬边（不是渐变）
                         CustomPaint(
-                          painter: _TwoTonePainter(top: widget.option.color, bottom: bottom),
+                          painter: _TwoTonePainter(top: topColor, bottom: bottom),
                         ),
                         AnimatedOpacity(
                           duration: MinePage.colorTransition,
                           opacity: widget.selected ? 1 : 0,
-                          child: const Center(child: Icon(Icons.check_rounded, size: 16, color: Colors.white)),
+                          child: Center(
+                            child: mono
+                                ? Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(
+                                      color: monoBadge,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.check_rounded,
+                                      size: 13,
+                                      color: monoCheck,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.check_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                          ),
                         ),
                       ],
                     ),
@@ -484,36 +506,6 @@ class _NotifyCardState extends State<_NotifyCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _PrimaryButton extends StatelessWidget {
-  const _PrimaryButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return SizedBox(
-      height: 46,
-      child: Material(
-        color: scheme.primary,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: scheme.onPrimary),
-            ),
-          ),
-        ),
       ),
     );
   }

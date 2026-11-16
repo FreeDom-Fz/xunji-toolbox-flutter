@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app_theme.dart';
+
 /// 一颗可选种子色
 class SeedOption {
-  const SeedOption(this.name, this.color);
+  const SeedOption(this.name, this.color, {this.mono = false});
 
   final String name;
   final Color color;
+
+  /// 黑白是中性方案：存储值只是标记，真正的灰阶由 `ColorScheme.fromSeed` 派生。
+  final bool mono;
 }
 
 /// 种子色：整页配色都由它派生（Material 3 走 HCT），只存这一个值
@@ -17,10 +22,10 @@ class SeedStore {
 
   static const String _prefKey = 'theme_seed';
 
-  /// 与提示词里给出的候选色一致，第一颗是默认。
-  /// 蓝色用的是原生版一直沿用的品牌蓝 `#1E88E5`（提示词里的 `#4A6CF7` 偏靛紫，
-  /// 落到整站强调色上会改变既有观感），换种子才是真的换色。
+  /// 第一颗是默认的黑白；其余彩色种子沿用原品牌色。
+  /// 黑白不是某一个固定灰值，而是交给 Material 3 从灰种子推导明暗两档的中性强调色。
   static const List<SeedOption> options = [
+    SeedOption('黑白', AppPalette.monoSeed, mono: true),
     SeedOption('蓝色', Color(0xFF1E88E5)),
     SeedOption('绿色', Color(0xFF2F855A)),
     SeedOption('橙色', Color(0xFFC4622D)),
@@ -32,8 +37,11 @@ class SeedStore {
   /// 旧默认 #4A6CF7：读到时迁移成品牌蓝，避免老数据停在偏靛的那颗
   static const int _legacyDefault = 0xFF4A6CF7;
 
-  /// 当前种子色（默认第一颗）
+  /// 当前种子色（默认第一颗：黑白）
   final ValueNotifier<Color> seed = ValueNotifier<Color>(options.first.color);
+
+  /// 当前是否选中黑白方案
+  bool get isMono => seed.value.toARGB32() == AppPalette.monoSeed.toARGB32();
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
@@ -42,8 +50,8 @@ class SeedStore {
       return;
     }
     if (stored == _legacyDefault) {
-      seed.value = options.first.color;
-      await prefs.setInt(_prefKey, options.first.color.toARGB32());
+      seed.value = options[1].color;
+      await prefs.setInt(_prefKey, options[1].color.toARGB32());
       return;
     }
     final color = Color(stored);

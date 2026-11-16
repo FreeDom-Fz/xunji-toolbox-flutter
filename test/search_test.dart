@@ -12,6 +12,7 @@ import 'package:studyapp/ledger/data/ledger_store.dart';
 import 'package:studyapp/ledger/models/ledger_models.dart';
 import 'package:studyapp/memo/data/memo_store.dart';
 import 'package:studyapp/memo/models/memo_models.dart';
+import 'package:studyapp/search/search_history_store.dart';
 import 'package:studyapp/search/search_models.dart';
 import 'package:studyapp/search/search_page.dart';
 import 'package:studyapp/search/search_service.dart';
@@ -205,6 +206,24 @@ void main() {
     });
   });
 
+  group('历史搜索', () {
+    test('去重、置顶、最多 8 条', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await SearchHistoryStore.clear();
+      for (int i = 0; i < 10; i++) {
+        await SearchHistoryStore.add('词$i');
+      }
+      List<String> history = await SearchHistoryStore.load();
+      expect(history.length, 8);
+      expect(history.first, '词9');
+
+      history = await SearchHistoryStore.add('词5');
+      expect(history.first, '词5');
+      expect(history.where((String e) => e == '词5').length, 1);
+      expect(history.length, 8);
+    });
+  });
+
   group('页面', () {
     Widget app(Widget child) => MaterialApp(
       theme: buildAppTheme(AppPalette.fromSeed(const Color(0xFF4A7DFF), Brightness.light), Brightness.light),
@@ -231,11 +250,63 @@ void main() {
       expect(find.textContaining('2026-11-14 12:30'), findsOneWidget);
     });
 
+    testWidgets('空态只显示历史搜索，点历史直接出结果', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await SearchHistoryStore.clear();
+      await SearchHistoryStore.add('食堂');
+      await SearchHistoryStore.add('专注');
+
+      await tester.pumpWidget(app(const SearchPage()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('最近搜索'), findsOneWidget);
+      expect(find.text('专注'), findsOneWidget);
+      expect(find.text('食堂'), findsOneWidget);
+      expect(find.textContaining('已索引'), findsNothing);
+
+      await tester.tap(find.text('专注'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('找到'), findsOneWidget);
+      final List<String> history = await SearchHistoryStore.load();
+      expect(history.first, '专注');
+    });
+
+    testWidgets('清空历史后回到无历史提示', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await SearchHistoryStore.add('食堂');
+
+      await tester.pumpWidget(app(const SearchPage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('search_history_clear')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey<String>('search_history_empty')), findsOneWidget);
+      expect(await SearchHistoryStore.load(), isEmpty);
+    });
+
+    testWidgets('记录页右上角日历图标可切换查看日期', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('today_calendar')));
+      await tester.pumpAndSettle();
+      expect(find.text('选择记录日期'), findsOneWidget);
+
+      await tester.tap(find.text('13'));
+      await tester.tap(find.text('确定'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('11 月 13 日'), findsOneWidget);
+    });
+
     testWidgets('今日复盘页显示汇总与流水', (WidgetTester tester) async {
       await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
       await tester.pumpAndSettle();
 
-      expect(find.text('今天'), findsOneWidget);
+      expect(find.text('记录'), findsOneWidget);
+      expect(find.textContaining('11 月 14 日'), findsOneWidget);
+      expect(find.byKey(const ValueKey<String>('today_calendar')), findsOneWidget);
       expect(find.text('专注'), findsOneWidget);
       expect(find.text('支出'), findsOneWidget);
       expect(find.textContaining('食堂午饭'), findsWidgets);
