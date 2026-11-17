@@ -5,6 +5,7 @@ import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
 import '../fit/data/fit_store.dart';
 import '../focus/data/focus_store.dart';
+import '../focus/focus_router.dart';
 import '../ledger/data/ledger_store.dart';
 import '../ledger/ledger_router.dart';
 import '../ledger/models/ledger_models.dart';
@@ -277,7 +278,15 @@ class _TodayPageState extends State<TodayPage> {
               ),
               children: <Widget>[
                 if (hasSummary) ...<Widget>[
-                  _SummaryCard(snap: snap),
+                  _SummaryCard(
+                    snap: snap,
+                    // 四格各自是一扇门：点哪一格就进对应的模块。
+                    // 「条目」不跳页，只把筛选复位到「全部」——它本来就指整段时间线。
+                    onRecordsTap: () => setState(() => _filter = null),
+                    onFocusTap: () => FocusRouter.open(context),
+                    onTodoTap: () => MemoRouter.open(context),
+                    onBalanceTap: () => LedgerRouter.open(context),
+                  ),
                   const SizedBox(height: 24),
                 ],
                 _SectionHead(
@@ -542,9 +551,19 @@ class _RangeTabs extends StatelessWidget {
 }
 
 class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.snap});
+  const _SummaryCard({
+    required this.snap,
+    this.onRecordsTap,
+    this.onFocusTap,
+    this.onTodoTap,
+    this.onBalanceTap,
+  });
 
   final TodaySnapshot snap;
+  final VoidCallback? onRecordsTap;
+  final VoidCallback? onFocusTap;
+  final VoidCallback? onTodoTap;
+  final VoidCallback? onBalanceTap;
 
   @override
   Widget build(BuildContext context) {
@@ -568,7 +587,7 @@ class _SummaryCard extends StatelessWidget {
 
     return Container(
       key: const ValueKey<String>('today_summary'),
-      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
         borderRadius: BorderRadius.circular(18),
@@ -583,8 +602,9 @@ class _SummaryCard extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          // 去掉 2×2 的网格线：三根分隔线在真机上把卡片切成表格，
-          // 46 条 / 16 天这类长文案一挤就显得碎。改用留白分组。
+          // 去掉 2×2 的网格线后，四格只剩留白分组，真机上容易糊成一片，
+          // 视线落不到单个指标上。改成四块内嵌微卡：靠底色差和缝隙分组，
+          // 不再用线，同时给每格一个可聚焦的边界。
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -597,9 +617,10 @@ class _SummaryCard extends StatelessWidget {
                   label: '条目',
                   value: '${snap.entries.length} 条',
                   detail: '$activeDays 天有记录',
+                  onTap: onRecordsTap,
                 ),
               ),
-              const SizedBox(width: 24),
+              const SizedBox(width: 10),
               Expanded(
                 child: _SummaryMetric(
                   key: const ValueKey<String>('today_summary_focus'),
@@ -612,11 +633,12 @@ class _SummaryCard extends StatelessWidget {
                   label: '专注',
                   value: _focusText(snap.focusMinutes),
                   detail: '$focusCount 次',
+                  onTap: onFocusTap,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -631,9 +653,10 @@ class _SummaryCard extends StatelessWidget {
                   label: '待办完成',
                   value: '${snap.todoDone} 项',
                   detail: '待处理 ${snap.todoOpen} 项',
+                  onTap: onTodoTap,
                 ),
               ),
-              const SizedBox(width: 24),
+              const SizedBox(width: 10),
               Expanded(
                 child: _SummaryMetric(
                   key: const ValueKey<String>('today_summary_balance'),
@@ -679,6 +702,7 @@ class _SummaryCard extends StatelessWidget {
                           ),
                         )
                       : null,
+                  onTap: onBalanceTap,
                 ),
               ),
             ],
@@ -718,6 +742,7 @@ class _SummaryMetric extends StatelessWidget {
     this.valueColor,
     this.detail = '',
     this.detailWidget,
+    this.onTap,
   });
 
   final IconData icon;
@@ -731,78 +756,117 @@ class _SummaryMetric extends StatelessWidget {
   final String detail;
   final Widget? detailWidget;
 
+  /// 点这一格进对应模块；为空则整格不可点。
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: palette.textSecondary.withValues(alpha: dark ? 0.10 : 0.06),
-            borderRadius: BorderRadius.circular(10),
+    // 微卡底色：深色在卡片底上叠一层薄白，浅色直接给纯白。
+    // 靠色差而不是描边分组，避免又回到表格线。
+    final Color tileColor = dark
+        ? Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.05),
+            palette.surfaceContainer,
+          )
+        : Colors.white;
+    final Widget body = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              color: palette.textSecondary.withValues(
+                alpha: dark ? 0.10 : 0.06,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            // 图标统一走中性色：四格四色在真机上像贴纸，识别交给形状和标签。
+            child: Icon(icon, size: 16, color: palette.textSecondary),
           ),
-          // 图标统一走中性色：四格四色在真机上像贴纸，识别交给形状和标签。
-          child: Icon(icon, size: 16, color: palette.textSecondary),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: palette.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                  height: 1.2,
-                  // 等宽数字：不同条数切换时小数点与位数不会左右跳。
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                  color: valueColor ?? tone,
-                ),
-              ),
-              const SizedBox(height: 3),
-              if (detailWidget != null)
-                DefaultTextStyle.merge(
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  label,
                   style: TextStyle(
                     fontSize: 11.5,
-                    height: 1.25,
+                    fontWeight: FontWeight.w500,
                     color: palette.textSecondary,
                   ),
-                  child: detailWidget!,
-                )
-              else
+                ),
+                const SizedBox(height: 2),
                 Text(
-                  detail,
-                  maxLines: 2,
+                  value,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.25,
-                    color: palette.textSecondary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    height: 1.2,
+                    // 等宽数字：不同条数切换时小数点与位数不会左右跳。
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                    color: valueColor ?? tone,
                   ),
                 ),
-            ],
+                const SizedBox(height: 3),
+                if (detailWidget != null)
+                  DefaultTextStyle.merge(
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.25,
+                      color: palette.textSecondary,
+                    ),
+                    child: detailWidget!,
+                  )
+                else
+                  Text(
+                    detail,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.25,
+                      color: palette.textSecondary,
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        // 浅色下白块叠在浅灰卡上靠对比已够，补一层极淡投影让块浮起来。
+        boxShadow: dark
+            ? null
+            : <BoxShadow>[
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 6,
+                  offset: const Offset(0, 1),
+                ),
+              ],
+      ),
+      // 用 Material 承载底色与圆角：InkWell 的水波因此被圆角裁住，
+      // 也不会在测试环境里报 No Material widget found。
+      child: Material(
+        color: tileColor,
+        borderRadius: BorderRadius.circular(13),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+      ),
     );
   }
 }

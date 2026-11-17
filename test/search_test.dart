@@ -601,6 +601,40 @@ void main() {
       // 页名仍是「记录」，且只剩这一处是裸「记录」二字
       expect(find.text('记录'), findsOneWidget);
     });
+
+    testWidgets('概览四格可点：点「条目」把筛选复位回全部', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      // 先筛到文字类，时间线上只剩随手记
+      await tester.tap(find.byKey(const ValueKey<String>('today_filter_note')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('食堂午饭'), findsNothing);
+
+      // 点「条目」这一格＝我要看整段时间线，筛选回到「全部」
+      await tester.tap(
+        find.byKey(const ValueKey<String>('today_summary_records')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('食堂午饭'), findsOneWidget);
+      expect(find.textContaining('交作业'), findsWidgets);
+
+      // 四格都挂了点击：其它三格各自进专注 / 便签 / 记账
+      for (final String key in <String>[
+        'today_summary_focus',
+        'today_summary_todo',
+        'today_summary_balance',
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey<String>(key)),
+            matching: find.byType(InkWell),
+          ),
+          findsOneWidget,
+          reason: '$key 应该可点',
+        );
+      }
+    });
   });
 
   group('时间线排序', () {
