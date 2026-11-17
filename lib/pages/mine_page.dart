@@ -2,9 +2,17 @@ import 'package:flutter/material.dart';
 
 import '../backup/backup_page.dart';
 import '../export/data_export_page.dart';
+import '../review/review_models.dart';
+import '../review/review_service.dart';
+import '../review/year_review_page.dart';
+import '../search/search_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
+
+/// 版本标签：跟 `pubspec.yaml` 的 `version:` 行是同一件事，出包时两处一起改。
+/// 没有为一行字引 `package_info_plus`，那要新增一个插件只为读版本号，不划算。
+const String _versionLabel = '1.1.4 · build 9';
 
 /// 「我的」页：外观与主题配色板
 ///
@@ -23,7 +31,10 @@ class MinePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([SeedStore.instance.seed, ThemeStore.instance.mode]),
+      listenable: Listenable.merge([
+        SeedStore.instance.seed,
+        ThemeStore.instance.mode,
+      ]),
       builder: (context, _) {
         final Color seed = SeedStore.instance.seed.value;
         final ThemeMode mode = ThemeStore.instance.mode.value;
@@ -70,10 +81,19 @@ class _Board extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
           children: [
             Text(
-              '我的工作台',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -0.2, color: scheme.onSurface),
+              '我的',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+                color: scheme.onSurface,
+              ),
             ),
             const SizedBox(height: 18),
+            // 先给「我」一个交代：这一页原本只有设置，没有任何属于使用者的东西。
+            // 数字直接取年视图那份统计（同一套口径），不新增存储、不自造第二套算法。
+            const _YearGlance(),
+            const SizedBox(height: 12),
             _SectionLabel('外观与主题'),
             const SizedBox(height: 8),
             _Card(
@@ -94,7 +114,9 @@ class _Board extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BackupPage())),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const BackupPage()),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
@@ -102,17 +124,32 @@ class _Board extends StatelessWidget {
                         Container(
                           width: 38,
                           height: 38,
-                          decoration: BoxDecoration(color: scheme.primaryContainer, shape: BoxShape.circle),
-                          child: Icon(Icons.lock_outline_rounded, size: 19, color: scheme.onPrimaryContainer),
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.lock_outline_rounded,
+                            size: 19,
+                            color: scheme.onPrimaryContainer,
+                          ),
                         ),
                         const SizedBox(width: 11),
                         Expanded(
                           child: Text(
                             '备份与迁移',
-                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
                           ),
                         ),
-                        Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ],
                     ),
                   ),
@@ -125,8 +162,11 @@ class _Board extends StatelessWidget {
                 type: MaterialType.transparency,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DataExportPage())),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const DataExportPage(),
+                    ),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
@@ -134,17 +174,32 @@ class _Board extends StatelessWidget {
                         Container(
                           width: 38,
                           height: 38,
-                          decoration: BoxDecoration(color: scheme.secondaryContainer, shape: BoxShape.circle),
-                          child: Icon(Icons.file_download_outlined, size: 19, color: scheme.onSecondaryContainer),
+                          decoration: BoxDecoration(
+                            color: scheme.secondaryContainer,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.file_download_outlined,
+                            size: 19,
+                            color: scheme.onSecondaryContainer,
+                          ),
                         ),
                         const SizedBox(width: 11),
                         Expanded(
                           child: Text(
                             '导出数据',
-                            style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                            style: TextStyle(
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
                           ),
                         ),
-                        Icon(Icons.chevron_right_rounded, size: 20, color: scheme.onSurfaceVariant),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 20,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ],
                     ),
                   ),
@@ -152,12 +207,249 @@ class _Board extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _SectionLabel('通知与同步'),
+            _SectionLabel('关于'),
             const SizedBox(height: 8),
-            const _NotifyCard(),
+            _Card(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const _InfoRow(label: '版本', value: _versionLabel),
+                  _Divider(color: scheme.outlineVariant),
+                  const _InfoRow(label: '存储', value: '只存在这台手机，没有云同步'),
+                  _Divider(color: scheme.outlineVariant),
+                  const _InfoRow(label: '性质', value: '自用试用版，未上架'),
+                ],
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 顶部「今年」摘要：在记录天数 / 记录条数 / 打卡次数，外加一个直达年度回顾的入口。
+///
+/// 数字走 [ReviewService.year]，和年视图、年度卡片是同一套口径——这里不新增存储，
+/// 也不自己数一遍，免得三处数字对不上。各 store 由 [SearchService.ensureLoaded] 补齐：
+/// 冷启动直接从这一页进来时列表还是空的，所以先加载再显示，加载期间给「—」而不是 0。
+class _YearGlance extends StatefulWidget {
+  const _YearGlance();
+
+  @override
+  State<_YearGlance> createState() => _YearGlanceState();
+}
+
+class _YearGlanceState extends State<_YearGlance> {
+  YearReview? _review;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await SearchService.ensureLoaded();
+    if (!mounted) return;
+    setState(() => _review = ReviewService.year(DateTime.now().year));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final YearReview? review = _review;
+    final int year = review?.year ?? DateTime.now().year;
+
+    return _Card(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$year 年',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.2,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => YearReviewPage(initialYear: year),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '年度回顾',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 15,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _GlanceCell(
+                  value: review?.activeDays,
+                  unit: '天',
+                  label: '有记录',
+                ),
+              ),
+              Expanded(
+                child: _GlanceCell(
+                  value: review?.records,
+                  unit: '条',
+                  label: '记录',
+                ),
+              ),
+              Expanded(
+                child: _GlanceCell(
+                  value: review?.checkins,
+                  unit: '次',
+                  label: '打卡',
+                ),
+              ),
+            ],
+          ),
+          _Divider(color: scheme.outlineVariant),
+          Text(
+            review == null
+                ? '正在读取本机数据…'
+                : (review.activeDays == 0
+                      ? '今年还没有记录，从今天开始记一条'
+                      // 存储说明在「关于」里说一次就够，这里只交代统计口径
+                      : '按本机记录统计，不含未来日期'),
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.3,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 摘要里的一个数字：大字数值 + 小字单位（基线对齐），下面一行标签。
+class _GlanceCell extends StatelessWidget {
+  const _GlanceCell({
+    required this.value,
+    required this.unit,
+    required this.label,
+  });
+
+  /// 空值表示还在加载。别把「还没读出来」画成 0，那会变成另一条假信息。
+  final int? value;
+  final String unit;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final int? v = value;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              v == null ? '—' : '$v',
+              style: TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+                letterSpacing: -0.6,
+                // 等宽数字：三个数位数不同也不会左右晃。
+                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+                color: (v != null && v == 0)
+                    ? scheme.onSurfaceVariant
+                    : scheme.onSurface,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              unit,
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+}
+
+/// 「关于」里的一行：左侧名目，右侧取值。
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
+              color: scheme.onSurface,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -184,16 +476,22 @@ class _SectionLabel extends StatelessWidget {
 
 /// 大圆角卡：底色 surfaceContainer、圆角 18、内边距 12
 class _Card extends StatelessWidget {
-  const _Card({required this.child});
+  const _Card({required this.child, this.padding = const EdgeInsets.all(12)});
 
   final Widget child;
+
+  /// 默认 12。摘要卡信息密度高，单独给大一点的呼吸，不改其它块的既有观感。
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(18)),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: child,
     );
   }
@@ -222,7 +520,11 @@ class _AppearanceSegments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    const labels = <ThemeMode, String>{ThemeMode.system: '系统默认', ThemeMode.light: '浅色', ThemeMode.dark: '深色'};
+    const labels = <ThemeMode, String>{
+      ThemeMode.system: '系统默认',
+      ThemeMode.light: '浅色',
+      ThemeMode.dark: '深色',
+    };
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -248,7 +550,11 @@ class _AppearanceSegments extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.label, required this.selected, required this.onTap});
+  const _Segment({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -269,9 +575,18 @@ class _Segment extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? scheme.surface : Colors.transparent,
           borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: selected ? scheme.outline : Colors.transparent, width: 1),
+          border: Border.all(
+            color: selected ? scheme.outline : Colors.transparent,
+            width: 1,
+          ),
           boxShadow: selected
-              ? [BoxShadow(color: scheme.shadow.withValues(alpha: 0.08), blurRadius: 6, offset: const Offset(0, 2))]
+              ? [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
               : null,
         ),
         child: AnimatedDefaultTextStyle(
@@ -301,7 +616,10 @@ class _SeedRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final option in SeedStore.options)
-          _Swatch(option: option, selected: option.color.toARGB32() == seed.toARGB32()),
+          _Swatch(
+            option: option,
+            selected: option.color.toARGB32() == seed.toARGB32(),
+          ),
       ],
     );
   }
@@ -368,7 +686,12 @@ class _SwatchState extends State<_Swatch> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   // 选中的亮环：2px primary，外面留 1px 空隙
-                  border: Border.all(color: widget.selected ? scheme.primary : Colors.transparent, width: 2),
+                  border: Border.all(
+                    color: widget.selected
+                        ? scheme.primary
+                        : Colors.transparent,
+                    width: 2,
+                  ),
                 ),
                 child: AnimatedContainer(
                   duration: MinePage.colorTransition,
@@ -385,7 +708,10 @@ class _SwatchState extends State<_Swatch> {
                       children: [
                         // 上深下浅，硬边（不是渐变）
                         CustomPaint(
-                          painter: _TwoTonePainter(top: topColor, bottom: bottom),
+                          painter: _TwoTonePainter(
+                            top: topColor,
+                            bottom: bottom,
+                          ),
                         ),
                         AnimatedOpacity(
                           duration: MinePage.colorTransition,
@@ -422,8 +748,12 @@ class _SwatchState extends State<_Swatch> {
                 duration: MinePage.colorTransition,
                 style: TextStyle(
                   fontSize: 10.5,
-                  fontWeight: widget.selected ? FontWeight.w600 : FontWeight.w500,
-                  color: widget.selected ? scheme.primary : scheme.onSurfaceVariant,
+                  fontWeight: widget.selected
+                      ? FontWeight.w600
+                      : FontWeight.w500,
+                  color: widget.selected
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
                 ),
                 child: Text(widget.option.name, textAlign: TextAlign.center),
               ),
@@ -454,59 +784,6 @@ class _TwoTonePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _TwoTonePainter old) => old.top != top || old.bottom != bottom;
-}
-
-/// 通知与同步：3 行列表，首行默认打开
-class _NotifyCard extends StatefulWidget {
-  const _NotifyCard();
-
-  @override
-  State<_NotifyCard> createState() => _NotifyCardState();
-}
-
-class _NotifyCardState extends State<_NotifyCard> {
-  final List<bool> _values = [true, false, false];
-
-  static const List<String> _titles = ['通知提醒', '后台同步', '仅在 Wi-Fi 下同步'];
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return _Card(
-      child: Column(
-        children: [
-          for (var i = 0; i < _titles.length; i++) ...[
-            if (i > 0) Container(height: 1, color: scheme.outline),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 11),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(_titles[i], style: TextStyle(fontSize: 14.5, color: scheme.onSurface)),
-                  ),
-                  SwitchTheme(
-                    data: SwitchThemeData(
-                      thumbColor: WidgetStateProperty.resolveWith(
-                        (states) => states.contains(WidgetState.selected) ? scheme.onPrimary : scheme.onSurfaceVariant,
-                      ),
-                      trackColor: WidgetStateProperty.resolveWith(
-                        (states) =>
-                            states.contains(WidgetState.selected) ? scheme.primary : scheme.surfaceContainerHigh,
-                      ),
-                      trackOutlineColor: WidgetStateProperty.resolveWith(
-                        (states) => states.contains(WidgetState.selected) ? scheme.primary : scheme.outline,
-                      ),
-                    ),
-                    child: Switch(value: _values[i], onChanged: (value) => setState(() => _values[i] = value)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  bool shouldRepaint(covariant _TwoTonePainter old) =>
+      old.top != top || old.bottom != bottom;
 }

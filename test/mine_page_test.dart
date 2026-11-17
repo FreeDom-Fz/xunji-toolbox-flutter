@@ -6,6 +6,7 @@ import 'package:studyapp/main.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
 import 'package:studyapp/pages/home_page.dart';
 import 'package:studyapp/pages/mine_page.dart';
+import 'package:studyapp/review/year_review_page.dart';
 import 'package:studyapp/theme/app_theme.dart';
 import 'package:studyapp/theme/seed_store.dart';
 import 'package:studyapp/theme/theme_store.dart';
@@ -18,7 +19,12 @@ Future<void> openMine(WidgetTester tester) async {
 
 Color mineSurface(WidgetTester tester) {
   final box = tester
-      .widgetList<ColoredBox>(find.descendant(of: find.byType(MinePage), matching: find.byType(ColoredBox)))
+      .widgetList<ColoredBox>(
+        find.descendant(
+          of: find.byType(MinePage),
+          matching: find.byType(ColoredBox),
+        ),
+      )
       .first;
   return box.color;
 }
@@ -31,12 +37,22 @@ void main() {
     SeedStore.instance.seed.value = SeedStore.options.first.color;
   });
 
-  testWidgets('我的页排布：标题、外观三档、色板、通知列表，无应用配色按钮', (tester) async {
+  testWidgets('我的页排布：标题、今年摘要、外观三档、色板、关于，没有假通知开关', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
 
-    expect(find.text('我的工作台'), findsOneWidget);
+    // 标题只在页面里一次；底栏那个「我的」是 tab，不算
+    expect(
+      find.descendant(of: find.byType(MinePage), matching: find.text('我的')),
+      findsOneWidget,
+    );
+    // 今年的数字与入口
+    expect(find.text('${DateTime.now().year} 年'), findsOneWidget);
+    expect(find.text('年度回顾'), findsOneWidget);
+    expect(find.text('有记录'), findsOneWidget);
+    expect(find.text('打卡'), findsOneWidget);
+
     expect(find.text('外观与主题'), findsOneWidget);
     expect(find.text('系统默认'), findsOneWidget);
     expect(find.text('浅色'), findsOneWidget);
@@ -44,8 +60,44 @@ void main() {
     for (final option in SeedStore.options) {
       expect(find.text(option.name), findsOneWidget);
     }
-    expect(find.text('通知与同步'), findsOneWidget);
+
+    expect(find.text('数据与迁移'), findsOneWidget);
+    expect(find.text('备份与迁移'), findsOneWidget);
+    expect(find.text('导出数据'), findsOneWidget);
+
+    // 关于在首屏之外，ListView 懒构建，得先滚到它的最后一行
+    final Finder list = find
+        .descendant(
+          of: find.byType(MinePage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('自用试用版，未上架'),
+      220,
+      scrollable: list,
+    );
+    expect(find.text('关于'), findsOneWidget);
+    expect(find.text('版本'), findsOneWidget);
+    expect(find.text('只存在这台手机，没有云同步'), findsOneWidget);
+
+    // 假开关已经撤掉：没有同步功能，就不该在界面上摆一个开关
+    expect(find.text('通知提醒'), findsNothing);
+    expect(find.text('后台同步'), findsNothing);
+    expect(find.byType(Switch), findsNothing);
     expect(find.text('应用这套配色'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('摘要里的「年度回顾」能进年视图', (tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+    await openMine(tester);
+
+    await tester.tap(find.text('年度回顾'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(YearReviewPage), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -91,12 +143,20 @@ void main() {
     // 选中态要跟着走：蓝色标签用 primary，黑白退回次要文字色
     Color labelColor(String name) {
       final animated = tester.widget<AnimatedDefaultTextStyle>(
-        find.ancestor(of: find.text(name), matching: find.byType(AnimatedDefaultTextStyle)).first,
+        find
+            .ancestor(
+              of: find.text(name),
+              matching: find.byType(AnimatedDefaultTextStyle),
+            )
+            .first,
       );
       return animated.style.color!;
     }
 
-    final scheme = ColorScheme.fromSeed(seedColor: blue.color, brightness: Brightness.light);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: blue.color,
+      brightness: Brightness.light,
+    );
     final bluePalette = AppPalette.fromSeed(blue.color, Brightness.light);
     expect(labelColor(blue.name), bluePalette.brandBlue);
     expect(labelColor(SeedStore.options.first.name), scheme.onSurfaceVariant);
@@ -105,9 +165,12 @@ void main() {
     expect(afterCard, isNot(beforeCard));
 
     // 卡片实际用的就是新种子的 surfaceContainer，说明这层 token 真的铺到了组件上
-    final cards = tester.widgetList<Container>(find.byType(Container)).where((c) {
+    final cards = tester.widgetList<Container>(find.byType(Container)).where((
+      c,
+    ) {
       final decoration = c.decoration;
-      return decoration is BoxDecoration && decoration.borderRadius == BorderRadius.circular(18);
+      return decoration is BoxDecoration &&
+          decoration.borderRadius == BorderRadius.circular(18);
     }).toList();
     expect(cards, isNotEmpty);
     final firstCard = cards.first.decoration! as BoxDecoration;
@@ -120,8 +183,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final SeedOption mono = SeedStore.options.first;
-    final Color green =
-        SeedStore.options.firstWhere((SeedOption o) => o.name == '绿色').color;
+    final Color green = SeedStore.options
+        .firstWhere((SeedOption o) => o.name == '绿色')
+        .color;
 
     // 起始：整站默认是黑白中性强调色
     expect(
@@ -141,13 +205,24 @@ void main() {
     // 回到主页：主题、底栏、认知树入口卡的强调色都换成了绿种子
     await tester.tap(find.text('主页'));
     await tester.pumpAndSettle();
-    expect(Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary, green);
-    expect(tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue, green);
+    expect(
+      Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary,
+      green,
+    );
+    expect(
+      tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue,
+      green,
+    );
 
     // 认知树页也吃同一颗种子
     await tester.tap(find.text('认知树'));
     await tester.pumpAndSettle();
-    expect(Theme.of(tester.element(find.byType(CognitionTreePage))).colorScheme.primary, green);
+    expect(
+      Theme.of(tester.element(find.byType(CognitionTreePage)))
+          .colorScheme
+          .primary,
+      green,
+    );
     expect(tester.takeException(), isNull);
   });
 
