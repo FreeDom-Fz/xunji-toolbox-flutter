@@ -53,7 +53,8 @@ void main() {
     expect(find.text('寻烬工具箱'), findsOneWidget);
     expect(find.text('自用试用版'), findsOneWidget);
     expect(find.text('一天一条，长成自己的个人认知树'), findsOneWidget);
-    expect(find.textContaining('1.1.4 · build'), findsOneWidget);
+    expect(find.textContaining('应用版本：1.1.4'), findsOneWidget);
+    expect(find.text('点一下翻到今年'), findsNothing);
     expect(find.text('年度回顾'), findsNothing);
     expect(find.text('有记录'), findsNothing);
 
@@ -75,6 +76,8 @@ void main() {
     );
     // 测试环境没有记录数据，背面底部给的是「从今天开始记一条」
     expect(find.text('今年还没有记录，从今天开始记一条'), findsOneWidget);
+    // 统计口径那句已按用户要求删掉，别再回来
+    expect(find.textContaining('按本机记录统计'), findsNothing);
     expect(find.text('寻烬工具箱'), findsNothing);
 
     // 再点一下转回正面

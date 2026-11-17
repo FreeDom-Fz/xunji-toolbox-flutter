@@ -16,10 +16,12 @@ import 'about_page.dart';
 
 /// 顶部双面卡的高度（两面共用）。
 ///
-/// 正面内容约 94、背面约 102，取 112 让两面都放得下、各留十几像素给内部留白；
-/// 一旦两面各按自己的内容定高，翻转时卡会长高/缩矮，下面整页跟着跳一下，
-/// 这是用户明确不要的观感。改字号时把这里跟着调，别退回 `AnimatedSize`。
-const double _faceHeight = 112;
+/// 正面是一张名片（字标 + 名称/徽章 + 副标题 + 版本行），内容约 79；
+/// 背面两段（年份与入口、三列数字），内容约 65，空态再加一行提示到 78。
+/// 取 108 让两面都放得下、各留一段呼吸；一旦两面各按自己的内容定高，
+/// 翻转时卡会长高/缩矮，下面整页跟着跳一下，这是用户明确不要的观感。
+/// 改字号时把这里跟着调，别退回 `AnimatedSize`。
+const double _faceHeight = 108;
 
 /// 「我的」页：外观与主题配色板
 ///
@@ -405,6 +407,10 @@ class _FlipCardState extends State<_FlipCard>
 
 /// 卡片正面：App 名片。头像位置先用字标——还没有美术图标资源，
 /// 等有图了把 [_AppMark] 换成 `Image.asset` 就行，其余布局不用动。
+///
+/// 排法照用户给的参考图：左边一块标，右边三行文案紧凑地堆在一起
+/// （名称 + 徽章 / 副标题 / 版本行），整组在卡内垂直居中，
+/// 不做上下两端撑开——名片就该是这几行字挨在一起，中间不空一段。
 class _MeCard extends StatelessWidget {
   const _MeCard();
 
@@ -414,16 +420,13 @@ class _MeCard extends StatelessWidget {
 
     return _HeroCard(
       child: Column(
-        // 两面共用 [_faceHeight]，这里靠 spaceBetween 把底行压到卡底，
-        // 正面内容比背面短，差值落在中间那段空档里，不会出现「下半张卡是空的」
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const _AppMark(),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -438,6 +441,7 @@ class _MeCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 19,
+                              height: 1.2,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,
                               color: scheme.onSurface,
@@ -448,48 +452,31 @@ class _MeCard extends StatelessWidget {
                         const _Badge(kBadgeLabel),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       kAppTagline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11,
-                        height: 1.35,
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      kVersionLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        letterSpacing: 0.1,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          Row(
-            children: [
-              Text(
-                kVersionLabel,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  height: 1.3,
-                  letterSpacing: 0.1,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const Spacer(),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '点一下翻到今年',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      height: 1.3,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(Icons.refresh, size: 11, color: scheme.outline),
-                ],
               ),
             ],
           ),
@@ -514,7 +501,8 @@ class _GlanceFace extends StatelessWidget {
     return _HeroCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
-        // 与正面同一套三段节奏：顶行（年份 + 入口）、中间三列、底行口径说明
+        // 顶行（年份 + 入口）贴顶、三列贴底；有数据时不留第三段说明，
+        // 空态与加载态才补一行提示，那两行只在这种时候才有信息价值
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -590,21 +578,10 @@ class _GlanceFace extends StatelessWidget {
               ),
             ],
           ),
-          Text(
-            r == null
-                ? '正在读取本机数据…'
-                : (r.activeDays == 0
-                      ? '今年还没有记录，从今天开始记一条'
-                      // 存储说明在「关于」里说一次就够，这里只交代统计口径
-                      : '按本机记录统计，不含未来日期'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.3,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+          if (r == null)
+            _GlanceNote('正在读取本机数据…')
+          else if (r.activeDays == 0)
+            _GlanceNote('今年还没有记录，从今天开始记一条'),
         ],
       ),
     );
@@ -619,17 +596,17 @@ class _AppMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 48,
-      height: 48,
+      width: 50,
+      height: 50,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Text(
         '寻',
         style: TextStyle(
-          fontSize: 19,
+          fontSize: 20,
           fontWeight: FontWeight.w800,
           color: scheme.onPrimaryContainer,
         ),
@@ -663,6 +640,29 @@ class _Badge extends StatelessWidget {
           letterSpacing: 0.2,
           color: scheme.onSurfaceVariant,
         ),
+      ),
+    );
+  }
+}
+
+/// 背面底部的一行短提示。只有「还在读」和「今年没记录」两种情况会用到，
+/// 有数据时不渲染这一行——统计口径那句被用户点名删掉了，别再塞回来。
+class _GlanceNote extends StatelessWidget {
+  const _GlanceNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 10,
+        height: 1.3,
+        color: scheme.onSurfaceVariant,
       ),
     );
   }
