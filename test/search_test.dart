@@ -562,6 +562,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('这一天没有账单记录'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('today_empty_note')),
+        findsOneWidget,
+        reason: '空档位要说明别的类型在「全部」里，否则看着像数据丢了',
+      );
       expect(find.text('数学'), findsNothing, reason: '空档位不能静默退回「全部」，否则点了像没反应');
 
       // 再点同一个图标＝取消筛选

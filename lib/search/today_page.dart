@@ -312,6 +312,11 @@ class _TodayPageState extends State<TodayPage> {
                     showHint:
                         activeFilter == _TimelineFilter.all &&
                         !(_rangeIsCurrent && snap.entries.length <= 2),
+                    // 筛到某一档而这一档是空的时候，得说清楚「别的记录去哪了」，
+                    // 否则用户会以为数据丢了。
+                    note: activeFilter == _TimelineFilter.all
+                        ? null
+                        : '工时、打卡等不在这一档，点「全部」才看得到',
                   )
                 else if (_range == _RecordRange.day)
                   _Timeline(entries: shownEntries)
@@ -1505,6 +1510,7 @@ class _EmptyToday extends StatelessWidget {
     required this.title,
     required this.isToday,
     this.showHint = true,
+    this.note,
   });
 
   final String title;
@@ -1512,6 +1518,9 @@ class _EmptyToday extends StatelessWidget {
 
   /// 下面已经给出补记卡片时不再重复「去主页记一笔」的提示。
   final bool showHint;
+
+  /// 额外的一行说明，例如筛到空档位时告诉用户别的类型在「全部」里。
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
@@ -1543,6 +1552,15 @@ class _EmptyToday extends StatelessWidget {
               isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+            ),
+          ],
+          if (note != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              note!,
+              key: const ValueKey<String>('today_empty_note'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
             ),
           ],
         ],

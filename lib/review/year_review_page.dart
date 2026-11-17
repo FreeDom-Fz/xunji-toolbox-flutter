@@ -6,6 +6,7 @@ import '../widgets/module_ui.dart';
 import 'day_review_page.dart';
 import 'review_models.dart';
 import 'review_service.dart';
+import 'year_card_page.dart';
 
 /// 年视图：12 个月的记录格子，点某一天进入当天回放。
 ///
@@ -128,6 +129,10 @@ class _YearReviewPageState extends State<YearReviewPage> {
                           _MonthCard(month: month),
                           const SizedBox(height: 10),
                         ],
+                        if (_review!.records > 0) ...<Widget>[
+                          const SizedBox(height: 4),
+                          _YearCardEntry(review: _review!),
+                        ],
                       ],
                     ),
             ),
@@ -247,6 +252,74 @@ class _Fact extends StatelessWidget {
         ],
       ),
       style: const TextStyle(fontSize: 11),
+    );
+  }
+}
+
+/// 年视图底部那一条：把这一年的汇总做成一张能存下来 / 发出去的卡片。
+class _YearCardEntry extends StatelessWidget {
+  const _YearCardEntry({required this.review});
+
+  final YearReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return ModuleCard(
+      key: const ValueKey<String>('year_card_entry'),
+      padding: EdgeInsets.zero,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => YearCardPage(review: review),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  Icons.image_outlined,
+                  size: 19,
+                  color: palette.textSecondary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        '生成年度卡片',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '把这一年的数字做成一张图，可保存或分享',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: palette.textTertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: palette.textTertiary,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -446,16 +519,6 @@ String _dateKey(DateTime day) {
 bool _sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 
-String _duration(int minutes) {
-  if (minutes <= 0) return '0 分钟';
-  if (minutes < 60) return '$minutes 分钟';
-  final int hours = minutes ~/ 60;
-  final int rest = minutes % 60;
-  return rest == 0 ? '$hours 小时' : '$hours 小时 $rest 分';
-}
+String _duration(int minutes) => reviewDuration(minutes);
 
-String _money(int cents) {
-  final int yuan = cents ~/ 100;
-  final int fen = cents % 100;
-  return fen == 0 ? '¥$yuan' : '¥$yuan.${fen.toString().padLeft(2, '0')}';
-}
+String _money(int cents) => reviewMoney(cents);

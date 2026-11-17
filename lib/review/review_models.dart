@@ -102,3 +102,20 @@ class YearReview {
 
   bool get isEmpty => records == 0;
 }
+
+/// 年度回顾里时长的统一写法：60 分钟起进位到小时，整点不拖「0 分」。
+/// 年视图与年度卡片共用这一份，避免两处口径漂移。
+String reviewDuration(int minutes) {
+  if (minutes <= 0) return '0 分钟';
+  if (minutes < 60) return '$minutes 分钟';
+  final int hours = minutes ~/ 60;
+  final int rest = minutes % 60;
+  return rest == 0 ? '$hours 小时' : '$hours 小时 $rest 分';
+}
+
+/// 金额：整元不带小数，有分则固定两位。
+String reviewMoney(int cents) {
+  final int yuan = cents ~/ 100;
+  final int fen = cents % 100;
+  return fen == 0 ? '¥$yuan' : '¥$yuan.${fen.toString().padLeft(2, '0')}';
+}

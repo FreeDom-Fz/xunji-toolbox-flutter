@@ -6,14 +6,19 @@ import 'package:flutter/services.dart';
 /// 树文件的进出口：写文件交给系统分享面板、拉系统文件选择器读回文本。
 /// 依旧走 MainActivity 里的一条 MethodChannel，不引第三方包。
 class TransferService {
-  static const MethodChannel _channel = MethodChannel('com.example.studyapp/transfer');
+  static const MethodChannel _channel = MethodChannel(
+    'com.example.studyapp/transfer',
+  );
 
   /// 系统选择器读回来的文件
   static const int maxPickBytes = 32 * 1024 * 1024;
 
   /// 把导出的 JSON 落到应用缓存目录（exports/），再交给系统分享面板。
   /// 返回落盘路径；用户没选分享目标或失败时返回 null。
-  static Future<String?> shareTreeJson({required String json, required String fileName}) async {
+  static Future<String?> shareTreeJson({
+    required String json,
+    required String fileName,
+  }) async {
     try {
       final base = await _channel.invokeMethod<String>('cacheDir');
       if (base == null || base.isEmpty) {
@@ -25,11 +30,14 @@ class TransferService {
       }
       final file = File('${dir.path}${Platform.pathSeparator}$fileName');
       await file.writeAsString(json, flush: true);
-      final ok = await _channel.invokeMethod<bool>('shareFile', <String, String>{
-        'path': file.path,
-        'mime': 'application/json',
-        'title': fileName,
-      });
+      final ok = await _channel.invokeMethod<bool>(
+        'shareFile',
+        <String, String>{
+          'path': file.path,
+          'mime': 'application/json',
+          'title': fileName,
+        },
+      );
       return ok == true ? file.path : null;
     } on MissingPluginException {
       return null;
@@ -85,13 +93,16 @@ class TransferService {
   }
 
   /// 拉起系统分享面板发一个已经落盘的文件（音频 / zip / 图片都用它）
-  static Future<bool> shareFile({required String path, required String mime, required String title}) async {
+  static Future<bool> shareFile({
+    required String path,
+    required String mime,
+    required String title,
+  }) async {
     try {
-      final bool? ok = await _channel.invokeMethod<bool>('shareFile', <String, String>{
-        'path': path,
-        'mime': mime,
-        'title': title,
-      });
+      final bool? ok = await _channel.invokeMethod<bool>(
+        'shareFile',
+        <String, String>{'path': path, 'mime': mime, 'title': title},
+      );
       return ok == true;
     } on MissingPluginException {
       return false;
@@ -110,12 +121,39 @@ class TransferService {
     String mime = 'application/octet-stream',
   }) async {
     try {
-      final String? saved = await _channel.invokeMethod<String>('saveToDownloads', <String, String>{
-        'path': path,
-        'name': name,
-        'mime': mime,
-      });
+      final String? saved = await _channel.invokeMethod<String>(
+        'saveToDownloads',
+        <String, String>{'path': path, 'name': name, 'mime': mime},
+      );
       return (saved == null || saved.isEmpty) ? null : saved;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 把一段二进制落到缓存目录的 `exports/` 下，返回绝对路径。
+  /// 年度卡片这类内存里渲染出来的 PNG 用它，先落盘再决定分享还是存进下载目录。
+  static Future<String?> writeCacheBytes({
+    required Uint8List bytes,
+    required String fileName,
+    String subdir = 'exports',
+  }) async {
+    try {
+      final String? base = await cacheDir();
+      if (base == null || base.isEmpty) {
+        return null;
+      }
+      final Directory dir = Directory('$base${Platform.pathSeparator}$subdir');
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
+      final File file = File('${dir.path}${Platform.pathSeparator}$fileName');
+      await file.writeAsBytes(bytes, flush: true);
+      return file.path;
     } on MissingPluginException {
       return null;
     } on PlatformException {
@@ -143,9 +181,14 @@ class TransferService {
   /// 拉起系统文件选择器选一个表格文件（xlsx / csv），复制到缓存后返回 `{name, path}`；
   /// 与 [pickTreeFile] 的区别是不按文本读，二进制原样落盘，交给表格解析器处理。
   /// [anyFile] 为真时不限 MIME，备份的 `.xbk` 也能出现在选择器里。
-  static Future<Map<String, String>?> pickDocument({bool anyFile = false}) async {
+  static Future<Map<String, String>?> pickDocument({
+    bool anyFile = false,
+  }) async {
     try {
-      final map = await _channel.invokeMapMethod<String, String>('pickDocument', <String, Object?>{'anyFile': anyFile});
+      final map = await _channel.invokeMapMethod<String, String>(
+        'pickDocument',
+        <String, Object?>{'anyFile': anyFile},
+      );
       if (map == null) {
         return null;
       }
@@ -160,7 +203,10 @@ class TransferService {
   /// 把导入时内嵌的图片字节落回本机 note_images/，返回新的绝对路径
   static Future<String> saveImportedImage(Uint8List bytes, String ext) async {
     try {
-      final path = await _channel.invokeMethod<String>('saveImage', <String, Object>{'bytes': bytes, 'ext': ext});
+      final path = await _channel.invokeMethod<String>(
+        'saveImage',
+        <String, Object>{'bytes': bytes, 'ext': ext},
+      );
       if (path == null || path.isEmpty) {
         throw StateError('图片没存下来');
       }

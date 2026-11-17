@@ -180,6 +180,16 @@ void main() {
       home: child,
     );
 
+    test('时长与金额格式化口径统一', () {
+      expect(reviewDuration(0), '0 分钟');
+      expect(reviewDuration(45), '45 分钟');
+      expect(reviewDuration(540), '9 小时');
+      expect(reviewDuration(565), '9 小时 25 分');
+      expect(reviewMoney(0), '¥0');
+      expect(reviewMoney(1250), '¥12.50');
+      expect(reviewMoney(4506), '¥45.06');
+    });
+
     testWidgets('今日页有年视图入口，点开能看到月份格子', (WidgetTester tester) async {
       await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
       await tester.pumpAndSettle();
@@ -233,6 +243,29 @@ void main() {
       expect(find.text('2026 年 11 月 14 日'), findsOneWidget);
       expect(find.textContaining('当天记录'), findsOneWidget);
       expect(find.textContaining('午饭'), findsWidgets);
+    });
+
+    testWidgets('年视图底部能进年度卡片，卡片带年份与 12 个月条', (WidgetTester tester) async {
+      await tester.pumpWidget(app(const YearReviewPage(initialYear: 2026)));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey<String>('year_card_entry')),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('year_card_entry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('年度卡片'), findsOneWidget);
+      expect(find.text('每月记录'), findsOneWidget);
+      expect(find.text('寻烬工具箱'), findsOneWidget);
+      expect(find.text('2026'), findsWidgets);
+      // 3 天在记录：卡片副标按 review.activeDays 出字
+      expect(find.textContaining('3 天在记录'), findsOneWidget);
+      // 出图按钮：保存与分享都在，测试里不点（toImage 在测试环境不可用）
+      expect(find.text('保存图片'), findsOneWidget);
+      expect(find.text('分享'), findsOneWidget);
     });
   });
 }
