@@ -57,9 +57,14 @@ void main() {
     expect(find.text('年度回顾'), findsNothing);
     expect(find.text('有记录'), findsNothing);
 
+    // 翻面前后卡的高度必须一模一样：翻转只发生在 3D 旋转里，卡不长高
+    final Finder card = find.byKey(const ValueKey<String>('mine_card'));
+    final double frontHeight = tester.getSize(card).height;
+
     // 点一下翻到背面：今年的数字与入口
     await tester.tap(find.text('寻烬工具箱'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(card).height, frontHeight);
     expect(find.text('${DateTime.now().year} 年'), findsOneWidget);
     expect(find.text('年度回顾'), findsOneWidget);
     expect(find.text('有记录'), findsOneWidget);
@@ -75,6 +80,7 @@ void main() {
     // 再点一下转回正面
     await tester.tap(find.text('${DateTime.now().year} 年'));
     await tester.pumpAndSettle();
+    expect(tester.getSize(card).height, frontHeight);
     expect(find.text('寻烬工具箱'), findsOneWidget);
     expect(find.text('年度回顾'), findsNothing);
 

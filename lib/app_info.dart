@@ -4,5 +4,5 @@
 /// 没有为一行字引 `package_info_plus`——那要新增一个插件只为读版本号，不划算。
 const String kAppName = '寻烬工具箱';
 const String kAppTagline = '一天一条，长成自己的个人认知树';
-const String kVersionLabel = '1.1.4 · build 11';
+const String kVersionLabel = '1.1.4 · build 12';
 const String kBadgeLabel = '自用试用版';

@@ -14,6 +14,13 @@ import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 import 'about_page.dart';
 
+/// 顶部双面卡的高度（两面共用）。
+///
+/// 正面内容约 94、背面约 102，取 112 让两面都放得下、各留十几像素给内部留白；
+/// 一旦两面各按自己的内容定高，翻转时卡会长高/缩矮，下面整页跟着跳一下，
+/// 这是用户明确不要的观感。改字号时把这里跟着调，别退回 `AnimatedSize`。
+const double _faceHeight = 112;
+
 /// 「我的」页：外观与主题配色板
 ///
 /// 取色链路：种子色 → `ColorScheme.fromSeed(seedColor:, brightness:)` → 组件只引用
@@ -283,6 +290,7 @@ class _YearGlanceState extends State<_YearGlance> {
   @override
   Widget build(BuildContext context) {
     return _FlipCard(
+      key: const ValueKey<String>('mine_card'),
       active: widget.active,
       front: const _MeCard(),
       back: _GlanceFace(review: _review),
@@ -292,10 +300,11 @@ class _YearGlanceState extends State<_YearGlance> {
 
 /// 双面卡：绕竖直轴翻 180°。
 ///
-/// 两面共用一个固定高度（随字号缩放），翻转过程中外面那层尺寸不变，
+/// 两面共用 [_faceHeight] 这一个高度，翻转过程中外面那层尺寸不变，
 /// 否则高度一缩一涨会把下面的内容一起顶动。90° 时切面，避免看到镜文字。
 class _FlipCard extends StatefulWidget {
   const _FlipCard({
+    super.key,
     required this.front,
     required this.back,
     required this.active,
@@ -361,11 +370,10 @@ class _FlipCardState extends State<_FlipCard>
           scale: _pressed ? 0.985 : 1,
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
-          // 两面高矮差 20 上下，翻转时让高度跟着补间，下面的内容不会被打断一下
-          child: AnimatedSize(
-            duration: const Duration(milliseconds: 360),
-            curve: Curves.easeInOutCubic,
-            alignment: Alignment.topCenter,
+          // 两面同一高度：翻转只发生在这张卡的 3D 旋转里，
+          // 卡本身不长不缩，下面的内容一个像素都不动
+          child: SizedBox(
+            height: _faceHeight,
             child: AnimatedBuilder(
               animation: _curve,
               builder: (context, _) {
@@ -404,19 +412,21 @@ class _MeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return _Card(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+    return _HeroCard(
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        // 两面共用 [_faceHeight]，这里靠 spaceBetween 把底行压到卡底，
+        // 正面内容比背面短，差值落在中间那段空档里，不会出现「下半张卡是空的」
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const _AppMark(),
-              const SizedBox(width: 13),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -427,24 +437,24 @@ class _MeCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
+                              letterSpacing: -0.2,
                               color: scheme.onSurface,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 7),
                         const _Badge(kBadgeLabel),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 6),
                     Text(
                       kAppTagline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 11,
                         height: 1.35,
                         color: scheme.onSurfaceVariant,
                       ),
@@ -454,21 +464,32 @@ class _MeCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 13),
           Row(
             children: [
               Text(
                 kVersionLabel,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10.5,
+                  height: 1.3,
                   letterSpacing: 0.1,
                   color: scheme.onSurfaceVariant,
                 ),
               ),
               const Spacer(),
-              Text(
-                '点一下翻到今年',
-                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '点一下翻到今年',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.3,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.refresh, size: 11, color: scheme.outline),
+                ],
               ),
             ],
           ),
@@ -490,11 +511,11 @@ class _GlanceFace extends StatelessWidget {
     final YearReview? r = review;
     final int year = r?.year ?? DateTime.now().year;
 
-    return _Card(
-      // 左右与正面一致，翻面时内容不会横向错位
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+    return _HeroCard(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        // 与正面同一套三段节奏：顶行（年份 + 入口）、中间三列、底行口径说明
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -503,26 +524,28 @@ class _GlanceFace extends StatelessWidget {
                 child: Text(
                   '$year 年',
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                    color: scheme.onSurfaceVariant,
+                    fontSize: 13,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
               Material(
                 type: MaterialType.transparency,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => YearReviewPage(initialYear: year),
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 2,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 5, 4),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -530,15 +553,17 @@ class _GlanceFace extends StatelessWidget {
                         Text(
                           '年度回顾',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.5,
+                            height: 1.3,
                             fontWeight: FontWeight.w600,
-                            color: scheme.onSurface,
+                            color: scheme.primary,
                           ),
                         ),
+                        const SizedBox(width: 1),
                         Icon(
                           Icons.chevron_right_rounded,
-                          size: 15,
-                          color: scheme.onSurfaceVariant,
+                          size: 14,
+                          color: scheme.primary,
                         ),
                       ],
                     ),
@@ -547,7 +572,6 @@ class _GlanceFace extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 9),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -566,10 +590,6 @@ class _GlanceFace extends StatelessWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Container(height: 1, color: scheme.outlineVariant),
-          ),
           Text(
             r == null
                 ? '正在读取本机数据…'
@@ -577,8 +597,10 @@ class _GlanceFace extends StatelessWidget {
                       ? '今年还没有记录，从今天开始记一条'
                       // 存储说明在「关于」里说一次就够，这里只交代统计口径
                       : '按本机记录统计，不含未来日期'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 10,
               height: 1.3,
               color: scheme.onSurfaceVariant,
             ),
@@ -597,17 +619,17 @@ class _AppMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(15),
       ),
       child: Text(
         '寻',
         style: TextStyle(
-          fontSize: 21,
+          fontSize: 19,
           fontWeight: FontWeight.w800,
           color: scheme.onPrimaryContainer,
         ),
@@ -626,7 +648,7 @@ class _Badge extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(6),
@@ -635,7 +657,8 @@ class _Badge extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 9.5,
+          fontSize: 9,
+          height: 1.3,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.2,
           color: scheme.onSurfaceVariant,
@@ -673,10 +696,10 @@ class _GlanceCell extends StatelessWidget {
             Text(
               v == null ? '—' : '$v',
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
-                height: 1.1,
-                letterSpacing: -0.6,
+                height: 1.15,
+                letterSpacing: -0.5,
                 // 等宽数字：三个数位数不同也不会左右晃。
                 fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
                 color: (v != null && v == 0)
@@ -684,17 +707,25 @@ class _GlanceCell extends StatelessWidget {
                     : scheme.onSurface,
               ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 3),
             Text(
               unit,
-              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.3,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1.3,
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -810,6 +841,48 @@ class _SectionLabel extends StatelessWidget {
 }
 
 /// 大圆角卡：底色 surfaceContainer、圆角 18、内边距 12
+/// 顶部双面卡的底：比普通 [_Card] 更「有实体感」一点。
+///
+/// 圆角 20、一圈 `outlineVariant` 细边、一层很淡的落影。纯色圆角块在浅色下
+/// 和页面底几乎同色，卡就「贴」在背景上；描边 + 落影给了它一层边界，
+/// 深色下也靠这圈边把卡从底色里提出来。阴影用 `scheme.shadow`，翻面时
+/// 跟着卡一起转，不会出现「影子留在原地」。
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 14),
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: padding,
+      // 两面都撑满 [_faceHeight]，内部靠 spaceBetween 分配留白
+      alignment: Alignment.topLeft,
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.75),
+          width: 1,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: scheme.shadow.withValues(alpha: 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
 class _Card extends StatelessWidget {
   const _Card({required this.child, this.padding = const EdgeInsets.all(12)});
 
