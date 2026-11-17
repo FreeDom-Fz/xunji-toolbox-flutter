@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../app_info.dart';
 import '../backup/backup_page.dart';
 import '../export/data_export_page.dart';
 import '../review/review_models.dart';
@@ -11,10 +12,7 @@ import '../search/search_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
-
-/// 版本标签：跟 `pubspec.yaml` 的 `version:` 行是同一件事，出包时两处一起改。
-/// 没有为一行字引 `package_info_plus`，那要新增一个插件只为读版本号，不划算。
-const String _versionLabel = '1.1.4 · build 10';
+import 'about_page.dart';
 
 /// 「我的」页：外观与主题配色板
 ///
@@ -218,15 +216,30 @@ class _Board extends StatelessWidget {
             _SectionLabel('关于'),
             const SizedBox(height: 8),
             _Card(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const _InfoRow(label: '版本', value: _versionLabel),
-                  _Divider(color: scheme.outlineVariant),
-                  const _InfoRow(label: '存储', value: '只存在这台手机，没有云同步'),
-                  _Divider(color: scheme.outlineVariant),
-                  const _InfoRow(label: '性质', value: '自用试用版，未上架'),
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _AboutTile(
+                    icon: Icons.info_outline,
+                    title: '关于我们',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AboutPage(),
+                      ),
+                    ),
+                  ),
+                  const _AboutTile(
+                    icon: Icons.refresh,
+                    title: '检查更新',
+                    note: '更新检查稍后接入',
+                  ),
+                  const _AboutTile(
+                    icon: Icons.code,
+                    title: '项目开源',
+                    note: '源码地址待补',
+                    external: true,
+                  ),
                 ],
               ),
             ),
@@ -410,7 +423,7 @@ class _MeCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            '寻烬工具箱',
+                            kAppName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -422,12 +435,12 @@ class _MeCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const _Badge('自用试用版'),
+                        const _Badge(kBadgeLabel),
                       ],
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '一天一条，长成自己的个人认知树',
+                      kAppTagline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -445,7 +458,7 @@ class _MeCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                _versionLabel,
+                kVersionLabel,
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 0.1,
@@ -688,36 +701,90 @@ class _GlanceCell extends StatelessWidget {
   }
 }
 
-/// 「关于」里的一行：左侧名目，右侧取值。
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.label, required this.value});
+/// 「关于」卡里的一行：图标底 + 标题（可带一句说明）+ 右侧箭头。
+///
+/// [onTap] 为空时整行不可点——检查更新、项目开源这轮只是占位，
+/// 挂上水波却什么都不发生，比不能点更糟；等真接上功能，补一个回调就行。
+/// [external] 为真时右侧换成外链图标，提示「点了会跳出 App」。
+class _AboutTile extends StatelessWidget {
+  const _AboutTile({
+    required this.icon,
+    required this.title,
+    this.note,
+    this.external = false,
+    this.onTap,
+  });
 
-  final String label;
-  final String value;
+  final IconData icon;
+  final String title;
+  final String? note;
+  final bool external;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-              color: scheme.onSurface,
+
+    final Widget body = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      child: Row(
+        children: <Widget>[
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                if (note != null) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    note!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Icon(
+            external ? Icons.open_in_new : Icons.chevron_right_rounded,
+            size: external ? 15 : 20,
+            color: scheme.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: body,
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
+import 'package:studyapp/pages/about_page.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
 import 'package:studyapp/pages/home_page.dart';
 import 'package:studyapp/pages/mine_page.dart';
@@ -96,14 +97,16 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
-    await tester.scrollUntilVisible(
-      find.text('自用试用版，未上架'),
-      220,
-      scrollable: list,
-    );
+    await tester.scrollUntilVisible(find.text('源码地址待补'), 220, scrollable: list);
     expect(find.text('关于'), findsOneWidget);
-    expect(find.text('版本'), findsOneWidget);
-    expect(find.text('只存在这台手机，没有云同步'), findsOneWidget);
+    expect(find.text('关于我们'), findsOneWidget);
+    expect(find.text('检查更新'), findsOneWidget);
+    expect(find.text('项目开源'), findsOneWidget);
+    expect(find.text('更新检查稍后接入'), findsOneWidget);
+
+    // 老的三行纯文本已经撤掉
+    expect(find.text('版本'), findsNothing);
+    expect(find.text('只存在这台手机，没有云同步'), findsNothing);
 
     // 假开关已经撤掉：没有同步功能，就不该在界面上摆一个开关
     expect(find.text('通知提醒'), findsNothing);
@@ -126,6 +129,62 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(YearReviewPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('「关于我们」能进关于页，页内两块与联系方式齐全', (tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+    await openMine(tester);
+
+    final Finder list = find
+        .descendant(
+          of: find.byType(MinePage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(find.text('关于我们'), 220, scrollable: list);
+    await tester.tap(find.text('关于我们'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AboutPage), findsOneWidget);
+    // 顶栏标题与「关于」块里的名称同字，只在 AboutPage 内算一处
+    expect(
+      find.descendant(of: find.byType(AboutPage), matching: find.text('关于我们')),
+      findsOneWidget,
+    );
+    expect(find.text('寻烬工具箱'), findsOneWidget);
+
+    // 关于块：协议与隐私只摆名字、备案号占位，都不做跳转
+    expect(find.text('用户协议'), findsOneWidget);
+    expect(find.text('隐私政策'), findsOneWidget);
+    expect(find.text('暂未备案'), findsOneWidget);
+
+    // 支持与社区
+    expect(find.text('官网'), findsOneWidget);
+    expect(find.text('39.106.159.23'), findsOneWidget);
+    expect(find.text('发送邮件'), findsOneWidget);
+    expect(find.text('xunjin_studio@126.com'), findsOneWidget);
+    expect(find.text('QQ 群'), findsOneWidget);
+    expect(find.text('1134205050'), findsOneWidget);
+
+    // 页脚在屏外，滚到底再断言
+    await tester.scrollUntilVisible(
+      find.text('Copyright © 2026 寻烬工具箱'),
+      180,
+      scrollable: find
+          .descendant(
+            of: find.byType(AboutPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Copyright © 2026 寻烬工具箱'), findsOneWidget);
+
+    // 顶栏返回回到「我的」
+    await tester.tap(find.byKey(const ValueKey<String>('module_back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AboutPage), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
