@@ -1197,7 +1197,9 @@ class _PeriodTimeline extends StatelessWidget {
                         ),
                   count: groups[g].entries.length,
                 ),
-                const SizedBox(height: 4),
+                // 日期行与卡片之间留 8：原来只有 4，日期几乎贴在卡顶上，
+                // 实拍看着像卡片的标题栏；8 让日期独立成一行、卡还是一整块。
+                const SizedBox(height: 8),
                 _EntryCard(entries: groups[g].entries),
               ],
             ),
@@ -1217,8 +1219,10 @@ class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Padding(
-      // 右侧留 14，与卡片内金额列右边缘对齐，日期条数不再比金额更靠外。
-      padding: const EdgeInsets.only(right: 14),
+      // 日期与条数整条往右挪 3：右 padding 从 14 收到 11，左边补上同样的 3，
+      // 两者一起右移、彼此仍是两端对齐。以前条数正好压着卡片金额的右边缘，
+      // 实拍看着比卡里的内容还靠外一点，用户要求整体右移一点点。
+      padding: const EdgeInsets.fromLTRB(3, 0, 11, 0),
       child: Row(
         children: <Widget>[
           Text(
