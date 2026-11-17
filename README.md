@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 框架 | Flutter 3.47.9（stable）/ Dart 3.13.7 |
-| 版本 | `1.1.4+7`（自用试用版，记录页类型筛选 + 年度卡片成图） |
+| 版本 | `1.1.4+8`（自用试用版，记录页类型筛选 + 年度卡片成图 + 概览四格等高） |
 | 平台 | Android（本次只生成了 android 目录） |
 | 包名 | `com.example.studyapp`（沿用原生版占位值） |
 | 应用名 | 寻烬工具箱 |
@@ -2118,6 +2118,17 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
   - 从目标页返回时保留当前区间与筛选，不重置；各 store 本来就是 ChangeNotifier，返回后数据自动刷新。
   - 每格用 `Material` 承载底色与圆角再套 `InkWell`：水波被圆角裁住，测试环境也不会再报 `No Material widget found`。
 - 验证：`flutter analyze` 干净；`test/search_test.dart` 25 项（新增「概览四格可点：点『条目』把筛选复位回全部」，并断言另外三格都挂着 InkWell）、全量 505 项通过；APK 76,079,087 B、SHA-256 `F4E9C61D…`。端上本月光/暗两套：点结余进记账页（2026 年 11 月）、点专注进学习专注、点待办进便签（见 hkkjljk）、先筛「账单」再点「条目」回到「全部」15→16→17 全部恢复。
+
+## 1.1.4+8 十轮：概览四格等高
+
+- 用户反馈「感觉条目、待办完成的卡片比专注和结余更大」。`uiautomator dump` 量了真实边界：宽四格都是 444px，高度是 244 / 244 / 244 / 241——偏小的其实是「结余」那一格，左列两格一起撑高，看上去就是左大右小。
+- 根因有两层，都在 `_SummaryMetric` 的详情行：
+  - 结余的详情不是纯 `Text`，而是 `FittedBox(BoxFit.scaleDown)`：`收 ¥240.30 · 支 ¥195.24` 一行放不下时整块等比缩小，高度跟着缩，比旁边固定两行的 `Text` 矮约 6dp（≈18px）。
+  - 两排 `Row` 用的是 `CrossAxisAlignment.start`，同一排两格各按内容高度，谁也不对齐谁。
+- 修法：
+  - 详情行钉成固定高度的槽——`detailLineHeight = MediaQuery.textScalerOf(context).scale(11.5) * 1.25`，`SizedBox(height: detailLineHeight) + Align(centerLeft)` 包住 `detailWidget` 或 `Text`，`maxLines` 从 2 收到 1（现有详情都是单行短句）。缩放只影响宽度，不再影响高度；字号放大时槽也跟着长，不会被裁。
+  - 两排 `Row` 外面各套一层 `IntrinsicHeight`，交叉轴改 `stretch`：同一排两格一定等高，未来换文案也不会再错位。没走「整卡 `IntrinsicHeight`」是因为两排中间有 10 的缝隙，按排各自对齐更省测量。
+- 验证：`dart format` 1 变更、`flutter analyze` 无问题、`test/search_test.dart` 25 项通过；APK 76,095,475 B、SHA-256 `958C347D…`（与上一版字节数相同，是 zip 对齐后的巧合，SHA 不同）。端上复测四格 bounds 从 `244 / 244 / 244 / 241` 变成 `244 / 244 / 244 / 244`，裁开放大看上下两排底边都齐。
 
 ## 1.1.4+7 九轮：版本号递增 + 空档位指引 + 年度卡片成图
 
