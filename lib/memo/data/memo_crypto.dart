@@ -20,7 +20,10 @@ class MemoCrypto {
   /// 新密钥：32 字节随机 → base64
   static String newKeyBase64() {
     final Random random = Random.secure();
-    final List<int> bytes = List<int>.generate(keyLength, (_) => random.nextInt(256));
+    final List<int> bytes = List<int>.generate(
+      keyLength,
+      (_) => random.nextInt(256),
+    );
     return base64Encode(bytes);
   }
 
@@ -28,9 +31,15 @@ class MemoCrypto {
   static String encrypt(String plain, String keyBase64) {
     final enc.Key key = enc.Key.fromBase64(keyBase64);
     final enc.IV iv = enc.IV.fromSecureRandom(16);
-    final enc.Encrypter encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
+    final enc.Encrypter encrypter = enc.Encrypter(
+      enc.AES(key, mode: enc.AESMode.cbc),
+    );
     final enc.Encrypted encrypted = encrypter.encrypt(plain, iv: iv);
-    return jsonEncode(<String, Object?>{'v': 1, 'iv': iv.base64, 'data': encrypted.base64});
+    return jsonEncode(<String, Object?>{
+      'v': 1,
+      'iv': iv.base64,
+      'data': encrypted.base64,
+    });
   }
 
   /// 密文包 → 明文 JSON；密钥不对或数据被改坏时抛 FormatException
@@ -39,9 +48,13 @@ class MemoCrypto {
     if (decoded is! Map) throw const FormatException('加密数据格式不对');
     final String ivText = (decoded['iv'] as String?) ?? '';
     final String dataText = (decoded['data'] as String?) ?? '';
-    if (ivText.isEmpty || dataText.isEmpty) throw const FormatException('加密数据不完整');
+    if (ivText.isEmpty || dataText.isEmpty) {
+      throw const FormatException('加密数据不完整');
+    }
     final enc.Key key = enc.Key.fromBase64(keyBase64);
-    final enc.Encrypter encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.cbc));
+    final enc.Encrypter encrypter = enc.Encrypter(
+      enc.AES(key, mode: enc.AESMode.cbc),
+    );
     try {
       return encrypter.decrypt64(dataText, iv: enc.IV.fromBase64(ivText));
     } catch (error) {

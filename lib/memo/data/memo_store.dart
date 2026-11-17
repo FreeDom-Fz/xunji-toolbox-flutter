@@ -46,20 +46,29 @@ class MemoStore extends ChangeNotifier {
 
   /// 未删除的记录，按修改时间倒序（列表默认口径）
   List<MemoItem> get activeItems {
-    final List<MemoItem> list = _items.where((MemoItem e) => !e.deleted).toList();
+    final List<MemoItem> list = _items
+        .where((MemoItem e) => !e.deleted)
+        .toList();
     list.sort((MemoItem a, MemoItem b) => b.updatedAt.compareTo(a.updatedAt));
     return list;
   }
 
   List<MemoItem> get trashedItems {
-    final List<MemoItem> list = _items.where((MemoItem e) => e.deleted).toList();
-    list.sort((MemoItem a, MemoItem b) => (b.deletedAt ?? b.updatedAt).compareTo(a.deletedAt ?? a.updatedAt));
+    final List<MemoItem> list = _items
+        .where((MemoItem e) => e.deleted)
+        .toList();
+    list.sort(
+      (MemoItem a, MemoItem b) =>
+          (b.deletedAt ?? b.updatedAt).compareTo(a.deletedAt ?? a.updatedAt),
+    );
     return list;
   }
 
   /// 待办：先按手动顺序，已完成的沉到最后（同状态内仍按手动顺序）
   List<MemoItem> get todos {
-    final List<MemoItem> list = _items.where((MemoItem e) => !e.deleted && e.kind == MemoKind.todo).toList();
+    final List<MemoItem> list = _items
+        .where((MemoItem e) => !e.deleted && e.kind == MemoKind.todo)
+        .toList();
     list.sort((MemoItem a, MemoItem b) {
       if (a.done != b.done) return a.done ? 1 : -1;
       if (a.sortIndex != b.sortIndex) return a.sortIndex.compareTo(b.sortIndex);
@@ -113,7 +122,8 @@ class MemoStore extends ChangeNotifier {
 
   Future<void> _save() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String key = prefs.getString(keyStorageKey) ?? MemoCrypto.newKeyBase64();
+    final String key =
+        prefs.getString(keyStorageKey) ?? MemoCrypto.newKeyBase64();
     await prefs.setString(keyStorageKey, key);
     final String plain = jsonEncode(<String, Object?>{
       'version': 1,
@@ -130,10 +140,14 @@ class MemoStore extends ChangeNotifier {
     final int index = _items.indexWhere((MemoItem e) => e.id == item.id);
     final int minOrder = _items.isEmpty
         ? 0
-        : _items.map((MemoItem e) => e.sortIndex).reduce((int a, int b) => a < b ? a : b);
+        : _items
+              .map((MemoItem e) => e.sortIndex)
+              .reduce((int a, int b) => a < b ? a : b);
     final MemoItem saved = item.copyWith(
       updatedAt: touch ? DateTime.now() : item.updatedAt,
-      sortIndex: index >= 0 || item.kind != MemoKind.todo ? item.sortIndex : minOrder - 1,
+      sortIndex: index >= 0 || item.kind != MemoKind.todo
+          ? item.sortIndex
+          : minOrder - 1,
     );
     if (index >= 0) {
       _items[index] = saved;
@@ -173,7 +187,9 @@ class MemoStore extends ChangeNotifier {
 
   /// 一键清空已完成
   Future<void> clearDoneTodos() async {
-    _items.removeWhere((MemoItem e) => !e.deleted && e.kind == MemoKind.todo && e.done);
+    _items.removeWhere(
+      (MemoItem e) => !e.deleted && e.kind == MemoKind.todo && e.done,
+    );
     await _save();
     notifyListeners();
   }
@@ -182,7 +198,10 @@ class MemoStore extends ChangeNotifier {
   Future<void> moveToTrash(String id) async {
     final int index = _items.indexWhere((MemoItem e) => e.id == id);
     if (index < 0) return;
-    _items[index] = _items[index].copyWith(deletedAt: DateTime.now(), updatedAt: DateTime.now());
+    _items[index] = _items[index].copyWith(
+      deletedAt: DateTime.now(),
+      updatedAt: DateTime.now(),
+    );
     await _save();
     notifyListeners();
   }
@@ -191,7 +210,10 @@ class MemoStore extends ChangeNotifier {
   Future<void> restore(String id) async {
     final int index = _items.indexWhere((MemoItem e) => e.id == id);
     if (index < 0) return;
-    _items[index] = _items[index].copyWith(clearDeletedAt: true, updatedAt: DateTime.now());
+    _items[index] = _items[index].copyWith(
+      clearDeletedAt: true,
+      updatedAt: DateTime.now(),
+    );
     await _save();
     notifyListeners();
   }
@@ -211,7 +233,9 @@ class MemoStore extends ChangeNotifier {
 
   /// 超过 30 天的回收站记录清掉
   void _purgeOldTrash({bool save = true}) {
-    final DateTime limit = DateTime.now().subtract(const Duration(days: trashKeepDays));
+    final DateTime limit = DateTime.now().subtract(
+      const Duration(days: trashKeepDays),
+    );
     final int before = _items.length;
     _items.removeWhere((MemoItem e) {
       final DateTime? at = e.deletedAt;
@@ -224,17 +248,21 @@ class MemoStore extends ChangeNotifier {
     if (_items.length <= maxItems) return;
     final List<MemoItem> sorted = List<MemoItem>.from(_items)
       ..sort((MemoItem a, MemoItem b) => a.createdAt.compareTo(b.createdAt));
-    final Set<String> drop = sorted.take(_items.length - maxItems).map((MemoItem e) => e.id).toSet();
+    final Set<String> drop = sorted
+        .take(_items.length - maxItems)
+        .map((MemoItem e) => e.id)
+        .toSet();
     _items.removeWhere((MemoItem e) => drop.contains(e.id));
     if (save) unawaited(_save());
   }
 
   /// 导出用的完整 JSON（明文，与落盘结构一致）
-  String buildBackupJson() => const JsonEncoder.withIndent('  ').convert(<String, Object?>{
-    'version': 1,
-    'exportedAt': DateTime.now().toIso8601String(),
-    'items': allItems.map((MemoItem e) => e.toJson()).toList(),
-  });
+  String buildBackupJson() =>
+      const JsonEncoder.withIndent('  ').convert(<String, Object?>{
+        'version': 1,
+        'exportedAt': DateTime.now().toIso8601String(),
+        'items': allItems.map((MemoItem e) => e.toJson()).toList(),
+      });
 
   /// 全量恢复后重新读盘：先把内存态清空，再按新 prefs 加载
   Future<void> reload() async {

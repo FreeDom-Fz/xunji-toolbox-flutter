@@ -17,7 +17,9 @@ Future<MemoRange?> showMemoCalendar(
     context: context,
     backgroundColor: paletteOf(context).sheetBg,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
     builder: (BuildContext sheetContext) {
       DateTime month = DateTime(initial.year, initial.month);
       return StatefulBuilder(
@@ -47,20 +49,28 @@ Future<MemoRange?> showMemoCalendar(
                         tooltip: '上个月',
                         icon: const Icon(Icons.chevron_left_rounded),
                         color: palette.textPrimary,
-                        onPressed: () => setState(() => month = DateTime(month.year, month.month - 1)),
+                        onPressed: () => setState(
+                          () => month = DateTime(month.year, month.month - 1),
+                        ),
                       ),
                       Expanded(
                         child: Text(
                           '${month.year} 年 ${month.month} 月',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                          ),
                         ),
                       ),
                       IconButton(
                         tooltip: '下个月',
                         icon: const Icon(Icons.chevron_right_rounded),
                         color: palette.textPrimary,
-                        onPressed: () => setState(() => month = DateTime(month.year, month.month + 1)),
+                        onPressed: () => setState(
+                          () => month = DateTime(month.year, month.month + 1),
+                        ),
                       ),
                     ],
                   ),
@@ -69,10 +79,24 @@ Future<MemoRange?> showMemoCalendar(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
                     children: <Widget>[
-                      for (final String w in const <String>['一', '二', '三', '四', '五', '六', '日'])
+                      for (final String w in const <String>[
+                        '一',
+                        '二',
+                        '三',
+                        '四',
+                        '五',
+                        '六',
+                        '日',
+                      ])
                         Expanded(
                           child: Center(
-                            child: Text(w, style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                            child: Text(
+                              w,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: palette.textTertiary,
+                              ),
+                            ),
                           ),
                         ),
                     ],
@@ -94,8 +118,12 @@ Future<MemoRange?> showMemoCalendar(
                           _CalendarCell(
                             day: day,
                             isToday: day == today,
-                            hasRecord: daysWithRecords.contains(MemoEngine.dateText(day)),
-                            onTap: () => Navigator.of(sheetContext).pop(MemoRange.day(day)),
+                            hasRecord: daysWithRecords.contains(
+                              MemoEngine.dateText(day),
+                            ),
+                            onTap: () =>
+                                Navigator.of(sheetContext)
+                                    .pop(MemoRange.day(day)),
                           ),
                     ],
                   ),
@@ -105,13 +133,17 @@ Future<MemoRange?> showMemoCalendar(
                   child: Row(
                     children: <Widget>[
                       TextButton(
-                        onPressed: () => Navigator.of(sheetContext).pop(const MemoRange.all()),
+                        onPressed: () =>
+                            Navigator.of(sheetContext)
+                                .pop(const MemoRange.all()),
                         child: const Text('全部时间'),
                       ),
                       const Spacer(),
                       FilledButton.tonal(
                         key: const ValueKey<String>('memo_cal_month'),
-                        onPressed: () => Navigator.of(sheetContext).pop(MemoRange.month(month)),
+                        onPressed: () =>
+                            Navigator.of(sheetContext)
+                                .pop(MemoRange.month(month)),
                         child: const Text('看这个月'),
                       ),
                     ],
@@ -139,7 +171,12 @@ List<DateTime?> _monthCells(DateTime month) {
 }
 
 class _CalendarCell extends StatelessWidget {
-  const _CalendarCell({required this.day, required this.isToday, required this.hasRecord, required this.onTap});
+  const _CalendarCell({
+    required this.day,
+    required this.isToday,
+    required this.hasRecord,
+    required this.onTap,
+  });
 
   final DateTime day;
   final bool isToday;

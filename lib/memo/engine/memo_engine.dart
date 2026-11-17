@@ -20,12 +20,14 @@ class MemoEngine {
 
   static String _pad(int v) => v.toString().padLeft(2, '0');
 
-  static String dateText(DateTime t) => '${t.year}-${_pad(t.month)}-${_pad(t.day)}';
+  static String dateText(DateTime t) =>
+      '${t.year}-${_pad(t.month)}-${_pad(t.day)}';
 
   static String timeText(DateTime t) => '${_pad(t.hour)}:${_pad(t.minute)}';
 
   /// 完整时间戳（详情页用，精确到秒，不可编辑）
-  static String stampText(DateTime t) => '${dateText(t)} ${_pad(t.hour)}:${_pad(t.minute)}:${_pad(t.second)}';
+  static String stampText(DateTime t) =>
+      '${dateText(t)} ${_pad(t.hour)}:${_pad(t.minute)}:${_pad(t.second)}';
 
   static String weekdayLabel(DateTime t) => '周${'一二三四五六日'[t.weekday - 1]}';
 
@@ -65,18 +67,26 @@ class MemoEngine {
   static List<MemoDayGroup> group(List<MemoItem> items, MemoSort sort) {
     final List<MemoItem> sorted = List<MemoItem>.from(items)
       ..sort((MemoItem a, MemoItem b) {
-        final DateTime at = sort == MemoSort.created ? a.createdAt : a.updatedAt;
-        final DateTime bt = sort == MemoSort.created ? b.createdAt : b.updatedAt;
+        final DateTime at = sort == MemoSort.created
+            ? a.createdAt
+            : a.updatedAt;
+        final DateTime bt = sort == MemoSort.created
+            ? b.createdAt
+            : b.updatedAt;
         return bt.compareTo(at);
       });
     final Map<String, List<MemoItem>> buckets = <String, List<MemoItem>>{};
     for (final MemoItem e in sorted) {
-      buckets.putIfAbsent(dateText(dateOnly(e.createdAt)), () => <MemoItem>[]).add(e);
+      buckets
+          .putIfAbsent(dateText(dateOnly(e.createdAt)), () => <MemoItem>[])
+          .add(e);
     }
     final List<MemoDayGroup> groups = buckets.entries
         .map(
-          (MapEntry<String, List<MemoItem>> entry) =>
-              MemoDayGroup(date: dateOnly(entry.value.first.createdAt), items: entry.value),
+          (MapEntry<String, List<MemoItem>> entry) => MemoDayGroup(
+            date: dateOnly(entry.value.first.createdAt),
+            items: entry.value,
+          ),
         )
         .toList();
     groups.sort((MemoDayGroup a, MemoDayGroup b) => b.date.compareTo(a.date));
@@ -107,7 +117,10 @@ class MemoEngine {
 
   /// 有记录的日期（月历打点用）
   static Set<String> daysWithRecords(List<MemoItem> items) {
-    return items.where((MemoItem e) => !e.deleted).map((MemoItem e) => dateText(dateOnly(e.createdAt))).toSet();
+    return items
+        .where((MemoItem e) => !e.deleted)
+        .map((MemoItem e) => dateText(dateOnly(e.createdAt)))
+        .toSet();
   }
 }
 
@@ -121,7 +134,12 @@ class MemoDayGroup {
 
 /// 周期统计结果
 class MemoStats {
-  const MemoStats({required this.diary, required this.todo, required this.todoDone, required this.quick});
+  const MemoStats({
+    required this.diary,
+    required this.todo,
+    required this.todoDone,
+    required this.quick,
+  });
 
   final int diary;
   final int todo;
@@ -155,11 +173,14 @@ class MemoRange {
 
   const MemoRange.all() : kind = MemoRangeKind.all, anchor = null;
 
-  factory MemoRange.day(DateTime day) => MemoRange._(MemoRangeKind.day, MemoEngine.dateOnly(day));
+  factory MemoRange.day(DateTime day) =>
+      MemoRange._(MemoRangeKind.day, MemoEngine.dateOnly(day));
 
-  factory MemoRange.month(DateTime anyDay) => MemoRange._(MemoRangeKind.month, DateTime(anyDay.year, anyDay.month));
+  factory MemoRange.month(DateTime anyDay) =>
+      MemoRange._(MemoRangeKind.month, DateTime(anyDay.year, anyDay.month));
 
-  factory MemoRange.year(DateTime anyDay) => MemoRange._(MemoRangeKind.year, DateTime(anyDay.year));
+  factory MemoRange.year(DateTime anyDay) =>
+      MemoRange._(MemoRangeKind.year, DateTime(anyDay.year));
 
   final MemoRangeKind kind;
   final DateTime? anchor;

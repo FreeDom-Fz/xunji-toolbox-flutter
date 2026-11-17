@@ -22,7 +22,10 @@ class MemoReminder {
     return hash == 0 ? 1 : hash;
   }
 
-  static List<Map<String, Object?>> buildAlarms(MemoStore store, {DateTime? now}) {
+  static List<Map<String, Object?>> buildAlarms(
+    MemoStore store, {
+    DateTime? now,
+  }) {
     final DateTime at = now ?? DateTime.now();
     final List<Map<String, Object?>> alarms = <Map<String, Object?>>[];
     for (final MemoItem e in store.activeItems) {
@@ -41,7 +44,11 @@ class MemoReminder {
   }
 
   /// 下发闹钟；[force] 为真时忽略签名缓存
-  static Future<void> sync(MemoStore store, {DateTime? now, bool force = false}) async {
+  static Future<void> sync(
+    MemoStore store, {
+    DateTime? now,
+    bool force = false,
+  }) async {
     final List<Map<String, Object?>> alarms = buildAlarms(store, now: now);
     final String signature = jsonEncode(alarms);
     if (!force && signature == _lastSignature) return;
@@ -50,7 +57,8 @@ class MemoReminder {
   }
 
   /// 统计还有多少条待办挂着未来的提醒
-  static int pendingCount(MemoStore store, {DateTime? now}) => buildAlarms(store, now: now).length;
+  static int pendingCount(MemoStore store, {DateTime? now}) =>
+      buildAlarms(store, now: now).length;
 
   /// 测试用：清掉签名缓存
   static void resetCache() => _lastSignature = null;

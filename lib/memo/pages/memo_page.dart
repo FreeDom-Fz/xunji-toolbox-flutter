@@ -59,8 +59,12 @@ class _MemoPageState extends State<MemoPage> {
 
   List<MemoItem> get _filtered {
     final List<MemoItem> list = _store.activeItems;
-    if (_type == null) return list.where((MemoItem e) => _range.contains(e.createdAt)).toList();
-    return list.where((MemoItem e) => e.kind == _type && _range.contains(e.createdAt)).toList();
+    if (_type == null) {
+      return list.where((MemoItem e) => _range.contains(e.createdAt)).toList();
+    }
+    return list
+        .where((MemoItem e) => e.kind == _type && _range.contains(e.createdAt))
+        .toList();
   }
 
   // ---------- 筛选面板 ----------
@@ -70,7 +74,9 @@ class _MemoPageState extends State<MemoPage> {
     final Object? picked = await showModalBottomSheet<Object>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (BuildContext context) => SafeArea(
         top: false,
         child: Column(
@@ -81,7 +87,10 @@ class _MemoPageState extends State<MemoPage> {
               padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('记录类型', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  '记录类型',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
             MemoSheetChoice(
@@ -126,7 +135,9 @@ class _MemoPageState extends State<MemoPage> {
     final Object? picked = await showModalBottomSheet<Object>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (BuildContext context) => SafeArea(
         top: false,
         child: Column(
@@ -137,7 +148,10 @@ class _MemoPageState extends State<MemoPage> {
               padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('时间范围', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  '时间范围',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
             MemoSheetChoice(
@@ -153,22 +167,27 @@ class _MemoPageState extends State<MemoPage> {
               checked:
                   _range.kind == MemoRangeKind.day &&
                   _range.anchor != null &&
-                  MemoEngine.dateText(_range.anchor!) == MemoEngine.dateText(DateTime.now()),
-              onTap: () => Navigator.of(context).pop(MemoRange.day(DateTime.now())),
+                  MemoEngine.dateText(_range.anchor!) ==
+                      MemoEngine.dateText(DateTime.now()),
+              onTap: () =>
+                  Navigator.of(context).pop(MemoRange.day(DateTime.now())),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_month'),
               label: '本月',
-              subtitle: '${DateTime.now().year} 年 ${DateTime.now().month} 月 · 带月度汇总',
+              subtitle:
+                  '${DateTime.now().year} 年 ${DateTime.now().month} 月 · 带月度汇总',
               checked: _range.kind == MemoRangeKind.month,
-              onTap: () => Navigator.of(context).pop(MemoRange.month(DateTime.now())),
+              onTap: () =>
+                  Navigator.of(context).pop(MemoRange.month(DateTime.now())),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_year'),
               label: '本年',
               subtitle: '${DateTime.now().year} 年 · 带年度汇总',
               checked: _range.kind == MemoRangeKind.year,
-              onTap: () => Navigator.of(context).pop(MemoRange.year(DateTime.now())),
+              onTap: () =>
+                  Navigator.of(context).pop(MemoRange.year(DateTime.now())),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_calendar'),
@@ -199,7 +218,9 @@ class _MemoPageState extends State<MemoPage> {
     final MemoSort? picked = await showModalBottomSheet<MemoSort>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (BuildContext context) => SafeArea(
         top: false,
         child: Column(
@@ -210,7 +231,10 @@ class _MemoPageState extends State<MemoPage> {
               padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('排序方式', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  '排序方式',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
             MemoSheetChoice(
@@ -240,7 +264,9 @@ class _MemoPageState extends State<MemoPage> {
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (BuildContext context) => SafeArea(
         top: false,
         child: Column(
@@ -251,7 +277,10 @@ class _MemoPageState extends State<MemoPage> {
               padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('导出', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  '导出',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
             MemoSheetChoice(
@@ -300,11 +329,13 @@ class _MemoPageState extends State<MemoPage> {
   // ---------- 新建 ----------
 
   Future<void> _newQuick() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoQuickPage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MemoQuickPage()));
   }
 
   Future<void> _newDiary() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoDiaryPage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MemoDiaryPage()));
   }
 
   Future<void> _newTodo() async {
@@ -333,7 +364,8 @@ class _MemoPageState extends State<MemoPage> {
   }
 
   Future<void> _openTrash() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoTrashPage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MemoTrashPage()));
   }
 
   void _openCalendar() async {
@@ -346,13 +378,17 @@ class _MemoPageState extends State<MemoPage> {
   }
 
   void _openDetail(MemoItem item) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: item.id)));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: item.id)),
+    );
   }
 
   // ---------- 待办清单视图 ----------
 
   void _onTodoReorder(int from, int to) {
-    final List<MemoItem> undone = _store.todos.where((MemoItem e) => !e.done).toList();
+    final List<MemoItem> undone = _store.todos
+        .where((MemoItem e) => !e.done)
+        .toList();
     if (from < 0 || from >= undone.length) return;
     final MemoItem moved = undone.removeAt(from);
     undone.insert(to.clamp(0, undone.length), moved);
@@ -372,8 +408,14 @@ class _MemoPageState extends State<MemoPage> {
         title: Text('清空 $count 条已完成待办？'),
         content: const Text('清空后这些待办会直接消失，不进回收站。'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('清空')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('清空'),
+          ),
         ],
       ),
     );
@@ -421,7 +463,10 @@ class _MemoPageState extends State<MemoPage> {
             padding: EdgeInsets.fromLTRB(2, undone.isEmpty ? 4 : 14, 2, 6),
             child: Row(
               children: <Widget>[
-                Text('已完成 ${done.length} 条', style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                Text(
+                  '已完成 ${done.length} 条',
+                  style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+                ),
                 const Spacer(),
                 TextButton(
                   key: const ValueKey<String>('memo_clear_done'),
@@ -438,7 +483,11 @@ class _MemoPageState extends State<MemoPage> {
           for (final MemoItem e in done)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: MemoCard(item: e, onTap: () => _openDetail(e), onToggle: () => _store.toggleDone(e.id)),
+              child: MemoCard(
+                item: e,
+                onTap: () => _openDetail(e),
+                onToggle: () => _store.toggleDone(e.id),
+              ),
             ),
         ],
       ],
@@ -451,7 +500,9 @@ class _MemoPageState extends State<MemoPage> {
     final List<MemoDayGroup> groups = MemoEngine.group(_filtered, _sort);
     if (groups.isEmpty) {
       return MemoEmpty(
-        text: _range.isAll && _type == null ? '还没有记录' : '这个范围里没有${_type == null ? '记录' : _type!.label}',
+        text: _range.isAll && _type == null
+            ? '还没有记录'
+            : '这个范围里没有${_type == null ? '记录' : _type!.label}',
         icon: Icons.event_note_rounded,
       );
     }
@@ -469,7 +520,11 @@ class _MemoPageState extends State<MemoPage> {
                 children: <Widget>[
                   Text(
                     MemoEngine.dayHeadline(group.date),
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -477,7 +532,10 @@ class _MemoPageState extends State<MemoPage> {
                     style: TextStyle(fontSize: 11, color: palette.textTertiary),
                   ),
                   const Spacer(),
-                  Text('${group.items.length} 条', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                  Text(
+                    '${group.items.length} 条',
+                    style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                  ),
                 ],
               ),
             ),
@@ -487,7 +545,9 @@ class _MemoPageState extends State<MemoPage> {
                 child: MemoCard(
                   item: e,
                   onTap: () => _openDetail(e),
-                  onToggle: e.kind == MemoKind.todo ? () => _store.toggleDone(e.id) : null,
+                  onToggle: e.kind == MemoKind.todo
+                      ? () => _store.toggleDone(e.id)
+                      : null,
                 ),
               ),
           ],
@@ -506,7 +566,9 @@ class _MemoPageState extends State<MemoPage> {
           listenable: _store,
           builder: (BuildContext context, Widget? _) {
             final MemoStats stats = MemoEngine.stats(_store.allItems, _range);
-            final bool showStats = _range.kind == MemoRangeKind.month || _range.kind == MemoRangeKind.year;
+            final bool showStats =
+                _range.kind == MemoRangeKind.month ||
+                _range.kind == MemoRangeKind.year;
             final Color? dot = _type == null ? null : Color(_type!.colorValue);
             return Column(
               children: <Widget>[
@@ -514,9 +576,21 @@ class _MemoPageState extends State<MemoPage> {
                   title: '便签',
                   subtitle: '${_store.activeCount} 条',
                   actions: <Widget>[
-                    MemoIconAction(icon: Icons.calendar_month_rounded, tooltip: '日历', onTap: _openCalendar),
-                    MemoIconAction(icon: Icons.restore_from_trash_outlined, tooltip: '回收站', onTap: _openTrash),
-                    MemoIconAction(icon: Icons.ios_share_rounded, tooltip: '导出', onTap: _openExportSheet),
+                    MemoIconAction(
+                      icon: Icons.calendar_month_rounded,
+                      tooltip: '日历',
+                      onTap: _openCalendar,
+                    ),
+                    MemoIconAction(
+                      icon: Icons.restore_from_trash_outlined,
+                      tooltip: '回收站',
+                      onTap: _openTrash,
+                    ),
+                    MemoIconAction(
+                      icon: Icons.ios_share_rounded,
+                      tooltip: '导出',
+                      onTap: _openExportSheet,
+                    ),
                   ],
                 ),
                 Padding(
@@ -551,7 +625,10 @@ class _MemoPageState extends State<MemoPage> {
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
                         color: palette.surfaceContainer,
                         borderRadius: BorderRadius.circular(12),
@@ -560,11 +637,16 @@ class _MemoPageState extends State<MemoPage> {
                       child: Text(
                         '${_range.label} · ${stats.line}',
                         key: const ValueKey<String>('memo_stats'),
-                        style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: palette.textSecondary,
+                        ),
                       ),
                     ),
                   ),
-                Expanded(child: _todoMode ? _todoList(palette) : _timeline(palette)),
+                Expanded(
+                  child: _todoMode ? _todoList(palette) : _timeline(palette),
+                ),
                 _bottomActions(palette),
               ],
             );
@@ -615,7 +697,13 @@ class _MemoPageState extends State<MemoPage> {
 }
 
 class _ActionButton extends StatelessWidget {
-  const _ActionButton({super.key, required this.icon, required this.label, required this.color, required this.onTap});
+  const _ActionButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -642,7 +730,11 @@ class _ActionButton extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: palette.textPrimary,
+              ),
             ),
           ],
         ),

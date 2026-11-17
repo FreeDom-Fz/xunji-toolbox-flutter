@@ -34,7 +34,8 @@ class MemoRouter {
     final MemoStore store = MemoStore.instance;
     if (!store.loaded) await store.load();
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: id)));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: id)));
   }
 
   /// 直达速记页（以后接桌面小组件 / 悬浮窗时用）
@@ -42,7 +43,8 @@ class MemoRouter {
     final MemoStore store = MemoStore.instance;
     if (!store.loaded) await store.load();
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoQuickPage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MemoQuickPage()));
   }
 
   /// 直达日记页（同上）
@@ -50,6 +52,7 @@ class MemoRouter {
     final MemoStore store = MemoStore.instance;
     if (!store.loaded) await store.load();
     if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MemoDiaryPage()));
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const MemoDiaryPage()));
   }
 }

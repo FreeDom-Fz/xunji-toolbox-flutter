@@ -17,8 +17,14 @@ class MemoTrashPage extends StatelessWidget {
         title: const Text('清空回收站？'),
         content: const Text('清空后这些记录无法再恢复。'),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('清空')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('清空'),
+          ),
         ],
       ),
     );
@@ -51,16 +57,27 @@ class MemoTrashPage extends StatelessWidget {
                 ),
                 Expanded(
                   child: items.isEmpty
-                      ? const MemoEmpty(text: '回收站是空的', icon: Icons.restore_from_trash_rounded)
+                      ? const MemoEmpty(
+                          text: '回收站是空的',
+                          icon: Icons.restore_from_trash_rounded,
+                        )
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
                           itemCount: items.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 10),
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
                           itemBuilder: (BuildContext context, int index) {
                             final MemoItem item = items[index];
-                            final int left = MemoEngine.trashDaysLeft(item.deletedAt ?? item.updatedAt);
+                            final int left = MemoEngine.trashDaysLeft(
+                              item.deletedAt ?? item.updatedAt,
+                            );
                             return Container(
-                              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                              padding: const EdgeInsets.fromLTRB(
+                                14,
+                                12,
+                                10,
+                                12,
+                              ),
                               decoration: BoxDecoration(
                                 color: palette.surfaceContainer,
                                 borderRadius: BorderRadius.circular(16),
@@ -70,11 +87,14 @@ class MemoTrashPage extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
                                   Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: <Widget>[
                                       Padding(
                                         padding: const EdgeInsets.only(top: 7),
-                                        child: MemoKindDot(color: Color(item.kind.colorValue)),
+                                        child: MemoKindDot(
+                                          color: Color(item.kind.colorValue),
+                                        ),
                                       ),
                                       const SizedBox(width: 8),
                                       Expanded(
@@ -95,19 +115,26 @@ class MemoTrashPage extends StatelessWidget {
                                     padding: const EdgeInsets.only(top: 6),
                                     child: Text(
                                       '${item.kind.label} · 剩余 $left 天可恢复',
-                                      style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: palette.textTertiary,
+                                      ),
                                     ),
                                   ),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.end,
                                     children: <Widget>[
                                       TextButton(
-                                        onPressed: () => MemoStore.instance.restore(item.id),
+                                        onPressed: () =>
+                                            MemoStore.instance.restore(item.id),
                                         child: const Text('恢复'),
                                       ),
                                       TextButton(
-                                        onPressed: () => MemoStore.instance.purge(item.id),
-                                        style: TextButton.styleFrom(foregroundColor: palette.danger),
+                                        onPressed: () =>
+                                            MemoStore.instance.purge(item.id),
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: palette.danger,
+                                        ),
                                         child: const Text('彻底删除'),
                                       ),
                                     ],

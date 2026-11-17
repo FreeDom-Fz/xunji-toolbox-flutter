@@ -164,6 +164,9 @@ class SearchService {
     for (final MemoItem item in MemoStore.instance.activeItems) {
       final String title = item.displayTitle;
       final String rest = item.remainder;
+      // 日记正文可能是富文本块 JSON，索引与详情一律用纯文本形态，
+      // 否则搜索里会跳出一串 `#xunji:doc:2:`。
+      final String plain = item.body;
       final String status = item.kind == MemoKind.todo
           ? (item.done ? '已完成' : '未完成')
           : '';
@@ -171,7 +174,7 @@ class SearchService {
         SearchDoc(
           module: SearchModule.memo,
           title: title,
-          body: item.text,
+          body: plain,
           meta: <String>[
             item.kind.label,
             if (status.isNotEmpty) status,
@@ -179,8 +182,8 @@ class SearchService {
           ].join(' · '),
           time: item.createdAt,
           detail: item.kind == MemoKind.diary && item.title.trim().isNotEmpty
-              ? item.text
-              : (rest.isEmpty ? item.text : '$title\n$rest'),
+              ? plain
+              : (rest.isEmpty ? plain : '$title\n$rest'),
           entryId: item.id,
           entryKind: item.kind.name,
         ),

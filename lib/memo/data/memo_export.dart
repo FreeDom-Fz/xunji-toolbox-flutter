@@ -14,13 +14,25 @@ class MemoExport {
 
   static String buildCsv(MemoStore store) {
     final StringBuffer buf = StringBuffer();
-    buf.writeln(<String>['类型', '标题', '内容', '创建时间', '最后修改', '完成状态', '完成时间', '截止时间', '是否在回收站'].map(_cell).join(','));
+    buf.writeln(
+      <String>[
+        '类型',
+        '标题',
+        '内容',
+        '创建时间',
+        '最后修改',
+        '完成状态',
+        '完成时间',
+        '截止时间',
+        '是否在回收站',
+      ].map(_cell).join(','),
+    );
     for (final MemoItem e in store.allItems) {
       buf.writeln(
         <String>[
           e.kind.label,
           e.displayTitle,
-          e.text.replaceAll('\n', ' / '),
+          e.body.replaceAll('\n', ' / '),
           MemoEngine.stampText(e.createdAt),
           MemoEngine.stampText(e.updatedAt),
           e.kind == MemoKind.todo ? (e.done ? '已完成' : '未完成') : '',

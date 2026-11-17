@@ -12,12 +12,17 @@ class MemoTodoDraft {
 }
 
 /// 新建 / 编辑待办：一行内容 + 可选截止时间
-Future<MemoTodoDraft?> showMemoTodoSheet(BuildContext context, {MemoTodoDraft? initial}) {
+Future<MemoTodoDraft?> showMemoTodoSheet(
+  BuildContext context, {
+  MemoTodoDraft? initial,
+}) {
   return showModalBottomSheet<MemoTodoDraft>(
     context: context,
     backgroundColor: paletteOf(context).sheetBg,
     isScrollControlled: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    ),
     builder: (BuildContext context) => _MemoTodoSheet(initial: initial),
   );
 }
@@ -32,7 +37,9 @@ class _MemoTodoSheet extends StatefulWidget {
 }
 
 class _MemoTodoSheetState extends State<_MemoTodoSheet> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial?.text ?? '');
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial?.text ?? '',
+  );
   DateTime? _due;
 
   @override
@@ -84,7 +91,11 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
           const SizedBox(height: 14),
           Text(
             widget.initial == null ? '新建待办' : '编辑待办',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -101,7 +112,10 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
               hintStyle: TextStyle(fontSize: 15, color: palette.textTertiary),
               filled: true,
               fillColor: palette.surfaceContainer,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: palette.cardStroke),
@@ -121,22 +135,41 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
               padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
               child: Row(
                 children: <Widget>[
-                  Icon(Icons.notifications_active_outlined, size: 18, color: palette.textSecondary),
+                  Icon(
+                    Icons.notifications_active_outlined,
+                    size: 18,
+                    color: palette.textSecondary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _due == null ? '不设截止时间' : '${MemoEngine.dueText(_due!)} 提醒',
-                      style: TextStyle(fontSize: 13, color: _due == null ? palette.textSecondary : palette.textPrimary),
+                      _due == null
+                          ? '不设截止时间'
+                          : '${MemoEngine.dueText(_due!)} 提醒',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: _due == null
+                            ? palette.textSecondary
+                            : palette.textPrimary,
+                      ),
                     ),
                   ),
                   if (_due != null)
                     IconButton(
                       tooltip: '清除截止时间',
-                      icon: Icon(Icons.close_rounded, size: 16, color: palette.textTertiary),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 16,
+                        color: palette.textTertiary,
+                      ),
                       onPressed: () => setState(() => _due = null),
                     )
                   else
-                    Icon(Icons.chevron_right_rounded, size: 18, color: palette.textTertiary),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: palette.textTertiary,
+                    ),
                 ],
               ),
             ),
@@ -145,7 +178,10 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
           Row(
             children: <Widget>[
               Expanded(
-                child: OutlinedButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+                child: OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('取消'),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -164,7 +200,10 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
 }
 
 /// 先选日期再选时间，返回精确到分钟的截止时间
-Future<DateTime?> pickMemoDateTime(BuildContext context, {DateTime? initial}) async {
+Future<DateTime?> pickMemoDateTime(
+  BuildContext context, {
+  DateTime? initial,
+}) async {
   final DateTime now = DateTime.now();
   final DateTime start = initial ?? now;
   final DateTime? day = await showDatePicker(

@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/note_doc.dart';
+
 /// 三类记录：随手记 / 待办 / 日记
 ///
 /// 三者共用一份数据与一条时间轴，只在字段使用上分工：
@@ -72,17 +74,25 @@ class MemoItem {
 
   bool get deleted => deletedAt != null;
 
+  /// 正文的纯文本形态。
+  ///
+  /// 日记的 `text` 存的是 `#xunji:doc:2:` 富文本（块 + 图片），随手记和待办仍是
+  /// 纯文本；[NoteDoc.fromContent] 两种都能读（没有前缀就按换行拆段），
+  /// 所以列表预览、搜索、导出、字数都走这里，不会把存储格式漏到界面上。
+  String get body => NoteDoc.fromContent(text).toPlainText();
+
   /// 列表里显示的主标题：日记优先用标题，没写标题就用正文首行
   String get displayTitle {
     if (kind == MemoKind.diary && title.trim().isNotEmpty) return title.trim();
-    final String first = text.trim().split('\n').first.trim();
+    final String first = body.trim().split('\n').first.trim();
     return first.isEmpty ? '（空）' : first;
   }
 
   /// 首行之外的剩余正文，用于卡片上那行灰字
   String get remainder {
-    final List<String> lines = text.trim().split('\n');
-    if (kind == MemoKind.diary && title.trim().isNotEmpty) return text.trim();
+    final String plain = body;
+    final List<String> lines = plain.trim().split('\n');
+    if (kind == MemoKind.diary && title.trim().isNotEmpty) return plain.trim();
     if (lines.length <= 1) return '';
     return lines.sublist(1).join(' ').trim();
   }
@@ -136,8 +146,12 @@ class MemoItem {
     if (raw is! Map) return null;
     final String id = (raw['id'] as String?)?.trim() ?? '';
     if (id.isEmpty) return null;
-    final DateTime? created = DateTime.tryParse((raw['createdAt'] as String?) ?? '');
-    final DateTime? updated = DateTime.tryParse((raw['updatedAt'] as String?) ?? '');
+    final DateTime? created = DateTime.tryParse(
+      (raw['createdAt'] as String?) ?? '',
+    );
+    final DateTime? updated = DateTime.tryParse(
+      (raw['updatedAt'] as String?) ?? '',
+    );
     return MemoItem(
       id: id,
       kind: MemoKindX.fromName(raw['kind'] as String?),

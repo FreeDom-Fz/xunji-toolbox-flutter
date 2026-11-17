@@ -4,11 +4,15 @@ import 'package:flutter/services.dart';
 class MemoNative {
   MemoNative._();
 
-  static const MethodChannel _channel = MethodChannel('com.example.studyapp/memo');
+  static const MethodChannel _channel = MethodChannel(
+    'com.example.studyapp/memo',
+  );
 
   static Future<bool> hasNotificationPermission() async {
     try {
-      final bool? ok = await _channel.invokeMethod<bool>('hasNotificationPermission');
+      final bool? ok = await _channel.invokeMethod<bool>(
+        'hasNotificationPermission',
+      );
       return ok ?? false;
     } catch (_) {
       return false;
@@ -17,7 +21,9 @@ class MemoNative {
 
   static Future<bool> requestNotificationPermission() async {
     try {
-      final bool? ok = await _channel.invokeMethod<bool>('requestNotificationPermission');
+      final bool? ok = await _channel.invokeMethod<bool>(
+        'requestNotificationPermission',
+      );
       return ok ?? false;
     } catch (_) {
       return false;
@@ -27,7 +33,9 @@ class MemoNative {
   /// 整表替换待办闹钟
   static Future<void> syncAlarms(List<Map<String, Object?>> alarms) async {
     try {
-      await _channel.invokeMethod<void>('syncAlarms', <String, Object?>{'alarms': alarms});
+      await _channel.invokeMethod<void>('syncAlarms', <String, Object?>{
+        'alarms': alarms,
+      });
     } catch (_) {
       // 原生侧不可用时静默：记录还在，提醒这一项降级
     }
@@ -62,7 +70,9 @@ class MemoNative {
 class MemoNativeBridge {
   MemoNativeBridge._();
 
-  static Future<void> Function(List<Map<String, Object?>> alarms) syncAlarms = _defaultSync;
+  static Future<void> Function(List<Map<String, Object?>> alarms) syncAlarms =
+      _defaultSync;
 
-  static Future<void> _defaultSync(List<Map<String, Object?>> alarms) => MemoNative.syncAlarms(alarms);
+  static Future<void> _defaultSync(List<Map<String, Object?>> alarms) =>
+      MemoNative.syncAlarms(alarms);
 }

@@ -6,7 +6,13 @@ import '../models/memo_models.dart';
 
 /// 便签模块的通用小件：顶栏、下拉胶囊、类型色点、记录卡片、空态
 class MemoTopBar extends StatelessWidget {
-  const MemoTopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[], this.onBack});
+  const MemoTopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const <Widget>[],
+    this.onBack,
+  });
 
   final String title;
   final String? subtitle;
@@ -50,7 +56,10 @@ class MemoTopBar extends StatelessWidget {
                       subtitle!,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: palette.textTertiary,
+                      ),
                     ),
                   ),
               ],
@@ -65,7 +74,12 @@ class MemoTopBar extends StatelessWidget {
 
 /// 顶栏右侧的小图标按钮
 class MemoIconAction extends StatelessWidget {
-  const MemoIconAction({super.key, required this.icon, required this.tooltip, required this.onTap});
+  const MemoIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String tooltip;
@@ -74,13 +88,24 @@ class MemoIconAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return IconButton(tooltip: tooltip, icon: Icon(icon, size: 22), color: palette.textPrimary, onPressed: onTap);
+    return IconButton(
+      tooltip: tooltip,
+      icon: Icon(icon, size: 22),
+      color: palette.textPrimary,
+      onPressed: onTap,
+    );
   }
 }
 
 /// 一行里的下拉胶囊：文案 + 可选前置色点 + 下拉箭头
 class MemoPill extends StatelessWidget {
-  const MemoPill({super.key, required this.label, required this.onTap, this.dotColor, this.icon});
+  const MemoPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.dotColor,
+    this.icon,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -104,14 +129,28 @@ class MemoPill extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            if (dotColor != null) ...<Widget>[MemoKindDot(color: dotColor!, size: 7), const SizedBox(width: 7)],
-            if (icon != null) ...<Widget>[Icon(icon, size: 14, color: palette.textSecondary), const SizedBox(width: 5)],
+            if (dotColor != null) ...<Widget>[
+              MemoKindDot(color: dotColor!, size: 7),
+              const SizedBox(width: 7),
+            ],
+            if (icon != null) ...<Widget>[
+              Icon(icon, size: 14, color: palette.textSecondary),
+              const SizedBox(width: 5),
+            ],
             Text(
               label,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: palette.textPrimary),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: palette.textPrimary,
+              ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: palette.textTertiary),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: palette.textTertiary,
+            ),
           ],
         ),
       ),
@@ -141,7 +180,13 @@ class MemoKindDot extends StatelessWidget {
 /// 待办多一个左侧勾选框（点它只切完成状态，点卡片其余部分进详情）；
 /// 已完成的待办文字划线、颜色降到次要层。
 class MemoCard extends StatelessWidget {
-  const MemoCard({super.key, required this.item, required this.onTap, this.onToggle, this.dragging = false});
+  const MemoCard({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.onToggle,
+    this.dragging = false,
+  });
 
   final MemoItem item;
   final VoidCallback onTap;
@@ -170,13 +215,21 @@ class MemoCard extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(todo ? 10 : 14, 11, 14, 11),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: dragging ? palette.brandBlue.withValues(alpha: 0.55) : palette.cardStroke),
+              border: Border.all(
+                color: dragging
+                    ? palette.brandBlue.withValues(alpha: 0.55)
+                    : palette.cardStroke,
+              ),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 if (todo) ...<Widget>[
-                  _TodoCheck(done: item.done, color: kindColor, onTap: onToggle),
+                  _TodoCheck(
+                    done: item.done,
+                    color: kindColor,
+                    onTap: onToggle,
+                  ),
                   const SizedBox(width: 4),
                 ],
                 Expanded(
@@ -202,8 +255,12 @@ class MemoCard extends StatelessWidget {
                                 fontSize: 15,
                                 height: 1.35,
                                 fontWeight: FontWeight.w600,
-                                color: dim ? palette.textTertiary : palette.textPrimary,
-                                decoration: dim ? TextDecoration.lineThrough : TextDecoration.none,
+                                color: dim
+                                    ? palette.textTertiary
+                                    : palette.textPrimary,
+                                decoration: dim
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
                                 decorationColor: palette.textTertiary,
                               ),
                             ),
@@ -217,7 +274,11 @@ class MemoCard extends StatelessWidget {
                             rest,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 12.5, height: 1.45, color: palette.textSecondary),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.45,
+                              color: palette.textSecondary,
+                            ),
                           ),
                         ),
                       Padding(
@@ -226,12 +287,19 @@ class MemoCard extends StatelessWidget {
                           children: <Widget>[
                             Text(
                               '${item.kind.label} · ${MemoEngine.timeText(item.createdAt)}',
-                              style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: palette.textTertiary,
+                              ),
                             ),
                             if (todo && item.dueAt != null) ...<Widget>[
                               const SizedBox(width: 8),
                               Flexible(
-                                child: _DueChip(due: item.dueAt!, done: item.done, color: kindColor),
+                                child: _DueChip(
+                                  due: item.dueAt!,
+                                  done: item.done,
+                                  color: kindColor,
+                                ),
                               ),
                             ],
                           ],
@@ -271,9 +339,14 @@ class _TodoCheck extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: done ? color : Colors.transparent,
-            border: Border.all(color: done ? color : palette.cardStroke, width: 1.6),
+            border: Border.all(
+              color: done ? color : palette.cardStroke,
+              width: 1.6,
+            ),
           ),
-          child: done ? const Icon(Icons.check_rounded, size: 15, color: Colors.white) : null,
+          child: done
+              ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+              : null,
         ),
       ),
     );
@@ -291,10 +364,15 @@ class _DueChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final bool overdue = !done && due.isBefore(DateTime.now());
-    final Color tone = overdue ? palette.danger : (done ? palette.textTertiary : color);
+    final Color tone = overdue
+        ? palette.danger
+        : (done ? palette.textTertiary : color);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(color: tone.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(6)),
+      decoration: BoxDecoration(
+        color: tone.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+      ),
       child: Text(
         MemoEngine.dueText(due),
         maxLines: 1,
@@ -307,7 +385,12 @@ class _DueChip extends StatelessWidget {
 
 /// 空态
 class MemoEmpty extends StatelessWidget {
-  const MemoEmpty({super.key, required this.text, this.icon = Icons.edit_note_rounded, this.action});
+  const MemoEmpty({
+    super.key,
+    required this.text,
+    this.icon = Icons.edit_note_rounded,
+    this.action,
+  });
 
   final String text;
   final IconData icon;
@@ -325,7 +408,11 @@ class MemoEmpty extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, height: 1.6, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: palette.textSecondary,
+            ),
           ),
           if (action != null) ...<Widget>[const SizedBox(height: 16), action!],
         ],
@@ -360,7 +447,10 @@ class MemoSheetChoice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
         child: Row(
           children: <Widget>[
-            if (color != null) ...<Widget>[MemoKindDot(color: color!, size: 8), const SizedBox(width: 10)],
+            if (color != null) ...<Widget>[
+              MemoKindDot(color: color!, size: 8),
+              const SizedBox(width: 10),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -376,7 +466,13 @@ class MemoSheetChoice extends StatelessWidget {
                   if (subtitle != null && subtitle!.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
-                      child: Text(subtitle!, style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                      child: Text(
+                        subtitle!,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: palette.textSecondary,
+                        ),
+                      ),
                     ),
                 ],
               ),

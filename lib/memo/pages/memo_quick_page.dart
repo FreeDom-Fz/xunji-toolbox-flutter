@@ -23,7 +23,9 @@ class MemoQuickPage extends StatefulWidget {
 }
 
 class _MemoQuickPageState extends State<MemoQuickPage> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial?.text ?? '');
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initial?.text ?? '',
+  );
   final FocusNode _focus = FocusNode();
   Timer? _debounce;
 
@@ -71,7 +73,13 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
     final DateTime now = DateTime.now();
     final String id = _id ?? MemoEngine.newId();
     final DateTime created = _createdAt ?? now;
-    final MemoItem item = MemoItem(id: id, kind: MemoKind.quick, text: text, createdAt: created, updatedAt: now);
+    final MemoItem item = MemoItem(
+      id: id,
+      kind: MemoKind.quick,
+      text: text,
+      createdAt: created,
+      updatedAt: now,
+    );
     _id = id;
     _createdAt = created;
     _updatedAt = now;
@@ -109,7 +117,9 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
             children: <Widget>[
               MemoTopBar(
                 title: '随手记',
-                subtitle: updated == null ? null : MemoEngine.stampText(updated),
+                subtitle: updated == null
+                    ? null
+                    : MemoEngine.stampText(updated),
                 onBack: _close,
                 actions: <Widget>[
                   Padding(
@@ -118,7 +128,12 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                       child: Text(
                         status,
                         key: const ValueKey<String>('memo_quick_status'),
-                        style: TextStyle(fontSize: 11, color: _dirty ? palette.textSecondary : palette.textTertiary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: _dirty
+                              ? palette.textSecondary
+                              : palette.textTertiary,
+                        ),
                       ),
                     ),
                   ),
@@ -136,11 +151,18 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
                     keyboardType: TextInputType.multiline,
-                    style: TextStyle(fontSize: 15.5, height: 1.65, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      height: 1.65,
+                      color: palette.textPrimary,
+                    ),
                     cursorColor: palette.brandBlue,
                     decoration: InputDecoration(
                       hintText: '想到什么就写什么，会自动保存',
-                      hintStyle: TextStyle(fontSize: 15.5, color: palette.textTertiary),
+                      hintStyle: TextStyle(
+                        fontSize: 15.5,
+                        color: palette.textTertiary,
+                      ),
                       border: InputBorder.none,
                       isCollapsed: true,
                     ),
@@ -152,11 +174,20 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text('纯文本 · 本地加密 · 无保存按钮', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                      child: Text(
+                        '纯文本 · 本地加密 · 无保存按钮',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: palette.textTertiary,
+                        ),
+                      ),
                     ),
                     Text(
                       '${_controller.text.characters.length} 字',
-                      style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: palette.textTertiary,
+                      ),
                     ),
                   ],
                 ),
