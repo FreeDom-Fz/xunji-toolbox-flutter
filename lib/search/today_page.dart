@@ -120,8 +120,8 @@ class _TodayPageState extends State<TodayPage> {
     if (picked == null || !mounted) return;
     setState(() {
       _day = DateTime(picked.year, picked.month, picked.day);
-      // 换了日期，原来的筛选多半已经不成立，直接回到「全部」。
-      _filter = null;
+      // 换日期也不清筛选：账目、专注、待办这些档位在别的日子同样成立，
+      // 清了会让「看这一天的账单」变成点两次的事。真没内容时由空态说明。
     });
   }
 
@@ -239,7 +239,13 @@ class _TodayPageState extends State<TodayPage> {
     filterCounts[_TimelineFilter.all] = snap.entries.length;
     // 选中哪一档就停在哪一档：区间里一条都没有也允许停留，由空态说明
     // 「这段时间没有这一类」，点图标不会毫无反应。条数为 0 的档在图标上提前降权。
-    final _TimelineFilter activeFilter = _filter ?? _TimelineFilter.all;
+    //
+    // 但整段区间一条记录都没有时，筛选条是隐藏的（见 `showFilter`）：这时再让
+    // 筛选生效，用户会看到「这一周没有账单记录」却找不到能取消筛选的按钮，
+    // 只能靠翻日期或换区间才解得出来。所以按「全部」显示这一段自己的空态。
+    final _TimelineFilter activeFilter = snap.entries.isEmpty
+        ? _TimelineFilter.all
+        : (_filter ?? _TimelineFilter.all);
     final List<TodayEntry> shownEntries = activeFilter == _TimelineFilter.all
         ? snap.entries
         : snap.entries
@@ -261,10 +267,9 @@ class _TodayPageState extends State<TodayPage> {
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: _RangeTabs(
                 value: _range,
-                onChanged: (value) => setState(() {
-                  _range = value;
-                  _filter = null;
-                }),
+                // 换区间不动筛选：账目、专注、待办这些档位在周/月里同样存在，
+                // 用户点完「账单」再看本月不该被踢回「全部」（实机反馈过）。
+                onChanged: (value) => setState(() => _range = value),
               ),
             ),
           ],

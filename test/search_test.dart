@@ -577,6 +577,42 @@ void main() {
       expect(find.text('数学'), findsOneWidget);
     });
 
+    testWidgets('换区间不丢筛选：周/月切换后仍停在选中的那一档', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      // 先筛到账目：时间线只剩食堂午饭
+      await tester.tap(
+        find.byKey(const ValueKey<String>('today_filter_ledger')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('食堂午饭'), findsOneWidget);
+      expect(find.textContaining('交作业'), findsNothing);
+
+      // 切到本周：筛选不该被踢回「全部」
+      await tester.tap(find.byKey(const ValueKey<String>('record_range_week')));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('食堂午饭'),
+        findsOneWidget,
+        reason: '换区间后仍按账目筛，实机反馈过这里会跳回全部',
+      );
+      expect(find.textContaining('交作业'), findsNothing);
+
+      // 再切到本月：还是账目
+      await tester.tap(
+        find.byKey(const ValueKey<String>('record_range_month')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('食堂午饭'), findsOneWidget);
+      expect(find.textContaining('交作业'), findsNothing);
+
+      // 点「全部」才回到整段时间线
+      await tester.tap(find.byKey(const ValueKey<String>('today_filter_all')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('交作业'), findsWidgets);
+    });
+
     testWidgets('未勾选的待办计入待处理，并出现在时间线里', (WidgetTester tester) async {
       const String todoId = 's_todo_open';
       await MemoStore.instance.upsert(
