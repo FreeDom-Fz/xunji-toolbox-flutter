@@ -532,9 +532,36 @@ void main() {
       );
       expect(find.text('+¥87.50'), findsOneWidget);
 
+      // 待办单独成一档：只剩那条已完成的待办
+      await tester.tap(find.byKey(const ValueKey<String>('today_filter_todo')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('交作业'), findsOneWidget);
+      expect(find.textContaining('食堂午饭'), findsNothing);
+
       await tester.tap(find.byKey(const ValueKey<String>('today_filter_all')));
       await tester.pumpAndSettle();
       expect(find.textContaining('交作业'), findsWidgets);
+    });
+
+    testWidgets('未勾选的待办计入待处理，并出现在时间线里', (WidgetTester tester) async {
+      const String todoId = 's_todo_open';
+      await MemoStore.instance.upsert(
+        MemoItem(
+          id: todoId,
+          kind: MemoKind.todo,
+          text: '复习错题',
+          createdAt: DateTime(2026, 11, 14, 9, 5),
+          updatedAt: DateTime(2026, 11, 14, 9, 5),
+        ),
+      );
+      addTearDown(() => MemoStore.instance.purge(todoId));
+
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      // 没有截止日期的待办以前被漏掉，待处理恒为 0
+      expect(find.text('待处理 1 项'), findsOneWidget);
+      expect(find.textContaining('待办 · 待处理'), findsOneWidget);
     });
 
     testWidgets('概览第一格用「条目」，不再和页名「记录」重复', (WidgetTester tester) async {

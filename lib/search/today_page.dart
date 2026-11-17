@@ -68,7 +68,7 @@ class TodayPage extends StatefulWidget {
 class _TodayPageState extends State<TodayPage> {
   late DateTime _day;
   _RecordRange _range = _RecordRange.day;
-  SearchModule? _typeFilter;
+  _TimelineFilter? _filter;
   late final Listenable _merged = Listenable.merge(<Listenable>[
     MemoStore.instance,
     LedgerStore.instance,
@@ -119,8 +119,8 @@ class _TodayPageState extends State<TodayPage> {
     if (picked == null || !mounted) return;
     setState(() {
       _day = DateTime(picked.year, picked.month, picked.day);
-      // 换了日期，原来的类型筛选多半已经不成立，直接回到「全部」。
-      _typeFilter = null;
+      // 换了日期，原来的筛选多半已经不成立，直接回到「全部」。
+      _filter = null;
     });
   }
 
@@ -206,23 +206,23 @@ class _TodayPageState extends State<TodayPage> {
     final YearReview review = ReviewService.year(_day.year);
     final bool hasSummary = _hasSummary(snap);
 
-    // 只按「来源类型」筛时间线，概览仍是整段区间的口径：概览回答「这段时间有多少」，
+    // 只按「筛选档位」筛时间线，概览仍是整段区间的口径：概览回答「这段时间有多少」，
     // 筛选回答「其中哪一类长什么样」，两者混算会让结余、待办这些指标失去意义。
-    final Map<SearchModule, int> typeCounts = <SearchModule, int>{};
+    final Map<_TimelineFilter, int> filterCounts = <_TimelineFilter, int>{};
     for (final TodayEntry entry in snap.entries) {
-      typeCounts[entry.module] = (typeCounts[entry.module] ?? 0) + 1;
+      final _TimelineFilter kind = _filterOf(entry);
+      filterCounts[kind] = (filterCounts[kind] ?? 0) + 1;
     }
-    final SearchModule? activeFilter =
-        _typeFilter != null && typeCounts.containsKey(_typeFilter)
-        ? _typeFilter
-        : null;
-    final List<TodayEntry> shownEntries = activeFilter == null
+    // 选中的那一档在区间里一条都没有时退回「全部」，避免停在空结果上。
+    final _TimelineFilter activeFilter =
+        _filter != null && filterCounts.containsKey(_filter)
+        ? _filter!
+        : _TimelineFilter.all;
+    final List<TodayEntry> shownEntries = activeFilter == _TimelineFilter.all
         ? snap.entries
         : snap.entries
-              .where((TodayEntry e) => e.module == activeFilter)
+              .where((TodayEntry e) => _filterOf(e) == activeFilter)
               .toList();
-    // 只有一类记录时筛选没有意义，直接不出现这一排。
-    final bool showFilter = typeCounts.length >= 2;
 
     return SafeArea(
       bottom: false,
@@ -241,7 +241,7 @@ class _TodayPageState extends State<TodayPage> {
                 value: _range,
                 onChanged: (value) => setState(() {
                   _range = value;
-                  _typeFilter = null;
+                  _filter = null;
                 }),
               ),
             ),
@@ -259,26 +259,21 @@ class _TodayPageState extends State<TodayPage> {
                   _SummaryCard(snap: snap),
                   const SizedBox(height: 24),
                 ],
-                _SectionHead(),
-                if (showFilter) ...<Widget>[
-                  const SizedBox(height: 10),
-                  _TypeFilterBar(
-                    counts: typeCounts,
-                    total: snap.entries.length,
-                    value: activeFilter,
-                    onChanged: (value) => setState(() => _typeFilter = value),
-                  ),
-                  const SizedBox(height: 12),
-                ] else
-                  SizedBox(height: _range == _RecordRange.day ? 10 : 14),
+                _SectionHead(
+                  // 有记录才给筛选图标：空区间上放着五个按钮没有意义。
+                  showFilter: snap.entries.isNotEmpty,
+                  filter: activeFilter,
+                  onFilter: (value) => setState(() => _filter = value),
+                ),
+                SizedBox(height: _range == _RecordRange.day ? 10 : 14),
                 if (shownEntries.isEmpty)
                   _EmptyToday(
-                    title: activeFilter == null
+                    title: activeFilter == _TimelineFilter.all
                         ? _emptyTitle
-                        : '没有${_moduleShortLabel(activeFilter)}记录',
+                        : '没有${activeFilter.label}记录',
                     isToday: _rangeIsCurrent,
                     showHint:
-                        activeFilter == null &&
+                        activeFilter == _TimelineFilter.all &&
                         !(_rangeIsCurrent && snap.entries.length <= 2),
                   )
                 else if (_range == _RecordRange.day)
@@ -828,18 +823,58 @@ class _YearLink extends StatelessWidget {
   }
 }
 
+enum _TimelineFilter {
+  note("记录", Icons.edit_note_rounded),
+  focus("专注", Icons.timer_rounded),
+  todo("待办", Icons.checklist_rounded),
+  ledger("账单", Icons.receipt_long_rounded),
+  all("全部", Icons.apps_rounded);
+
+  const _TimelineFilter(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+}
+
+/// 条目落到五档里的哪一档。五档互斥且覆盖全部来源：
+/// 账单、专注单独成档，待办取便签里的待办条目，其余（日记、随手记、认知树、
+/// 工时、打卡、体重、倒计时、错题）统一算「记录」。
+_TimelineFilter _filterOf(TodayEntry entry) {
+  switch (entry.module) {
+    case SearchModule.ledger:
+      return _TimelineFilter.ledger;
+    case SearchModule.focus:
+      return _TimelineFilter.focus;
+    case SearchModule.memo:
+      return entry.meta.startsWith("待办")
+          ? _TimelineFilter.todo
+          : _TimelineFilter.note;
+    default:
+      return _TimelineFilter.note;
+  }
+}
+
+/// 分区标题行：左边「时间线」，右边一排筛选图标。
+///
+/// 筛选只改列表看哪一档，不改概览口径。
 class _SectionHead extends StatelessWidget {
-  const _SectionHead();
+  const _SectionHead({
+    required this.showFilter,
+    required this.filter,
+    required this.onFilter,
+  });
+
+  final bool showFilter;
+  final _TimelineFilter filter;
+  final ValueChanged<_TimelineFilter> onFilter;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          '时间线',
+    return Row(
+      children: <Widget>[
+        Text(
+          "时间线",
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -847,77 +882,52 @@ class _SectionHead extends StatelessWidget {
             color: palette.textPrimary,
           ),
         ),
-      ),
+        const Spacer(),
+        if (showFilter)
+          _TimelineFilterIcons(value: filter, onChanged: onFilter),
+      ],
     );
   }
 }
 
-/// 时间线的类型筛选：横向一排，只在区间里出现两类以上记录时才给。
-///
-/// 不参与概览口径——概览是这段区间的总量，筛选只改列表看哪一类。
-class _TypeFilterBar extends StatelessWidget {
-  const _TypeFilterBar({
-    required this.counts,
-    required this.total,
-    required this.value,
-    required this.onChanged,
-  });
+class _TimelineFilterIcons extends StatelessWidget {
+  const _TimelineFilterIcons({required this.value, required this.onChanged});
 
-  final Map<SearchModule, int> counts;
-  final int total;
-  final SearchModule? value;
-  final ValueChanged<SearchModule?> onChanged;
+  final _TimelineFilter value;
+  final ValueChanged<_TimelineFilter> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    // 条数多的类型靠前，常见的一类不用横向滚就能点到。
-    final List<SearchModule> modules = counts.keys.toList()
-      ..sort((SearchModule a, SearchModule b) {
-        final int byCount = counts[b]!.compareTo(counts[a]!);
-        return byCount != 0 ? byCount : a.index.compareTo(b.index);
-      });
-
-    // 用 SingleChildScrollView + Row 而不是横向 ListView：类型最多十来个，
-    // 一次性构建更省心，也不会出现屏幕外的筛选项还没建出来的情况。
-    return SingleChildScrollView(
-      key: const ValueKey<String>('today_type_filter'),
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: <Widget>[
-          _TypeFilterChip(
-            key: const ValueKey<String>('today_filter_all'),
-            label: '全部',
-            count: total,
-            selected: value == null,
-            onTap: () => onChanged(null),
-          ),
-          for (final SearchModule module in modules) ...<Widget>[
-            const SizedBox(width: 14),
-            _TypeFilterChip(
-              key: ValueKey<String>('today_filter_${module.name}'),
-              label: _moduleShortLabel(module),
-              count: counts[module]!,
-              selected: value == module,
-              onTap: () => onChanged(value == module ? null : module),
+    return Row(
+      key: const ValueKey<String>("today_type_filter"),
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (final _TimelineFilter kind in _TimelineFilter.values)
+          Padding(
+            padding: EdgeInsets.only(
+              left: kind == _TimelineFilter.values.first ? 0 : 8,
             ),
-          ],
-        ],
-      ),
+            child: _TimelineFilterIcon(
+              key: ValueKey<String>("today_filter_${kind.name}"),
+              kind: kind,
+              selected: kind == value,
+              onTap: () => onChanged(kind),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _TypeFilterChip extends StatelessWidget {
-  const _TypeFilterChip({
+class _TimelineFilterIcon extends StatelessWidget {
+  const _TimelineFilterIcon({
     super.key,
-    required this.label,
-    required this.count,
+    required this.kind,
     required this.selected,
     required this.onTap,
   });
 
-  final String label;
-  final int count;
+  final _TimelineFilter kind;
   final bool selected;
   final VoidCallback onTap;
 
@@ -925,50 +935,30 @@ class _TypeFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final Brightness brightness = Theme.of(context).brightness;
-    // 选中才上底色：一排灰色药丸会把这页重新推回「一堆色块」。
+    // 选中才给底色，未选中只留一个图标：一排色块会和下面的条目图标抢注意力。
     final Color fill = selected
         ? palette.brandBlueDark.withValues(
             alpha: brightness == Brightness.dark ? 0.26 : 0.16,
           )
         : Colors.transparent;
-    final Color textColor = selected
-        ? palette.textPrimary
-        : palette.textSecondary;
-    return Material(
-      color: fill,
-      borderRadius: BorderRadius.circular(15),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          height: 30,
-          // 未选中时不放大内边距，文字才能和「时间线」、卡片左缘对齐成一条竖线。
-          padding: EdgeInsets.symmetric(horizontal: selected ? 10 : 3),
-          alignment: Alignment.center,
-          child: Text.rich(
-            TextSpan(
-              children: <InlineSpan>[
-                TextSpan(
-                  text: label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    letterSpacing: 0.2,
-                    color: textColor,
-                  ),
-                ),
-                TextSpan(
-                  text: ' $count',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: selected
-                        ? palette.textSecondary
-                        : palette.textTertiary,
-                  ),
-                ),
-              ],
+    return Tooltip(
+      message: kind.label,
+      child: Material(
+        color: fill,
+        borderRadius: BorderRadius.circular(8),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: Center(
+              child: Icon(
+                kind.icon,
+                size: 16,
+                color: selected ? palette.textPrimary : palette.textTertiary,
+              ),
             ),
-            maxLines: 1,
           ),
         ),
       ),
@@ -1226,33 +1216,6 @@ class _EntryVisual {
 
   final IconData icon;
   final Color tone;
-}
-
-/// 筛选条与空态用的短标签：模块全名（「工时与工资」「倒计时与纪念日」）在 30 高的
-/// 药丸里放不下，这里只保留能一眼对上的两个字。
-String _moduleShortLabel(SearchModule module) {
-  switch (module) {
-    case SearchModule.cognition:
-      return '认知树';
-    case SearchModule.memo:
-      return '便签';
-    case SearchModule.ledger:
-      return '账目';
-    case SearchModule.focus:
-      return '专注';
-    case SearchModule.work:
-      return '工时';
-    case SearchModule.fit:
-      return '体重';
-    case SearchModule.checkin:
-      return '打卡';
-    case SearchModule.countdown:
-      return '倒计时';
-    case SearchModule.mistake:
-      return '错题';
-    case SearchModule.calc:
-      return '计算器';
-  }
 }
 
 _EntryVisual _visualOf(BuildContext context, TodayEntry entry) {

@@ -597,31 +597,47 @@ class SearchService {
     int todoOpen = 0;
     for (final MemoItem item in MemoStore.instance.activeItems) {
       if (item.kind == MemoKind.todo) {
-        if (item.done && item.doneAt != null && inDay(item.doneAt!)) {
-          todoDone++;
-          entries.add(
-            TodayEntry(
-              module: SearchModule.memo,
-              text: item.text.trim(),
-              meta: '待办 · 已完成',
-              time: item.doneAt,
-              good: true,
-              icon: Icons.checklist_rounded,
-            ),
-          );
-        } else if (!item.done &&
-            item.dueAt != null &&
-            item.dueAt!.isBefore(finish)) {
+        if (item.done) {
+          if (item.doneAt != null && inDay(item.doneAt!)) {
+            todoDone++;
+            entries.add(
+              TodayEntry(
+                module: SearchModule.memo,
+                text: item.text.trim(),
+                meta: '待办 · 已完成',
+                time: item.doneAt,
+                good: true,
+                icon: Icons.checklist_rounded,
+              ),
+            );
+          }
+        } else {
+          // 「待处理」就是还没勾掉的待办，不要求它填了截止日期：
+          // 以前只统计「已到期」的未完成项，没填日期的待办一直被漏成 0 项。
           todoOpen++;
-          entries.add(
-            TodayEntry(
-              module: SearchModule.memo,
-              text: item.text.trim(),
-              meta: '待办 · 到期未完成',
-              time: item.dueAt,
-              icon: Icons.pending_actions_rounded,
-            ),
-          );
+          if (item.dueAt != null && item.dueAt!.isBefore(finish)) {
+            entries.add(
+              TodayEntry(
+                module: SearchModule.memo,
+                text: item.text.trim(),
+                meta: '待办 · 到期未完成',
+                time: item.dueAt,
+                icon: Icons.pending_actions_rounded,
+              ),
+            );
+          } else if (item.dueAt == null && inDay(item.createdAt)) {
+            // 没有截止日期的待办只在它被记下的那天进时间线，不天天冒头。
+            entries.add(
+              TodayEntry(
+                module: SearchModule.memo,
+                text: item.text.trim(),
+                meta: '待办 · 待处理',
+                time: item.createdAt,
+                icon: Icons.pending_actions_rounded,
+                allDay: true,
+              ),
+            );
+          }
         }
       }
       if (inDay(item.createdAt) && item.kind != MemoKind.todo) {
