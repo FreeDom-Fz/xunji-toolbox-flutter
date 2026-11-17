@@ -2117,7 +2117,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
   - 「专注」→ `FocusRouter.open`；「待办完成」→ `MemoRouter.open`（便签页）；「结余」→ `LedgerRouter.open`（有锁时先走去解锁页）。都复用既有 router，不绕过锁与加载逻辑。
   - 从目标页返回时保留当前区间与筛选，不重置；各 store 本来就是 ChangeNotifier，返回后数据自动刷新。
   - 每格用 `Material` 承载底色与圆角再套 `InkWell`：水波被圆角裁住，测试环境也不会再报 `No Material widget found`。
-- 验证：`flutter analyze` 干净；`test/search_test.dart` 25 项（新增「概览四格可点：点『条目』把筛选复位回全部」，并断言另外三格都挂着 InkWell）、全量 505 项通过；APK 76,1xx,xxx B、SHA-256 `F4E9C61D…`。端上本月光/暗两套：点结余进记账页（2026 年 11 月）、点专注进学习专注、点待办进便签（见 hkkjljk）、先筛「账单」再点「条目」回到「全部」15→16→17 全部恢复。
+- 验证：`flutter analyze` 干净；`test/search_test.dart` 25 项（新增「概览四格可点：点『条目』把筛选复位回全部」，并断言另外三格都挂着 InkWell）、全量 505 项通过；APK 76,079,087 B、SHA-256 `F4E9C61D…`。端上本月光/暗两套：点结余进记账页（2026 年 11 月）、点专注进学习专注、点待办进便签（见 hkkjljk）、先筛「账单」再点「条目」回到「全部」15→16→17 全部恢复。
 
 ## 已知差异与后续
 
