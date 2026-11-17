@@ -568,13 +568,23 @@ class _SummaryCard extends StatelessWidget {
 
     return Container(
       key: const ValueKey<String>('today_summary'),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        // 深色下侧板与底几乎同色，一根极淡的描边让卡片有边界；
+        // 浅色底对比本来就够，再加描边会显得脏。
+        border: brightness == Brightness.dark
+            ? Border.all(
+                color: palette.cardStroke.withValues(alpha: 0.6),
+                width: 1,
+              )
+            : null,
       ),
       child: Column(
         children: <Widget>[
+          // 去掉 2×2 的网格线：三根分隔线在真机上把卡片切成表格，
+          // 46 条 / 16 天这类长文案一挤就显得碎。改用留白分组。
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -589,16 +599,16 @@ class _SummaryCard extends StatelessWidget {
                   detail: '$activeDays 天有记录',
                 ),
               ),
-              _MetricDivider(color: palette.cardStroke),
+              const SizedBox(width: 24),
               Expanded(
                 child: _SummaryMetric(
                   key: const ValueKey<String>('today_summary_focus'),
                   icon: Icons.timer_rounded,
                   tone: focusTone,
-                  // 0 分钟不进主权重：四格里只有真正有数的指标该抢眼。
+                  // 0 分钟再降一档：四格里只有真正有数的指标该抢眼。
                   valueColor: snap.focusMinutes > 0
                       ? palette.textPrimary
-                      : palette.textSecondary,
+                      : palette.textTertiary,
                   label: '专注',
                   value: _focusText(snap.focusMinutes),
                   detail: '$focusCount 次',
@@ -606,10 +616,7 @@ class _SummaryCard extends StatelessWidget {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Divider(height: 1, color: palette.cardStroke),
-          ),
+          const SizedBox(height: 18),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -620,13 +627,13 @@ class _SummaryCard extends StatelessWidget {
                   tone: todoTone,
                   valueColor: snap.todoDone > 0
                       ? palette.textPrimary
-                      : palette.textSecondary,
+                      : palette.textTertiary,
                   label: '待办完成',
                   value: '${snap.todoDone} 项',
                   detail: '待处理 ${snap.todoOpen} 项',
                 ),
               ),
-              _MetricDivider(color: palette.cardStroke),
+              const SizedBox(width: 24),
               Expanded(
                 child: _SummaryMetric(
                   key: const ValueKey<String>('today_summary_balance'),
@@ -701,22 +708,6 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-class _MetricDivider extends StatelessWidget {
-  const _MetricDivider({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 48,
-      margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: color,
-    );
-  }
-}
-
 class _SummaryMetric extends StatelessWidget {
   const _SummaryMetric({
     super.key,
@@ -748,15 +739,16 @@ class _SummaryMetric extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Container(
-          width: 28,
-          height: 28,
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             color: palette.textSecondary.withValues(alpha: dark ? 0.10 : 0.06),
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 16, color: tone),
+          // 图标统一走中性色：四格四色在真机上像贴纸，识别交给形状和标签。
+          child: Icon(icon, size: 16, color: palette.textSecondary),
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -769,24 +761,29 @@ class _SummaryMetric extends StatelessWidget {
                   color: palette.textSecondary,
                 ),
               ),
-              const SizedBox(height: 1),
+              const SizedBox(height: 2),
               Text(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 16,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
+                  letterSpacing: -0.4,
+                  height: 1.2,
+                  // 等宽数字：不同条数切换时小数点与位数不会左右跳。
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
                   color: valueColor ?? tone,
                 ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               if (detailWidget != null)
                 DefaultTextStyle.merge(
                   style: TextStyle(
                     fontSize: 11.5,
-                    height: 1.3,
+                    height: 1.25,
                     color: palette.textSecondary,
                   ),
                   child: detailWidget!,
@@ -798,7 +795,7 @@ class _SummaryMetric extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11.5,
-                    height: 1.3,
+                    height: 1.25,
                     color: palette.textSecondary,
                   ),
                 ),
