@@ -709,14 +709,7 @@ class SearchService {
       );
     }
 
-    entries.sort((TodayEntry a, TodayEntry b) {
-      final DateTime? ta = a.time;
-      final DateTime? tb = b.time;
-      if (ta == null && tb == null) return 0;
-      if (ta == null) return 1;
-      if (tb == null) return -1;
-      return ta.compareTo(tb);
-    });
+    entries.sort(compareTimelineEntries);
 
     return TodaySnapshot(
       day: start,

@@ -187,3 +187,17 @@ class TodaySnapshot {
 
   bool get isEmpty => entries.isEmpty;
 }
+
+/// 时间线排序：全天记录固定排在当天组首，其余按时刻正序。
+///
+/// 打卡、称重、训练、没填上下班时刻的工时都只带日期，原先靠「time 恰好是零点」
+/// 意外排在最前；这里把它写成显式规则，改成别的时刻也不会挪走。
+int compareTimelineEntries(TodayEntry a, TodayEntry b) {
+  if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
+  final DateTime? ta = a.time;
+  final DateTime? tb = b.time;
+  if (ta == null && tb == null) return 0;
+  if (ta == null) return 1;
+  if (tb == null) return -1;
+  return ta.compareTo(tb);
+}

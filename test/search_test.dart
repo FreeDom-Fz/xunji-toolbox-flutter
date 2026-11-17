@@ -503,5 +503,78 @@ void main() {
       expect(find.text('55 分钟'), findsOneWidget);
       expect(find.text('11 月 14 日 · 周六'), findsWidgets);
     });
+
+    testWidgets('记录页按类型筛选时间线，概览口径不变', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      // 同一天有账目、便签、专注等多种来源，筛选条应该出现
+      expect(
+        find.byKey(const ValueKey<String>('today_type_filter')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('today_filter_ledger')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('食堂午饭'), findsOneWidget);
+      expect(
+        find.textContaining('交作业'),
+        findsNothing,
+        reason: '筛到账目后，别的类型不该留在时间线里',
+      );
+      // 概览仍是整段区间的口径，不跟着筛选重算
+      expect(
+        find.byKey(const ValueKey<String>('today_summary')),
+        findsOneWidget,
+      );
+      expect(find.text('+¥87.50'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('today_filter_all')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('交作业'), findsWidgets);
+    });
+
+    testWidgets('概览第一格用「条目」，不再和页名「记录」重复', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
+      await tester.pumpAndSettle();
+
+      expect(find.text('条目'), findsOneWidget);
+      // 页名仍是「记录」，且只剩这一处是裸「记录」二字
+      expect(find.text('记录'), findsOneWidget);
+    });
+  });
+
+  group('时间线排序', () {
+    test('全天记录排在当天组首，不依赖时刻恰好是零点', () {
+      final List<TodayEntry> entries = <TodayEntry>[
+        TodayEntry(
+          module: SearchModule.ledger,
+          text: '午饭',
+          time: DateTime(2026, 11, 14, 9),
+        ),
+        TodayEntry(
+          module: SearchModule.checkin,
+          text: '打卡',
+          time: DateTime(2026, 11, 14, 18),
+          allDay: true,
+        ),
+        TodayEntry(
+          module: SearchModule.ledger,
+          text: '晚饭',
+          time: DateTime(2026, 11, 14, 20),
+        ),
+      ];
+
+      entries.sort(compareTimelineEntries);
+
+      expect(entries.map((TodayEntry e) => e.text).toList(), <String>[
+        '打卡',
+        '午饭',
+        '晚饭',
+      ]);
+    });
   });
 }
