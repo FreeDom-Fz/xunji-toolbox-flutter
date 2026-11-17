@@ -1218,33 +1218,31 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return Padding(
-      // 日期与条数整条往右挪 3：右 padding 从 14 收到 11，左边补上同样的 3，
-      // 两者一起右移、彼此仍是两端对齐。以前条数正好压着卡片金额的右边缘，
-      // 实拍看着比卡里的内容还靠外一点，用户要求整体右移一点点。
-      padding: const EdgeInsets.fromLTRB(3, 0, 11, 0),
-      child: Row(
-        children: <Widget>[
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.2,
-              color: palette.textSecondary,
-            ),
+    // 不加左右内缩：ListView 已经有 16 的左右边距，[_EntryCard] 也正好贴着这两条线，
+    // 所以日期左端落在卡片外轮廓的左沿、条数右端落在右沿，两端都跟卡对齐。
+    // （卡内的图标与文字还会再缩 14，这里刻意不跟它们对齐——分组标签顶格，
+    // 内容内缩，读起来才知道这一行管的是下面那张卡。）
+    return Row(
+      children: <Widget>[
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.2,
+            color: palette.textSecondary,
           ),
-          const Spacer(),
-          Text(
-            '$count 条',
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w400,
-              color: palette.textTertiary,
-            ),
+        ),
+        const Spacer(),
+        Text(
+          '$count 条',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w400,
+            color: palette.textTertiary,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1290,7 +1288,10 @@ class _TimelineRow extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            // 行内三块（图标、文字、金额）按整行垂直居中：文字块是两行
+            // （标题 + 时间/分类），金额只有一个数字，若跟标题顶对齐，
+            // 右半边就会「上窄下宽」，实机看着像金额飘在行上面。
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Container(
                 width: 30,
@@ -1337,8 +1338,10 @@ class _TimelineRow extends StatelessWidget {
                 ),
               ),
               if (entry.amountText.isNotEmpty)
+                // 只留左边距，纵向交给 Row 的 center：金额在整行里居中，
+                // 不再用 top 去凑标题行的位置。
                 Padding(
-                  padding: const EdgeInsets.only(left: 10, top: 1),
+                  padding: const EdgeInsets.only(left: 10),
                   child: Text(
                     entry.amountText,
                     maxLines: 1,
