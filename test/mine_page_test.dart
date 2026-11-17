@@ -37,7 +37,7 @@ void main() {
     SeedStore.instance.seed.value = SeedStore.options.first.color;
   });
 
-  testWidgets('我的页排布：标题、今年摘要、外观三档、色板、关于，没有假通知开关', (tester) async {
+  testWidgets('我的页排布：名片正面、翻面是今年摘要、外观三档、色板、关于，没有假通知开关', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
@@ -47,11 +47,35 @@ void main() {
       find.descendant(of: find.byType(MinePage), matching: find.text('我的')),
       findsOneWidget,
     );
-    // 今年的数字与入口
+
+    // 默认是正面：名片。背面内容此时不该存在（不是被盖住，是没构建）
+    expect(find.text('寻烬工具箱'), findsOneWidget);
+    expect(find.text('自用试用版'), findsOneWidget);
+    expect(find.text('一天一条，长成自己的个人认知树'), findsOneWidget);
+    expect(find.textContaining('1.1.4 · build'), findsOneWidget);
+    expect(find.text('年度回顾'), findsNothing);
+    expect(find.text('有记录'), findsNothing);
+
+    // 点一下翻到背面：今年的数字与入口
+    await tester.tap(find.text('寻烬工具箱'));
+    await tester.pumpAndSettle();
     expect(find.text('${DateTime.now().year} 年'), findsOneWidget);
     expect(find.text('年度回顾'), findsOneWidget);
     expect(find.text('有记录'), findsOneWidget);
     expect(find.text('打卡'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(MinePage), matching: find.text('记录')),
+      findsOneWidget,
+    );
+    // 测试环境没有记录数据，背面底部给的是「从今天开始记一条」
+    expect(find.text('今年还没有记录，从今天开始记一条'), findsOneWidget);
+    expect(find.text('寻烬工具箱'), findsNothing);
+
+    // 再点一下转回正面
+    await tester.tap(find.text('${DateTime.now().year} 年'));
+    await tester.pumpAndSettle();
+    expect(find.text('寻烬工具箱'), findsOneWidget);
+    expect(find.text('年度回顾'), findsNothing);
 
     expect(find.text('外观与主题'), findsOneWidget);
     expect(find.text('系统默认'), findsOneWidget);
@@ -89,10 +113,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('摘要里的「年度回顾」能进年视图', (tester) async {
+  testWidgets('翻到背面后「年度回顾」能进年视图', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
+
+    // 入口在背面，先把卡翻过来
+    await tester.tap(find.text('寻烬工具箱'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('年度回顾'));
     await tester.pumpAndSettle();

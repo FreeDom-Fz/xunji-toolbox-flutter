@@ -53,6 +53,9 @@ class _MainPageState extends State<MainPage>
   int _index = 0;
   bool _revealing = false;
 
+  /// 「我的」在 `_items` 里的位置。卡片翻面后要能复位，这一页得知道自己在不在前台。
+  static const int _mineIndex = 2;
+
   /// 首页模块列表的滚动偏移。换肤时新旧两套场景共用这个值，避免扩散层从顶部起跳。
   final ValueNotifier<double> _homeOffset = ValueNotifier<double>(0);
 
@@ -160,7 +163,7 @@ class _MainPageState extends State<MainPage>
                       onOpenRecords: _openRecords,
                     ),
                     const TodayPage(),
-                    const MinePage(),
+                    MinePage(active: _index == _mineIndex),
                   ],
                 ),
               ),
@@ -224,7 +227,11 @@ class _MainPageState extends State<MainPage>
             child: _scene(basePalette, baseBrightness, reportOffsets: true),
           );
           _sceneTarget = RepaintBoundary(
-            child: _scene(targetPalette, targetBrightness, reportOffsets: false),
+            child: _scene(
+              targetPalette,
+              targetBrightness,
+              reportOffsets: false,
+            ),
           );
         }
         final Widget baseScene = _sceneBase!;

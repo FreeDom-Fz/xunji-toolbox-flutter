@@ -7,7 +7,7 @@
 | 项目 | 值 |
 | --- | --- |
 | 框架 | Flutter 3.47.9（stable）/ Dart 3.13.7 |
-| 版本 | `1.1.4+9`（自用试用版，记录页类型筛选 + 年度卡片成图 + 概览四格等高 + 「我的」页重做） |
+| 版本 | `1.1.4+10`（自用试用版，记录页类型筛选 + 年度卡片成图 + 概览四格等高 + 「我的」页重做 + 顶部卡双面） |
 | 平台 | Android（本次只生成了 android 目录） |
 | 包名 | `com.example.studyapp`（沿用原生版占位值） |
 | 应用名 | 寻烬工具箱 |
@@ -2118,6 +2118,19 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
   - 从目标页返回时保留当前区间与筛选，不重置；各 store 本来就是 ChangeNotifier，返回后数据自动刷新。
   - 每格用 `Material` 承载底色与圆角再套 `InkWell`：水波被圆角裁住，测试环境也不会再报 `No Material widget found`。
 - 验证：`flutter analyze` 干净；`test/search_test.dart` 25 项（新增「概览四格可点：点『条目』把筛选复位回全部」，并断言另外三格都挂着 InkWell）、全量 505 项通过；APK 76,079,087 B、SHA-256 `F4E9C61D…`。端上本月光/暗两套：点结余进记账页（2026 年 11 月）、点专注进学习专注、点待办进便签（见 hkkjljk）、先筛「账单」再点「条目」回到「全部」15→16→17 全部恢复。
+
+## 1.1.4+10 十二轮：「我的」页顶部卡做成双面
+
+- 用户给的参考图是一张圆头像名片（名称 + PRO 徽章 + 副标题 + 版本行），要的是：这页顶部平时显示名片，点一下翻成今年的统计，再点翻回来。硬约束不变——「外观与主题」「数据与迁移」两块一行没动。
+- 结构：新增 `_FlipCard`，两面共用同一个位置。`AnimationController` 360ms + `Curves.easeInOutCubic`；`Matrix4.identity()..setEntry(3, 2, 0.0012)..rotateY(t * pi)` 绕垂直轴翻，0.0012 是卡片翻转的常用透视量；转过后半程内容本来就是反的，再套一层 `rotateY(pi)` 把字正回来；`t` 过 0.5 才换面，中间靠 90° 处的透视自然过渡。按下 `AnimatedScale(0.985, 120ms)`，`Semantics(button: true)` 报「名片与今年的回顾，点一下互相翻面」。
+- 正面 `_MeCard`：`_AppMark`（52×52、圆角 14、`primaryContainer` 底 + 「寻」字；还没有美术图标资源，等有图把这一处换成 `Image.asset` 就行）+ 「寻烬工具箱」20 号 w700 + `_Badge('自用试用版')`（`surfaceContainerHighest` 底、1px `outlineVariant` 边）+ 副标题「一天一条，长成自己的个人认知树」+ 底行左侧 `1.1.4 · build 10`、右侧「点一下翻到今年」。
+- 背面 `_GlanceFace` 就是上一轮那张摘要卡（从 `_YearGlance.build` 抽出来）：年份 + 「年度回顾 ›」+ 三列（有记录 天 / 记录 条 / 打卡 次）+ 分隔线 + 一行统计口径。数字从 24 降到 22、标签 11、说明 10.5，分隔线改成上下 8 的 1px `Container`，整体比原来矮十来个 dp——翻转不该让下面的内容长跳一截。
+- 两面不再等高：去掉固定 158 的 `SizedBox`，改按内容自然高度（正面约 110、背面约 128，随字号缩放），外层 `AnimatedSize(360ms, alignment: topCenter)` 让高度跟着翻转一起补间。最初那版固定 158，正面中部空出一大片，这条是看了实拍才改的。
+- 切 tab 复位：`IndexedStack` 三页常驻，翻过面切走再切回来会停在背面。`MinePage` 加 `active` 参数，`main_page.dart` 传 `_index == _mineIndex`（新增常量 `_mineIndex = 2`），`_FlipCard.didUpdateWidget` 里 `_flip.value = 0` 直接归位，不播「倒着翻回去」的动画。
+- 两个坑：`Icons.flip_rounded` 在端上渲染成一个方块（字形缺失），删掉图标，文案改成「点一下翻到今年」纯文字；无界高度的 `Column` 里放 `Spacer` 会出错，两面都改 `mainAxisSize: MainAxisSize.min` 加固定间距（正面 13、背面 9）。
+- 测试：`test/mine_page_test.dart` 排布用例改成三段——正面（名称 / 徽章 / 副标题 / 版本行，且此时「年度回顾」不存在）、`tap('寻烬工具箱')` 翻面后（年份 / 三列 / 说明）、再点回正面；「年度回顾」用例改成先翻面再点入口（内层 `InkWell` 在手势竞技场里优先于整卡，点击不会误翻）。
+- 验证：`dart format` / `flutter analyze` 干净、`test/mine_page_test.dart` 7 项、全量 508 项通过；APK 76,111,859 B、SHA-256 `EEDCDBFBAA76ACBF1080D4AA0B3A630A68E12F5E6563AE1E7ABEC3290C2F6F65`。端上深色与浅色两面都过了一遍：正面无空白、无缺字形，背面三列与说明不溢出；切到「主页」再回「我的」停在正面；翻转中间帧（约 60°）透视正常、文字不镜像、卡片不被裁。
+- 没做：真实通知开关（打卡 / 专注结束 / 倒计时）仍未接进本页，密码保险箱、哈希校验这些工具入口仍在首页；年度卡片的长图形态没动。
 
 ## 1.1.4+9 十一轮：重做「我的」页
 

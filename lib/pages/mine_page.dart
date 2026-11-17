@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../backup/backup_page.dart';
@@ -12,7 +14,7 @@ import '../theme/theme_store.dart';
 
 /// 版本标签：跟 `pubspec.yaml` 的 `version:` 行是同一件事，出包时两处一起改。
 /// 没有为一行字引 `package_info_plus`，那要新增一个插件只为读版本号，不划算。
-const String _versionLabel = '1.1.4 · build 9';
+const String _versionLabel = '1.1.4 · build 10';
 
 /// 「我的」页：外观与主题配色板
 ///
@@ -23,7 +25,11 @@ const String _versionLabel = '1.1.4 · build 9';
 /// 深浅不是两套颜色：同一颗种子、同一色相，只换 tone（brightness）。
 /// 换色/换档统一走 `AnimatedTheme` 320ms，`ColorScheme` 在这里被逐色插值，不会硬切。
 class MinePage extends StatelessWidget {
-  const MinePage({super.key});
+  const MinePage({super.key, this.active = true});
+
+  /// 这一页是否正在前台显示。`IndexedStack` 里三个 Tab 常驻，翻过面的卡片
+  /// 不会因为离开页面自己复位，所以由外层在切回「我的」时告诉它「到你了」。
+  final bool active;
 
   /// 颜色过渡时长（提示词要求 320ms）
   static const Duration colorTransition = Duration(milliseconds: 320);
@@ -56,7 +62,7 @@ class MinePage extends StatelessWidget {
         return AnimatedTheme(
           data: buildAppTheme(palette, brightness),
           duration: colorTransition,
-          child: _Board(mode: mode, seed: seed),
+          child: _Board(mode: mode, seed: seed, active: active),
         );
       },
     );
@@ -64,10 +70,11 @@ class MinePage extends StatelessWidget {
 }
 
 class _Board extends StatelessWidget {
-  const _Board({required this.mode, required this.seed});
+  const _Board({required this.mode, required this.seed, required this.active});
 
   final ThemeMode mode;
   final Color seed;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -91,8 +98,9 @@ class _Board extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             // 先给「我」一个交代：这一页原本只有设置，没有任何属于使用者的东西。
-            // 数字直接取年视图那份统计（同一套口径），不新增存储、不自造第二套算法。
-            const _YearGlance(),
+            // 正面是名片，点一下翻到背面才是今年的统计；数字取年视图那份口径，
+            // 不新增存储、不自造第二套算法。
+            _YearGlance(active: active),
             const SizedBox(height: 12),
             _SectionLabel('外观与主题'),
             const SizedBox(height: 8),
@@ -229,13 +237,16 @@ class _Board extends StatelessWidget {
   }
 }
 
-/// 顶部「今年」摘要：在记录天数 / 记录条数 / 打卡次数，外加一个直达年度回顾的入口。
+/// 顶部那张双面卡：正面是这 App 的名片，点一下翻 180°，背面是今年的统计。
 ///
 /// 数字走 [ReviewService.year]，和年视图、年度卡片是同一套口径——这里不新增存储，
 /// 也不自己数一遍，免得三处数字对不上。各 store 由 [SearchService.ensureLoaded] 补齐：
 /// 冷启动直接从这一页进来时列表还是空的，所以先加载再显示，加载期间给「—」而不是 0。
 class _YearGlance extends StatefulWidget {
-  const _YearGlance();
+  const _YearGlance({required this.active});
+
+  /// 见 [MinePage.active]：从别的 Tab 切回来时，把卡片归位成正面。
+  final bool active;
 
   @override
   State<_YearGlance> createState() => _YearGlanceState();
@@ -258,13 +269,219 @@ class _YearGlanceState extends State<_YearGlance> {
 
   @override
   Widget build(BuildContext context) {
+    return _FlipCard(
+      active: widget.active,
+      front: const _MeCard(),
+      back: _GlanceFace(review: _review),
+    );
+  }
+}
+
+/// 双面卡：绕竖直轴翻 180°。
+///
+/// 两面共用一个固定高度（随字号缩放），翻转过程中外面那层尺寸不变，
+/// 否则高度一缩一涨会把下面的内容一起顶动。90° 时切面，避免看到镜文字。
+class _FlipCard extends StatefulWidget {
+  const _FlipCard({
+    required this.front,
+    required this.back,
+    required this.active,
+  });
+
+  final Widget front;
+  final Widget back;
+
+  /// 由外层告诉它「这一页回到前台了」：翻过面的卡要自己转回正面。
+  final bool active;
+
+  @override
+  State<_FlipCard> createState() => _FlipCardState();
+}
+
+class _FlipCardState extends State<_FlipCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _flip = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+  late final CurvedAnimation _curve = CurvedAnimation(
+    parent: _flip,
+    curve: Curves.easeInOutCubic,
+  );
+  bool _pressed = false;
+
+  @override
+  void didUpdateWidget(_FlipCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 从别的 Tab 切回来：直接归位成正面，不播「倒着翻回去」的动画
+    if (widget.active && !oldWidget.active) _flip.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _curve.dispose();
+    _flip.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_flip.isAnimating) return; // 连点不叠动画
+    if (_flip.value < 0.5) {
+      _flip.forward();
+    } else {
+      _flip.reverse();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '名片与今年的回顾，点一下互相翻面',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _toggle,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTapUp: (_) => setState(() => _pressed = false),
+        child: AnimatedScale(
+          scale: _pressed ? 0.985 : 1,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          // 两面高矮差 20 上下，翻转时让高度跟着补间，下面的内容不会被打断一下
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 360),
+            curve: Curves.easeInOutCubic,
+            alignment: Alignment.topCenter,
+            child: AnimatedBuilder(
+              animation: _curve,
+              builder: (context, _) {
+                final double t = _curve.value;
+                final bool showFront = t < 0.5;
+                return Transform(
+                  alignment: Alignment.center,
+                  // 透视系数越小透视越强；0.0012 是卡片翻转的常用量
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.0012)
+                    ..rotateY(t * math.pi),
+                  child: showFront
+                      ? widget.front
+                      // 转过去的那半程背面本来就是反的，再转 180° 把字正回来
+                      : Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.identity()..rotateY(math.pi),
+                          child: widget.back,
+                        ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 卡片正面：App 名片。头像位置先用字标——还没有美术图标资源，
+/// 等有图了把 [_AppMark] 换成 `Image.asset` 就行，其余布局不用动。
+class _MeCard extends StatelessWidget {
+  const _MeCard();
+
+  @override
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final YearReview? review = _review;
-    final int year = review?.year ?? DateTime.now().year;
 
     return _Card(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _AppMark(),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '寻烬工具箱',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const _Badge('自用试用版'),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '一天一条，长成自己的个人认知树',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.35,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Text(
+                _versionLabel,
+                style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 0.1,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '点一下翻到今年',
+                style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 卡片的背面：今年的统计 + 直达年度回顾。
+class _GlanceFace extends StatelessWidget {
+  const _GlanceFace({required this.review});
+
+  final YearReview? review;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final YearReview? r = review;
+    final int year = r?.year ?? DateTime.now().year;
+
+    return _Card(
+      // 左右与正面一致，翻面时内容不会横向错位
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 13),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -317,48 +534,99 @@ class _YearGlanceState extends State<_YearGlance> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 9),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: _GlanceCell(
-                  value: review?.activeDays,
+                  value: r?.activeDays,
                   unit: '天',
                   label: '有记录',
                 ),
               ),
               Expanded(
-                child: _GlanceCell(
-                  value: review?.records,
-                  unit: '条',
-                  label: '记录',
-                ),
+                child: _GlanceCell(value: r?.records, unit: '条', label: '记录'),
               ),
               Expanded(
-                child: _GlanceCell(
-                  value: review?.checkins,
-                  unit: '次',
-                  label: '打卡',
-                ),
+                child: _GlanceCell(value: r?.checkins, unit: '次', label: '打卡'),
               ),
             ],
           ),
-          _Divider(color: scheme.outlineVariant),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Container(height: 1, color: scheme.outlineVariant),
+          ),
           Text(
-            review == null
+            r == null
                 ? '正在读取本机数据…'
-                : (review.activeDays == 0
+                : (r.activeDays == 0
                       ? '今年还没有记录，从今天开始记一条'
                       // 存储说明在「关于」里说一次就够，这里只交代统计口径
                       : '按本机记录统计，不含未来日期'),
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 10.5,
               height: 1.3,
               color: scheme.onSurfaceVariant,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 字标，顶 App 图标的位置：圆角方块 + 「寻」字。
+class _AppMark extends StatelessWidget {
+  const _AppMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: 52,
+      height: 52,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        '寻',
+        style: TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w800,
+          color: scheme.onPrimaryContainer,
+        ),
+      ),
+    );
+  }
+}
+
+/// 名称旁的小徽章，对应参考图里「PRO」那一格的位置。
+class _Badge extends StatelessWidget {
+  const _Badge(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: scheme.outlineVariant, width: 1),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.2,
+          color: scheme.onSurfaceVariant,
+        ),
       ),
     );
   }
@@ -392,7 +660,7 @@ class _GlanceCell extends StatelessWidget {
             Text(
               v == null ? '—' : '$v',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: FontWeight.w700,
                 height: 1.1,
                 letterSpacing: -0.6,
@@ -410,10 +678,10 @@ class _GlanceCell extends StatelessWidget {
             ),
           ],
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           label,
-          style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
       ],
     );
