@@ -233,8 +233,8 @@ class _TodayPageState extends State<TodayPage> {
                   _SummaryCard(snap: snap),
                   const SizedBox(height: 18),
                 ],
-                _SectionHead(count: snap.entries.length),
-                const SizedBox(height: 8),
+                _SectionHead(),
+                SizedBox(height: _range == _RecordRange.day ? 10 : 16),
                 if (snap.entries.isEmpty)
                   _EmptyToday(
                     title: _emptyTitle,
@@ -565,21 +565,40 @@ class _SummaryCard extends StatelessWidget {
                   value: hasMoney ? _netText(netCents) : '—',
                   detail: hasMoney ? '' : '暂无收支',
                   detailWidget: hasMoney
-                      ? Wrap(
-                          spacing: 10,
-                          runSpacing: 1,
-                          children: <Widget>[
-                            if (snap.incomeCents > 0)
-                              Text(
-                                '收 ¥${_plain(snap.incomeCents)}',
-                                style: TextStyle(color: positive),
+                      ? SizedBox(
+                          width: double.infinity,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text.rich(
+                              TextSpan(
+                                children: <InlineSpan>[
+                                  if (snap.incomeCents > 0)
+                                    TextSpan(
+                                      text: '收 ¥${_plain(snap.incomeCents)}',
+                                      style: TextStyle(color: positive),
+                                    ),
+                                  if (snap.incomeCents > 0 &&
+                                      snap.expenseCents > 0)
+                                    TextSpan(
+                                      text: ' · ',
+                                      style: TextStyle(
+                                        color: palette.textSecondary,
+                                      ),
+                                    ),
+                                  if (snap.expenseCents > 0)
+                                    TextSpan(
+                                      text: '支 ¥${_plain(snap.expenseCents)}',
+                                      style: TextStyle(
+                                        color: palette.textSecondary,
+                                      ),
+                                    ),
+                                ],
                               ),
-                            if (snap.expenseCents > 0)
-                              Text(
-                                '支 ¥${_plain(snap.expenseCents)}',
-                                style: TextStyle(color: palette.textSecondary),
-                              ),
-                          ],
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
                         )
                       : null,
                 ),
@@ -759,9 +778,7 @@ class _YearLink extends StatelessWidget {
 }
 
 class _SectionHead extends StatelessWidget {
-  const _SectionHead({required this.count});
-
-  final int count;
+  const _SectionHead();
 
   @override
   Widget build(BuildContext context) {
@@ -770,18 +787,23 @@ class _SectionHead extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
       child: Row(
         children: <Widget>[
+          Container(
+            width: 3,
+            height: 16,
+            decoration: BoxDecoration(
+              color: palette.brandBlueDark,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: 8),
           Text(
             '时间线',
             style: TextStyle(
-              fontSize: 13.5,
+              fontSize: 15.5,
               fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
               color: palette.textPrimary,
             ),
-          ),
-          const Spacer(),
-          Text(
-            '$count 条',
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
         ],
       ),
@@ -866,7 +888,7 @@ class _PeriodTimeline extends StatelessWidget {
       children: <Widget>[
         for (int g = 0; g < groups.length; g++)
           Padding(
-            padding: EdgeInsets.only(top: g == 0 ? 0 : 18),
+            padding: EdgeInsets.only(top: g == 0 ? 0 : 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -879,7 +901,7 @@ class _PeriodTimeline extends StatelessWidget {
                         ),
                   count: groups[g].entries.length,
                 ),
-                const SizedBox(height: 7),
+                const SizedBox(height: 8),
                 _EntryCard(entries: groups[g].entries),
               ],
             ),
@@ -898,31 +920,34 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
       child: Row(
         children: <Widget>[
           Container(
             width: 3,
-            height: 14,
+            height: 9,
             decoration: BoxDecoration(
-              color: palette.brandBlueDark,
+              color: palette.textSecondary.withValues(
+                alpha: dark ? 0.55 : 0.45,
+              ),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
-          const SizedBox(width: 7),
+          const SizedBox(width: 8),
           Text(
             label,
             style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
               color: palette.textPrimary,
             ),
           ),
           const Spacer(),
           Text(
             '$count 条',
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
           ),
         ],
       ),
@@ -987,7 +1012,7 @@ class _TimelineRow extends StatelessWidget {
                   children: <Widget>[
                     Text(
                       entry.text,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 14,

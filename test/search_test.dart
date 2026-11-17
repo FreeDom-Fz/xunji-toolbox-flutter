@@ -439,7 +439,8 @@ void main() {
       expect(find.text('去打卡'), findsOneWidget);
     });
 
-    testWidgets('结余副标在大金额下完整显示', (WidgetTester tester) async {
+    testWidgets('大金额结余单行显示，长标题截断为一行', (WidgetTester tester) async {
+      const String longTitle = '中国电信 · 为190****9254充值30.0元，谨防诈骗';
       final LedgerStore store = LedgerStore.instance;
       final DateTime now = DateTime.now();
       final LedgerEntry income = await store.addEntry(
@@ -454,16 +455,24 @@ void main() {
         amountCents: 19524,
         accountId: store.accounts.first.id,
         time: now,
-        note: '大额支出',
+        note: longTitle,
       );
       addTearDown(() => store.deleteEntries(<String>[income.id, expense.id]));
 
       await tester.pumpWidget(app(TodayPage(day: now)));
       await tester.pumpAndSettle();
 
-      expect(find.text('收 ¥240.30'), findsOneWidget);
-      expect(find.text('支 ¥195.24'), findsOneWidget);
-      expect(tester.takeException(), isNull, reason: '两行副标不应溢出或截断');
+      final Text balance = tester.widget<Text>(
+        find.textContaining('支 ¥195.24'),
+      );
+      expect(balance.maxLines, 1, reason: '收支副标必须保持单行，不能换行撑高卡片');
+      expect(find.textContaining('收 ¥240.30'), findsOneWidget);
+      expect(find.text(longTitle), findsOneWidget);
+
+      final Text title = tester.widget<Text>(find.text(longTitle));
+      expect(title.maxLines, 1, reason: '时间线标题超过一行要省略，保证行高一致');
+      expect(title.overflow, TextOverflow.ellipsis);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('记录页切到本周和本月，汇总与时间线按区间重算', (WidgetTester tester) async {
