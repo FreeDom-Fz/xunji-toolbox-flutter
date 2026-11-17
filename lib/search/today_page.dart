@@ -231,10 +231,10 @@ class _TodayPageState extends State<TodayPage> {
               children: <Widget>[
                 if (hasSummary) ...<Widget>[
                   _SummaryCard(snap: snap),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 24),
                 ],
                 _SectionHead(),
-                SizedBox(height: _range == _RecordRange.day ? 10 : 16),
+                SizedBox(height: _range == _RecordRange.day ? 10 : 14),
                 if (snap.entries.isEmpty)
                   _EmptyToday(
                     title: _emptyTitle,
@@ -381,9 +381,9 @@ class _RecordHeader extends StatelessWidget {
                     title,
                     key: const ValueKey<String>('today_title'),
                     style: TextStyle(
-                      fontSize: 19,
+                      fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
+                      letterSpacing: -0.4,
                       color: palette.textPrimary,
                     ),
                   ),
@@ -520,6 +520,7 @@ class _SummaryCard extends StatelessWidget {
                   key: const ValueKey<String>('today_summary_records'),
                   icon: Icons.notes_rounded,
                   tone: palette.brandBlueDark,
+                  valueColor: palette.textPrimary,
                   label: '记录',
                   value: '${snap.entries.length} 条',
                   detail: '$activeDays 天有记录',
@@ -531,6 +532,10 @@ class _SummaryCard extends StatelessWidget {
                   key: const ValueKey<String>('today_summary_focus'),
                   icon: Icons.timer_rounded,
                   tone: focusTone,
+                  // 0 分钟不进主权重：四格里只有真正有数的指标该抢眼。
+                  valueColor: snap.focusMinutes > 0
+                      ? palette.textPrimary
+                      : palette.textSecondary,
                   label: '专注',
                   value: _focusText(snap.focusMinutes),
                   detail: '$focusCount 次',
@@ -550,6 +555,9 @@ class _SummaryCard extends StatelessWidget {
                   key: const ValueKey<String>('today_summary_todo'),
                   icon: Icons.checklist_rounded,
                   tone: todoTone,
+                  valueColor: snap.todoDone > 0
+                      ? palette.textPrimary
+                      : palette.textSecondary,
                   label: '待办完成',
                   value: '${snap.todoDone} 项',
                   detail: '待处理 ${snap.todoOpen} 项',
@@ -653,6 +661,7 @@ class _SummaryMetric extends StatelessWidget {
     required this.tone,
     required this.label,
     required this.value,
+    this.valueColor,
     this.detail = '',
     this.detailWidget,
   });
@@ -661,6 +670,10 @@ class _SummaryMetric extends StatelessWidget {
   final Color tone;
   final String label;
   final String value;
+
+  /// 数值默认跟随图标色；概览里只让「结余」保留语义色，其余用正文色，
+  /// 避免四个彩色数字同时抢注意力。
+  final Color? valueColor;
   final String detail;
   final Widget? detailWidget;
 
@@ -675,9 +688,7 @@ class _SummaryMetric extends StatelessWidget {
           width: 28,
           height: 28,
           decoration: BoxDecoration(
-            color: tone.withValues(
-              alpha: dark ? 0.16 : (palette.mono ? 0.10 : 0.09),
-            ),
+            color: palette.textSecondary.withValues(alpha: dark ? 0.10 : 0.06),
             borderRadius: BorderRadius.circular(9),
           ),
           child: Icon(icon, size: 16, color: tone),
@@ -701,10 +712,10 @@ class _SummaryMetric extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
-                  color: tone,
+                  color: valueColor ?? tone,
                 ),
               ),
               const SizedBox(height: 2),
@@ -784,28 +795,18 @@ class _SectionHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 3,
-            height: 16,
-            decoration: BoxDecoration(
-              color: palette.brandBlueDark,
-              borderRadius: BorderRadius.circular(2),
-            ),
+      padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '时间线',
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.2,
+            color: palette.textPrimary,
           ),
-          const SizedBox(width: 8),
-          Text(
-            '时间线',
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              color: palette.textPrimary,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -834,9 +835,8 @@ class _EntryCard extends StatelessWidget {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: palette.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.cardStroke),
       ),
       child: Column(
         children: <Widget>[
@@ -888,7 +888,7 @@ class _PeriodTimeline extends StatelessWidget {
       children: <Widget>[
         for (int g = 0; g < groups.length; g++)
           Padding(
-            padding: EdgeInsets.only(top: g == 0 ? 0 : 20),
+            padding: EdgeInsets.only(top: g == 0 ? 0 : 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -901,7 +901,7 @@ class _PeriodTimeline extends StatelessWidget {
                         ),
                   count: groups[g].entries.length,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 _EntryCard(entries: groups[g].entries),
               ],
             ),
@@ -920,34 +920,28 @@ class _DayHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 0),
+      // 右侧留 14，与卡片内金额列右边缘对齐，日期条数不再比金额更靠外。
+      padding: const EdgeInsets.only(right: 14),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 3,
-            height: 9,
-            decoration: BoxDecoration(
-              color: palette.textSecondary.withValues(
-                alpha: dark ? 0.55 : 0.45,
-              ),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
           Text(
             label,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: palette.textPrimary,
+              letterSpacing: 0.2,
+              color: palette.textSecondary,
             ),
           ),
           const Spacer(),
           Text(
             '$count 条',
-            style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w400,
+              color: palette.textTertiary,
+            ),
           ),
         ],
       ),
@@ -974,6 +968,12 @@ class _TimelineRow extends StatelessWidget {
     final Color amountColor = entry.good
         ? _positiveColor(brightness)
         : palette.textPrimary;
+    // 时间并入辅助行首，右列只留金额一个数字轴：原来时间、金额两列叠在右边缘，
+    // 一页几十条读起来像表格，也不利于顺着时间往下扫。
+    final String metaText = <String>[
+      if (timeText.isNotEmpty) timeText,
+      if (entry.meta.trim().isNotEmpty) entry.meta.trim(),
+    ].join(' · ');
 
     return Material(
       type: MaterialType.transparency,
@@ -996,10 +996,8 @@ class _TimelineRow extends StatelessWidget {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: visual.tone.withValues(
-                    alpha: brightness == Brightness.dark
-                        ? 0.16
-                        : (palette.mono ? 0.10 : 0.09),
+                  color: palette.textSecondary.withValues(
+                    alpha: brightness == Brightness.dark ? 0.10 : 0.06,
                   ),
                   borderRadius: BorderRadius.circular(9),
                 ),
@@ -1015,21 +1013,21 @@ class _TimelineRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         height: 1.32,
                         color: palette.textPrimary,
                       ),
                     ),
-                    if (entry.meta.trim().isNotEmpty)
+                    if (metaText.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 3),
                         child: Text(
-                          entry.meta,
+                          metaText,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             height: 1.35,
                             color: palette.textSecondary,
                           ),
@@ -1038,38 +1036,18 @@ class _TimelineRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (timeText.isNotEmpty || entry.amountText.isNotEmpty)
+              if (entry.amountText.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(left: 10, top: 1),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: <Widget>[
-                      if (timeText.isNotEmpty)
-                        Text(
-                          timeText,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            height: 1.3,
-                            color: palette.textSecondary,
-                          ),
-                        ),
-                      if (entry.amountText.isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.only(
-                            top: timeText.isNotEmpty ? 4 : 0,
-                          ),
-                          child: Text(
-                            entry.amountText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: amountColor,
-                            ),
-                          ),
-                        ),
-                    ],
+                  child: Text(
+                    entry.amountText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: amountColor,
+                    ),
                   ),
                 ),
             ],
@@ -1131,9 +1109,8 @@ class _QuickAddCard extends StatelessWidget {
       key: const ValueKey<String>('today_quick_add'),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: palette.surfaceContainer,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: palette.cardStroke),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1141,7 +1118,7 @@ class _QuickAddCard extends StatelessWidget {
           Text(
             '补一笔记录',
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 13.5,
               fontWeight: FontWeight.w700,
               color: palette.textPrimary,
             ),
@@ -1149,7 +1126,7 @@ class _QuickAddCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             '时间线还短，随手补一笔今天的记录',
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
           ),
           const SizedBox(height: 10),
           Row(
@@ -1219,7 +1196,8 @@ class _QuickAddAction extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
           decoration: BoxDecoration(
-            color: palette.surfaceContainer,
+            // 卡片本身也是 surfaceContainer，按钮底必须换一档，否则和卡片融成一片。
+            color: palette.surface,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -1286,7 +1264,7 @@ class _EmptyToday extends StatelessWidget {
           Text(
             title,
             style: TextStyle(
-              fontSize: 14,
+              fontSize: 13.5,
               fontWeight: FontWeight.w600,
               color: palette.textPrimary,
             ),
@@ -1296,7 +1274,7 @@ class _EmptyToday extends StatelessWidget {
             Text(
               isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
             ),
           ],
         ],
