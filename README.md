@@ -2146,6 +2146,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 日期行两端贴卡片外轮廓：`_DayHeader` 原来右侧留 14、左边跟列表的 16 走（条数压着卡内金额的右边缘）。中间先试过「整条右移 3」的版本（`fromLTRB(3, 0, 11, 0)`），实拍后用户要求干脆两端对齐卡沿，于是把 `Padding` 整个去掉：ListView 的 16 左右边距就是卡片外轮廓，日期左端落在左沿、`n 条`右端落在右沿。实测 1080 宽下卡片 48–1031，日期首个字形像素 57（字体左侧留白）、条数末个字形 1029，都在字形天然留白内。
 - 日期行与卡片的间距 4 → 8（`_DayHeader` 后那个 `SizedBox`）。4 时日期几乎贴在卡顶上，看着像卡片的标题栏；8 让日期独立成行，卡仍是一整块。
 - 条目行的金额改成垂直居中：`_TimelineRow` 的 `Row` 从 `CrossAxisAlignment.start` 改成 `center`，金额那个 `Padding` 去掉 `top: 1`。文字块是两行（标题 + 时间/分类），右侧只有一个数字，顶对齐时右半边「上窄下宽」，金额看着像浮在行上方；居中后图标、文字块、金额三者按整行中线排。
+- 删掉时间线下面那行「2026 年 · 已记录 N 天」：`_YearLink` 组件整块删（含 `today_year_review` key），`TodayPage` 的 `showYearCard` 参数一并清掉（`home_page.dart`、`day_review_page.dart` 的 `showYearCard: false` 传参同删），`today_page.dart` 里 `year_review_page.dart` 与 `review_models`/`review_service` 三个 import 随之变无用也删了。理由：时间线底下挂一行灰字，实拍像页面没写完的尾巴；年度回顾在「我的」页背面已有入口，不缺这一条路。测试同步：`review_test` 里「今日页有年视图入口」那条用例删掉，`today_checkin_refresh_test` 的锚点从年卡文案改成 `today_empty` / `today_summary_records`，全量 510 → 509 项。
 
 ## 1.1.4+12 十四轮补充：GitHub 图标与官网端口
 

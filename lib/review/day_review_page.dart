@@ -37,12 +37,7 @@ class DayReviewPage extends StatelessWidget {
               subtitle: '$weekday · 当天记录 · 全部账本',
             ),
             Expanded(
-              child: TodayPage(
-                day: date,
-                showHeader: false,
-                showYearCard: false,
-                bottomPadding: 24,
-              ),
+              child: TodayPage(day: date, showHeader: false, bottomPadding: 24),
             ),
           ],
         ),

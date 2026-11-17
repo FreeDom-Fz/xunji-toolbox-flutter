@@ -44,13 +44,17 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('还没有记录，点开看看这一年'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('today_empty')), findsOneWidget);
     expect(find.text('晨读'), findsNothing);
 
     await checkins.toggleDay(habit!.id, now);
     await tester.pump();
 
-    expect(find.textContaining('已记录 1 天'), findsOneWidget);
+    // 打卡后概览出现（1 条 · 1 天有记录），流水里能看到这条打卡。
+    expect(
+      find.byKey(const ValueKey<String>('today_summary_records')),
+      findsOneWidget,
+    );
     expect(find.text('晨读'), findsWidgets);
     expect(find.textContaining('打卡 · 当天'), findsOneWidget);
   });

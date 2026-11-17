@@ -19,7 +19,6 @@ import 'package:studyapp/review/review_service.dart';
 import 'package:studyapp/review/year_review_page.dart';
 import 'package:studyapp/search/search_models.dart';
 import 'package:studyapp/search/search_service.dart';
-import 'package:studyapp/search/today_page.dart';
 import 'package:studyapp/theme/app_theme.dart';
 import 'package:studyapp/work/data/work_store.dart';
 
@@ -188,38 +187,6 @@ void main() {
       expect(reviewMoney(0), '¥0');
       expect(reviewMoney(1250), '¥12.50');
       expect(reviewMoney(4506), '¥45.06');
-    });
-
-    testWidgets('今日页有年视图入口，点开能看到月份格子', (WidgetTester tester) async {
-      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
-      await tester.pumpAndSettle();
-
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey<String>('today_year_review')),
-        220,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('today_year_review')),
-        findsOneWidget,
-      );
-      await tester.tap(find.byKey(const ValueKey<String>('today_year_review')));
-      await tester.pumpAndSettle();
-
-      expect(
-        find.byKey(const ValueKey<String>('year_summary')),
-        findsOneWidget,
-      );
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey<String>('year_month_11')),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(
-        find.byKey(const ValueKey<String>('year_month_11')),
-        findsOneWidget,
-      );
-      expect(find.text('11 月'), findsOneWidget);
     });
 
     testWidgets('点年视图里的某一天进入当天回放', (WidgetTester tester) async {

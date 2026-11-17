@@ -12,9 +12,6 @@ import '../ledger/models/ledger_models.dart';
 import '../memo/data/memo_store.dart';
 import '../memo/memo_router.dart';
 import '../mistake/data/mistake_store.dart';
-import '../review/review_models.dart';
-import '../review/review_service.dart';
-import '../review/year_review_page.dart';
 import '../theme/app_theme.dart';
 import '../work/data/work_store.dart';
 import 'search_models.dart';
@@ -46,7 +43,6 @@ class TodayPage extends StatefulWidget {
     super.key,
     this.day,
     this.showHeader = true,
-    this.showYearCard = true,
     this.bottomPadding = 100,
   });
 
@@ -55,9 +51,6 @@ class TodayPage extends StatefulWidget {
 
   /// 独立日复盘页复用时关掉顶部标题，改由外层返回栏承担
   final bool showHeader;
-
-  /// 历史某天不需要再显示「查看全年」
-  final bool showYearCard;
 
   /// 今日 Tab 要给底部导航留空间；独立页只需要普通底距
   final double bottomPadding;
@@ -225,7 +218,6 @@ class _TodayPageState extends State<TodayPage> {
     final DateTime start = _rangeStart;
     final DateTime end = _rangeEnd;
     final TodaySnapshot snap = SearchService.today(day: start, end: end);
-    final YearReview review = ReviewService.year(_day.year);
     final bool hasSummary = _hasSummary(snap);
 
     // 只按「筛选档位」筛时间线，概览仍是整段区间的口径：概览回答「这段时间有多少」，
@@ -331,19 +323,9 @@ class _TodayPageState extends State<TodayPage> {
                   const SizedBox(height: 16),
                   const _QuickAddCard(),
                 ],
-                if (widget.showYearCard) ...<Widget>[
-                  const SizedBox(height: 14),
-                  _YearLink(
-                    year: review.year,
-                    activeDays: review.activeDays,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            YearReviewPage(initialYear: review.year),
-                      ),
-                    ),
-                  ),
-                ],
+                // 原来这里还挂着一个「2026 年 · 已记录 N 天」的入口，点开进年视图。
+                // 时间线下面多一行灰字，实拍看着像页面没写完的尾巴；年度回顾
+                // 在「我的」页背面已有入口，这里删掉，别再占位。
               ],
             ),
           ),
@@ -896,47 +878,6 @@ class _SummaryMetric extends StatelessWidget {
         borderRadius: BorderRadius.circular(13),
         clipBehavior: Clip.antiAlias,
         child: onTap == null ? body : InkWell(onTap: onTap, child: body),
-      ),
-    );
-  }
-}
-
-class _YearLink extends StatelessWidget {
-  const _YearLink({
-    required this.year,
-    required this.activeDays,
-    required this.onTap,
-  });
-
-  final int year;
-  final int activeDays;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        key: const ValueKey<String>('today_year_review'),
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: palette.textSecondary,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          minimumSize: const Size(0, 36),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w400),
-        ),
-        icon: Icon(
-          Icons.calendar_month_rounded,
-          size: 16,
-          color: palette.textSecondary,
-        ),
-        label: Text(
-          activeDays == 0
-              ? '$year 年 · 还没有记录，点开看看这一年'
-              : '$year 年 · 已记录 $activeDays 天',
-        ),
       ),
     );
   }

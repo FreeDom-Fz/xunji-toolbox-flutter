@@ -333,11 +333,7 @@ class _HomePageState extends State<HomePage> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/today'),
-        builder: (_) => const TodayPage(
-          showHeader: true,
-          showYearCard: false,
-          bottomPadding: 16,
-        ),
+        builder: (_) => const TodayPage(showHeader: true, bottomPadding: 16),
       ),
     );
   }
