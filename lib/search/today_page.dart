@@ -180,6 +180,23 @@ class _TodayPageState extends State<TodayPage> {
     }
   }
 
+  /// 筛到某一档但区间里没有这一类时的空态：把「哪一段、哪一类」都说清楚，
+  /// 否则用户点了图标只看到一片空白，会以为按钮没反应。
+  String _emptyFilteredTitle(_TimelineFilter filter) {
+    final String scope;
+    switch (_range) {
+      case _RecordRange.day:
+        scope = widget.day == null && _sameDay(_day, DateTime.now())
+            ? '今天'
+            : '这一天';
+      case _RecordRange.week:
+        scope = '这一周';
+      case _RecordRange.month:
+        scope = '这个月';
+    }
+    return '$scope没有${filter.label}记录';
+  }
+
   bool get _rangeIsCurrent {
     final DateTime now = DateTime.now();
     switch (_range) {
@@ -213,11 +230,9 @@ class _TodayPageState extends State<TodayPage> {
       final _TimelineFilter kind = _filterOf(entry);
       filterCounts[kind] = (filterCounts[kind] ?? 0) + 1;
     }
-    // 选中的那一档在区间里一条都没有时退回「全部」，避免停在空结果上。
-    final _TimelineFilter activeFilter =
-        _filter != null && filterCounts.containsKey(_filter)
-        ? _filter!
-        : _TimelineFilter.all;
+    // 选中哪一档就停在哪一档：区间里一条都没有也允许停留，由空态说明
+    // 「这段时间没有这一类」，点图标不会毫无反应。条数为 0 的档在图标上提前降权。
+    final _TimelineFilter activeFilter = _filter ?? _TimelineFilter.all;
     final List<TodayEntry> shownEntries = activeFilter == _TimelineFilter.all
         ? snap.entries
         : snap.entries
@@ -263,14 +278,21 @@ class _TodayPageState extends State<TodayPage> {
                   // 有记录才给筛选图标：空区间上放着五个按钮没有意义。
                   showFilter: snap.entries.isNotEmpty,
                   filter: activeFilter,
-                  onFilter: (value) => setState(() => _filter = value),
+                  counts: filterCounts,
+                  onFilter: (value) => setState(
+                    // 再点一次已选中的档位＝取消筛选，回到「全部」。
+                    () => _filter =
+                        value == activeFilter && value != _TimelineFilter.all
+                        ? null
+                        : (value == _TimelineFilter.all ? null : value),
+                  ),
                 ),
                 SizedBox(height: _range == _RecordRange.day ? 10 : 14),
                 if (shownEntries.isEmpty)
                   _EmptyToday(
                     title: activeFilter == _TimelineFilter.all
                         ? _emptyTitle
-                        : '没有${activeFilter.label}记录',
+                        : _emptyFilteredTitle(activeFilter),
                     isToday: _rangeIsCurrent,
                     showHint:
                         activeFilter == _TimelineFilter.all &&
@@ -861,11 +883,13 @@ class _SectionHead extends StatelessWidget {
   const _SectionHead({
     required this.showFilter,
     required this.filter,
+    required this.counts,
     required this.onFilter,
   });
 
   final bool showFilter;
   final _TimelineFilter filter;
+  final Map<_TimelineFilter, int> counts;
   final ValueChanged<_TimelineFilter> onFilter;
 
   @override
@@ -884,16 +908,25 @@ class _SectionHead extends StatelessWidget {
         ),
         const Spacer(),
         if (showFilter)
-          _TimelineFilterIcons(value: filter, onChanged: onFilter),
+          _TimelineFilterIcons(
+            value: filter,
+            counts: counts,
+            onChanged: onFilter,
+          ),
       ],
     );
   }
 }
 
 class _TimelineFilterIcons extends StatelessWidget {
-  const _TimelineFilterIcons({required this.value, required this.onChanged});
+  const _TimelineFilterIcons({
+    required this.value,
+    required this.counts,
+    required this.onChanged,
+  });
 
   final _TimelineFilter value;
+  final Map<_TimelineFilter, int> counts;
   final ValueChanged<_TimelineFilter> onChanged;
 
   @override
@@ -910,6 +943,7 @@ class _TimelineFilterIcons extends StatelessWidget {
             child: _TimelineFilterIcon(
               key: ValueKey<String>("today_filter_${kind.name}"),
               kind: kind,
+              count: counts[kind] ?? 0,
               selected: kind == value,
               onTap: () => onChanged(kind),
             ),
@@ -923,11 +957,13 @@ class _TimelineFilterIcon extends StatelessWidget {
   const _TimelineFilterIcon({
     super.key,
     required this.kind,
+    required this.count,
     required this.selected,
     required this.onTap,
   });
 
   final _TimelineFilter kind;
+  final int count;
   final bool selected;
   final VoidCallback onTap;
 
@@ -941,8 +977,15 @@ class _TimelineFilterIcon extends StatelessWidget {
             alpha: brightness == Brightness.dark ? 0.26 : 0.16,
           )
         : Colors.transparent;
+    final Color glyph = selected
+        ? palette.textPrimary
+        : (count == 0
+              ? palette.textTertiary.withValues(alpha: 0.45)
+              : palette.textTertiary);
     return Tooltip(
-      message: kind.label,
+      message: count == 0
+          ? "${kind.label} · 本区间没有"
+          : '${kind.label} · $count 条',
       child: Material(
         color: fill,
         borderRadius: BorderRadius.circular(8),
@@ -952,13 +995,7 @@ class _TimelineFilterIcon extends StatelessWidget {
           child: SizedBox(
             width: 28,
             height: 28,
-            child: Center(
-              child: Icon(
-                kind.icon,
-                size: 16,
-                color: selected ? palette.textPrimary : palette.textTertiary,
-              ),
-            ),
+            child: Center(child: Icon(kind.icon, size: 16, color: glyph)),
           ),
         ),
       ),

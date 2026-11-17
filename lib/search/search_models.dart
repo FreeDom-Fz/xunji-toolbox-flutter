@@ -192,12 +192,19 @@ class TodaySnapshot {
 ///
 /// 打卡、称重、训练、没填上下班时刻的工时都只带日期，原先靠「time 恰好是零点」
 /// 意外排在最前；这里把它写成显式规则，改成别的时刻也不会挪走。
+///
+/// 先比日期再比 allDay：周 / 月视图按相邻日期分组，若让 allDay 全局优先，
+/// 今天的全天条会被抬到前一天的前面，日期组就乱了序。
 int compareTimelineEntries(TodayEntry a, TodayEntry b) {
-  if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
   final DateTime? ta = a.time;
   final DateTime? tb = b.time;
   if (ta == null && tb == null) return 0;
   if (ta == null) return 1;
   if (tb == null) return -1;
+  final DateTime dayA = DateTime(ta.year, ta.month, ta.day);
+  final DateTime dayB = DateTime(tb.year, tb.month, tb.day);
+  final int byDay = dayA.compareTo(dayB);
+  if (byDay != 0) return byDay;
+  if (a.allDay != b.allDay) return a.allDay ? -1 : 1;
   return ta.compareTo(tb);
 }

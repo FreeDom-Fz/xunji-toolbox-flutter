@@ -543,6 +543,27 @@ void main() {
       expect(find.textContaining('交作业'), findsWidgets);
     });
 
+    testWidgets('点没有内容的档位停在空态，再点一次回全部', (WidgetTester tester) async {
+      // 11/13 只有一轮专注，没有账目
+      await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 13, 12))));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('today_filter_ledger')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('这一天没有账单记录'), findsOneWidget);
+      expect(find.text('数学'), findsNothing, reason: '空档位不能静默退回「全部」，否则点了像没反应');
+
+      // 再点同一个图标＝取消筛选
+      await tester.tap(
+        find.byKey(const ValueKey<String>('today_filter_ledger')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('数学'), findsOneWidget);
+    });
+
     testWidgets('未勾选的待办计入待处理，并出现在时间线里', (WidgetTester tester) async {
       const String todoId = 's_todo_open';
       await MemoStore.instance.upsert(
@@ -601,6 +622,35 @@ void main() {
         '打卡',
         '午饭',
         '晚饭',
+      ]);
+    });
+
+    test('跨日期先按天排，全天条目不会跨组抢位', () {
+      final List<TodayEntry> entries = <TodayEntry>[
+        TodayEntry(
+          module: SearchModule.memo,
+          text: '今天的待办',
+          time: DateTime(2026, 11, 17, 9, 5),
+          allDay: true,
+        ),
+        TodayEntry(
+          module: SearchModule.ledger,
+          text: '昨天支出',
+          time: DateTime(2026, 11, 16, 15, 16),
+        ),
+        TodayEntry(
+          module: SearchModule.ledger,
+          text: '今天支出',
+          time: DateTime(2026, 11, 17, 1, 22),
+        ),
+      ];
+
+      entries.sort(compareTimelineEntries);
+
+      expect(entries.map((TodayEntry e) => e.text).toList(), <String>[
+        '昨天支出',
+        '今天的待办',
+        '今天支出',
       ]);
     });
   });
