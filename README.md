@@ -2128,7 +2128,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 修法：
   - 详情行钉成固定高度的槽——`detailLineHeight = MediaQuery.textScalerOf(context).scale(11.5) * 1.25`，`SizedBox(height: detailLineHeight) + Align(centerLeft)` 包住 `detailWidget` 或 `Text`，`maxLines` 从 2 收到 1（现有详情都是单行短句）。缩放只影响宽度，不再影响高度；字号放大时槽也跟着长，不会被裁。
   - 两排 `Row` 外面各套一层 `IntrinsicHeight`，交叉轴改 `stretch`：同一排两格一定等高，未来换文案也不会再错位。没走「整卡 `IntrinsicHeight`」是因为两排中间有 10 的缝隙，按排各自对齐更省测量。
-- 验证：`dart format` 1 变更、`flutter analyze` 无问题、`test/search_test.dart` 25 项通过；APK 76,095,475 B、SHA-256 `958C347D…`（与上一版字节数相同，是 zip 对齐后的巧合，SHA 不同）。端上复测四格 bounds 从 `244 / 244 / 244 / 241` 变成 `244 / 244 / 244 / 244`，裁开放大看上下两排底边都齐。
+- 验证：`dart format` 1 变更、`flutter analyze` 无问题、`test/search_test.dart` 25 项通过；APK 76,111,855 B、SHA-256 `96085C7A…`。端上复测四格 bounds 从 `244 / 244 / 244 / 241` 变成 `244 / 244 / 244 / 244`，裁开放大看上下两排底边都齐。
 
 ## 1.1.4+7 九轮：版本号递增 + 空档位指引 + 年度卡片成图
 
