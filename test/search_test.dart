@@ -426,6 +426,46 @@ void main() {
       expect(find.textContaining('食堂午饭'), findsWidgets);
     });
 
+    testWidgets('当前区间记录很少时给出补记入口', (WidgetTester tester) async {
+      await tester.pumpWidget(app(TodayPage(day: DateTime.now())));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const ValueKey<String>('today_quick_add')),
+        findsOneWidget,
+      );
+      expect(find.text('记支出'), findsOneWidget);
+      expect(find.text('写便签'), findsOneWidget);
+      expect(find.text('去打卡'), findsOneWidget);
+    });
+
+    testWidgets('结余副标在大金额下完整显示', (WidgetTester tester) async {
+      final LedgerStore store = LedgerStore.instance;
+      final DateTime now = DateTime.now();
+      final LedgerEntry income = await store.addEntry(
+        type: EntryType.income,
+        amountCents: 24030,
+        accountId: store.accounts.first.id,
+        time: now,
+        note: '大额收入',
+      );
+      final LedgerEntry expense = await store.addEntry(
+        type: EntryType.expense,
+        amountCents: 19524,
+        accountId: store.accounts.first.id,
+        time: now,
+        note: '大额支出',
+      );
+      addTearDown(() => store.deleteEntries(<String>[income.id, expense.id]));
+
+      await tester.pumpWidget(app(TodayPage(day: now)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('收 ¥240.30'), findsOneWidget);
+      expect(find.text('支 ¥195.24'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: '两行副标不应溢出或截断');
+    });
+
     testWidgets('记录页切到本周和本月，汇总与时间线按区间重算', (WidgetTester tester) async {
       await tester.pumpWidget(app(TodayPage(day: DateTime(2026, 11, 14, 12))));
       await tester.pumpAndSettle();
@@ -446,7 +486,11 @@ void main() {
         find.byKey(const ValueKey<String>('record_range_month')),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('2026 年 11 月'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('today_date_label')),
+        findsNothing,
+        reason: '当前月份由 Tab 表达，头部不再重复「2026 年 11 月 · 本月」',
+      );
       expect(find.text('55 分钟'), findsOneWidget);
       expect(find.text('11 月 14 日 · 周六'), findsWidgets);
     });

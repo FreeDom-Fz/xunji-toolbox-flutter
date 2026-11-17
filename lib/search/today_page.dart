@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 
+import '../checkin/checkin_router.dart';
 import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
 import '../fit/data/fit_store.dart';
 import '../focus/data/focus_store.dart';
 import '../ledger/data/ledger_store.dart';
+import '../ledger/ledger_router.dart';
+import '../ledger/models/ledger_models.dart';
 import '../memo/data/memo_store.dart';
+import '../memo/memo_router.dart';
 import '../mistake/data/mistake_store.dart';
 import '../review/review_models.dart';
 import '../review/review_service.dart';
@@ -139,25 +143,22 @@ class _TodayPageState extends State<TodayPage> {
     }
   }
 
-  String get _rangeLabel {
+  /// 当前区间不写副标题：Tab 已经说明「今日 / 本周 / 本月」，
+  /// 再写「今天 / 本月」只是重复；只有翻到历史日期时才需要把区间补出来。
+  String? get _contextLabel {
     final DateTime now = DateTime.now();
     switch (_range) {
       case _RecordRange.day:
-        return _dateLabel(_day, _sameDay(_day, now));
+        if (_sameDay(_day, now)) return null;
+        return _dateLabel(_day, false);
       case _RecordRange.week:
         final DateTime start = _rangeStart;
         final DateTime last = _rangeEnd.subtract(const Duration(days: 1));
-        final DateTime thisWeek = DateTime(
-          now.year,
-          now.month,
-          now.day,
-        ).subtract(Duration(days: now.weekday - 1));
-        final String base =
-            '${start.month} 月 ${start.day} 日 – ${last.month} 月 ${last.day} 日';
-        return _sameDay(start, thisWeek) ? '$base · 本周' : base;
+        if (_sameDay(start, _weekStart(now))) return null;
+        return '${start.month} 月 ${start.day} 日 – ${last.month} 月 ${last.day} 日';
       case _RecordRange.month:
-        final bool current = now.year == _day.year && now.month == _day.month;
-        return '${_day.year} 年 ${_day.month} 月${current ? ' · 本月' : ''}';
+        if (now.year == _day.year && now.month == _day.month) return null;
+        return '${_day.year} 年 ${_day.month} 月';
     }
   }
 
@@ -208,7 +209,7 @@ class _TodayPageState extends State<TodayPage> {
           if (widget.showHeader) ...<Widget>[
             _RecordHeader(
               title: '记录',
-              dateLabel: _rangeLabel,
+              dateLabel: _contextLabel,
               onPickDate: _pickDate,
             ),
             Padding(
@@ -235,11 +236,19 @@ class _TodayPageState extends State<TodayPage> {
                 _SectionHead(count: snap.entries.length),
                 const SizedBox(height: 8),
                 if (snap.entries.isEmpty)
-                  _EmptyToday(title: _emptyTitle, isToday: _rangeIsCurrent)
+                  _EmptyToday(
+                    title: _emptyTitle,
+                    isToday: _rangeIsCurrent,
+                    showHint: !(_rangeIsCurrent && snap.entries.length <= 2),
+                  )
                 else if (_range == _RecordRange.day)
                   _Timeline(entries: snap.entries)
                 else
                   _PeriodTimeline(entries: snap.entries),
+                if (_rangeIsCurrent && snap.entries.length <= 2) ...<Widget>[
+                  const SizedBox(height: 16),
+                  const _QuickAddCard(),
+                ],
                 if (widget.showYearCard) ...<Widget>[
                   const SizedBox(height: 14),
                   _YearLink(
@@ -308,6 +317,24 @@ Color _warningColor(Brightness brightness) => brightness == Brightness.dark
     ? const Color(0xFFF0B45A)
     : const Color(0xFFA96600);
 
+/// 颜色只承担一种语义：绿色只给金额，待办、打卡、专注、体重训练各用一色，
+/// 不再让同一种绿色同时表示收入、待办完成和打卡完成。
+Color _todoColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFF8AB4FF)
+    : const Color(0xFF2563EB);
+
+Color _checkinColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFC4A2FF)
+    : const Color(0xFF7C3AED);
+
+Color _focusColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFF67E8F9)
+    : const Color(0xFF0E7490);
+
+Color _fitColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFFDBA74)
+    : const Color(0xFFC2410C);
+
 const List<String> _weekdays = <String>[
   '周一',
   '周二',
@@ -331,16 +358,18 @@ class _RecordHeader extends StatelessWidget {
   });
 
   final String title;
-  final String dateLabel;
+
+  /// 只有翻到历史区间才显示；当前今日 / 本周 / 本月由 Tab 承担。
+  final String? dateLabel;
   final VoidCallback onPickDate;
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
       child: SizedBox(
-        height: 52,
+        height: 46,
         child: Row(
           children: <Widget>[
             Expanded(
@@ -358,17 +387,19 @@ class _RecordHeader extends StatelessWidget {
                       color: palette.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    dateLabel,
-                    key: const ValueKey<String>('today_date_label'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: palette.textSecondary,
+                  if (dateLabel != null) ...<Widget>[
+                    const SizedBox(height: 1),
+                    Text(
+                      dateLabel!,
+                      key: const ValueKey<String>('today_date_label'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.textSecondary,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -464,8 +495,11 @@ class _SummaryCard extends StatelessWidget {
     final bool hasMoney = snap.expenseCents > 0 || snap.incomeCents > 0;
     final Color positive = _positiveColor(brightness);
     final Color warning = _warningColor(brightness);
+    final Color focusTone = snap.focusMinutes > 0
+        ? _focusColor(brightness)
+        : palette.textSecondary;
     final Color todoTone = snap.todoDone > 0
-        ? positive
+        ? _todoColor(brightness)
         : (snap.todoOpen > 0 ? warning : palette.textSecondary);
     final Color netTone = netCents > 0 ? positive : palette.textPrimary;
 
@@ -496,7 +530,7 @@ class _SummaryCard extends StatelessWidget {
                 child: _SummaryMetric(
                   key: const ValueKey<String>('today_summary_focus'),
                   icon: Icons.timer_rounded,
-                  tone: palette.brandBlueDark,
+                  tone: focusTone,
                   label: '专注',
                   value: _focusText(snap.focusMinutes),
                   detail: '$focusCount 次',
@@ -531,32 +565,21 @@ class _SummaryCard extends StatelessWidget {
                   value: hasMoney ? _netText(netCents) : '—',
                   detail: hasMoney ? '' : '暂无收支',
                   detailWidget: hasMoney
-                      ? Text.rich(
-                          TextSpan(
-                            children: <InlineSpan>[
-                              if (snap.incomeCents > 0)
-                                TextSpan(
-                                  text: '收 ¥${_plain(snap.incomeCents)}',
-                                  style: TextStyle(color: positive),
-                                ),
-                              if (snap.incomeCents > 0 && snap.expenseCents > 0)
-                                TextSpan(
-                                  text: ' · ',
-                                  style: TextStyle(
-                                    color: palette.textSecondary,
-                                  ),
-                                ),
-                              if (snap.expenseCents > 0)
-                                TextSpan(
-                                  text: '支 ¥${_plain(snap.expenseCents)}',
-                                  style: TextStyle(
-                                    color: palette.textSecondary,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      ? Wrap(
+                          spacing: 10,
+                          runSpacing: 1,
+                          children: <Widget>[
+                            if (snap.incomeCents > 0)
+                              Text(
+                                '收 ¥${_plain(snap.incomeCents)}',
+                                style: TextStyle(color: positive),
+                              ),
+                            if (snap.expenseCents > 0)
+                              Text(
+                                '支 ¥${_plain(snap.expenseCents)}',
+                                style: TextStyle(color: palette.textSecondary),
+                              ),
+                          ],
                         )
                       : null,
                 ),
@@ -1048,28 +1071,176 @@ _EntryVisual _visualOf(BuildContext context, TodayEntry entry) {
   final Color tone;
 
   if (entry.module == SearchModule.ledger && entry.amountText.isNotEmpty) {
+    // 财务只分两种：收入绿、支出与转账中性。
     tone = entry.good ? positive : palette.textSecondary;
-  } else if (entry.good) {
-    tone = positive;
   } else if (entry.module == SearchModule.memo && entry.meta.contains('未完成')) {
     tone = warning;
-  } else if (entry.module == SearchModule.mistake &&
-      entry.meta.contains('还错')) {
+  } else if (entry.module == SearchModule.memo && entry.meta.contains('已完成')) {
+    tone = _todoColor(brightness);
+  } else if (entry.module == SearchModule.checkin) {
+    tone = _checkinColor(brightness);
+  } else if (entry.module == SearchModule.focus) {
+    tone = _focusColor(brightness);
+  } else if (entry.module == SearchModule.fit) {
+    tone = _fitColor(brightness);
+  } else if (entry.module == SearchModule.mistake) {
     tone = palette.danger;
   } else if (entry.module == SearchModule.countdown) {
     tone = warning;
   } else {
+    // 工时、日记、随手记、认知树笔记共用中性品牌色，靠图标区分。
     tone = palette.brandBlueDark;
   }
 
   return _EntryVisual(icon, tone);
 }
 
+class _QuickAddCard extends StatelessWidget {
+  const _QuickAddCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    final Brightness brightness = Theme.of(context).brightness;
+    return Container(
+      key: const ValueKey<String>('today_quick_add'),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: palette.cardStroke),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            '补一笔记录',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: palette.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '时间线还短，随手补一笔今天的记录',
+            style: TextStyle(fontSize: 12, color: palette.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _QuickAddAction(
+                  actionKey: 'quick_ledger',
+                  icon: Icons.receipt_long_rounded,
+                  label: '记支出',
+                  tone: _positiveColor(brightness),
+                  onTap: () =>
+                      LedgerRouter.open(context, type: EntryType.expense),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _QuickAddAction(
+                  actionKey: 'quick_memo',
+                  icon: Icons.edit_note_rounded,
+                  label: '写便签',
+                  tone: _todoColor(brightness),
+                  onTap: () => MemoRouter.openQuick(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _QuickAddAction(
+                  actionKey: 'quick_checkin',
+                  icon: Icons.verified_rounded,
+                  label: '去打卡',
+                  tone: _checkinColor(brightness),
+                  onTap: () => CheckInRouter.open(context),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickAddAction extends StatelessWidget {
+  const _QuickAddAction({
+    required this.actionKey,
+    required this.icon,
+    required this.label,
+    required this.tone,
+    required this.onTap,
+  });
+
+  final String actionKey;
+  final IconData icon;
+  final String label;
+  final Color tone;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        key: ValueKey<String>(actionKey),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+          decoration: BoxDecoration(
+            color: palette.surfaceContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: <Widget>[
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: tone.withValues(alpha: palette.mono ? 0.10 : 0.09),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, size: 15, color: tone),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyToday extends StatelessWidget {
-  const _EmptyToday({required this.title, required this.isToday});
+  const _EmptyToday({
+    required this.title,
+    required this.isToday,
+    this.showHint = true,
+  });
 
   final String title;
   final bool isToday;
+
+  /// 下面已经给出补记卡片时不再重复「去主页记一笔」的提示。
+  final bool showHint;
 
   @override
   Widget build(BuildContext context) {
@@ -1095,12 +1266,14 @@ class _EmptyToday extends StatelessWidget {
               color: palette.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: palette.textSecondary),
-          ),
+          if (showHint) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: palette.textSecondary),
+            ),
+          ],
         ],
       ),
     );
