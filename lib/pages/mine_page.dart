@@ -17,12 +17,13 @@ import 'about_page.dart';
 
 /// 顶部双面卡的高度（两面共用）。
 ///
-/// 正面是一张名片（字标 + 名称/徽章 + 副标题 + 版本行），内容约 79；
-/// 背面两段（年份与入口、三列数字），内容约 65，空态再加一行提示到 78。
-/// 取 108 让两面都放得下、各留一段呼吸；一旦两面各按自己的内容定高，
-/// 翻转时卡会长高/缩矮，下面整页跟着跳一下，这是用户明确不要的观感。
-/// 改字号时把这里跟着调，别退回 `AnimatedSize`。
-const double _faceHeight = 108;
+/// 正面是一张名片（字标 + 名称/徽章 + 副标题 + 版本行），内容约 63；
+/// 背面两段（年份与入口、三列数字），内容约 73，空态再加一行提示到 90。
+/// 取 122 让两面都放得下、上下各留一段呼吸（卡太矮时三行字会挤成一坨，
+/// 用户实拍点名过）；一旦两面各按自己的内容定高，翻转时卡会长高/缩矮，
+/// 下面整页跟着跳一下，这是用户明确不要的观感。改字号时把这里跟着调，
+/// 别退回 `AnimatedSize`。
+const double _faceHeight = 122;
 
 /// 「我的」页：外观与主题配色板
 ///
@@ -409,9 +410,13 @@ class _FlipCardState extends State<_FlipCard>
 /// 卡片正面：App 名片。头像位置先用字标——还没有美术图标资源，
 /// 等有图了把 [_AppMark] 换成 `Image.asset` 就行，其余布局不用动。
 ///
-/// 排法照用户给的参考图：左边一块标，右边三行文案紧凑地堆在一起
-/// （名称 + 徽章 / 副标题 / 版本行），整组在卡内垂直居中，
-/// 不做上下两端撑开——名片就该是这几行字挨在一起，中间不空一段。
+/// 排法照用户给的参考图：左边一块标，右边三行文案（名称 + 徽章 / 副标题 /
+/// 版本行），整组在卡内垂直居中。
+///
+/// 行距是这里最要紧的参数：用户实拍反馈过「三行挤在一起」。名称与副标题
+/// 之间给 7、副标题与版本行给 4——差一档是为了让「名称」独立成块，
+/// 下面两行读成一组说明；卡高（[_faceHeight]）跟着抬到 122 供这层呼吸。
+/// 想再松就一起抬这两处，别只动卡高，否则字还是挤在中间。
 class _MeCard extends StatelessWidget {
   const _MeCard();
 
@@ -427,7 +432,7 @@ class _MeCard extends StatelessWidget {
           Row(
             children: [
               const _AppMark(),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -441,7 +446,7 @@ class _MeCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: 20,
                               height: 1.2,
                               fontWeight: FontWeight.w700,
                               letterSpacing: -0.2,
@@ -449,29 +454,29 @@ class _MeCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 7),
+                        const SizedBox(width: 8),
                         const _Badge(kBadgeLabel),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 7),
                     Text(
                       kAppTagline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11.5,
-                        height: 1.3,
+                        height: 1.35,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       kVersionLine,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.3,
+                        fontSize: 10.5,
+                        height: 1.35,
                         letterSpacing: 0.1,
                         color: scheme.onSurfaceVariant,
                       ),
@@ -504,7 +509,7 @@ class _GlanceFace extends StatelessWidget {
       child: Column(
         // 顶行（年份 + 入口）贴顶、三列贴底；有数据时不留第三段说明，
         // 空态与加载态才补一行提示，那两行只在这种时候才有信息价值
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -561,6 +566,7 @@ class _GlanceFace extends StatelessWidget {
               ),
             ],
           ),
+          const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -579,10 +585,13 @@ class _GlanceFace extends StatelessWidget {
               ),
             ],
           ),
-          if (r == null)
-            _GlanceNote('正在读取本机数据…')
-          else if (r.activeDays == 0)
+          if (r == null) ...[
+            const SizedBox(height: 4),
+            _GlanceNote('正在读取本机数据…'),
+          ] else if (r.activeDays == 0) ...[
+            const SizedBox(height: 4),
             _GlanceNote('今年还没有记录，从今天开始记一条'),
+          ],
         ],
       ),
     );
@@ -597,17 +606,17 @@ class _AppMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Container(
-      width: 50,
-      height: 50,
+      width: 54,
+      height: 54,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(17),
       ),
       child: Text(
         '寻',
         style: TextStyle(
-          fontSize: 20,
+          fontSize: 21,
           fontWeight: FontWeight.w800,
           color: scheme.onPrimaryContainer,
         ),
