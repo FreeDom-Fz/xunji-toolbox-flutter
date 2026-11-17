@@ -538,6 +538,14 @@ void main() {
       expect(find.textContaining('交作业'), findsOneWidget);
       expect(find.textContaining('食堂午饭'), findsNothing);
 
+      // 「记录」只收文字类（随手记 / 认知树 / 错题），账目、专注、待办都不进来
+      await tester.tap(find.byKey(const ValueKey<String>('today_filter_note')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Flutter 状态管理'), findsOneWidget);
+      expect(find.textContaining('食堂午饭'), findsNothing);
+      expect(find.textContaining('交作业'), findsNothing);
+      expect(find.text('数学'), findsNothing);
+
       await tester.tap(find.byKey(const ValueKey<String>('today_filter_all')));
       await tester.pumpAndSettle();
       expect(find.textContaining('交作业'), findsWidgets);

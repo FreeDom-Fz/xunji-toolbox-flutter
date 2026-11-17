@@ -194,7 +194,11 @@ class _TodayPageState extends State<TodayPage> {
       case _RecordRange.month:
         scope = '这个月';
     }
-    return '$scope没有${filter.label}记录';
+    // 「记录」这档的标签本身就叫记录，直接拼成「没有记录记录」不通。
+    final String what = filter == _TimelineFilter.note
+        ? '文字记录'
+        : '${filter.label}记录';
+    return '$scope没有$what';
   }
 
   bool get _rangeIsCurrent {
@@ -230,6 +234,8 @@ class _TodayPageState extends State<TodayPage> {
       final _TimelineFilter kind = _filterOf(entry);
       filterCounts[kind] = (filterCounts[kind] ?? 0) + 1;
     }
+    // 「全部」的条数就是整段区间的条目数，不参与分类统计，显式写死避免被当成 0 条降权。
+    filterCounts[_TimelineFilter.all] = snap.entries.length;
     // 选中哪一档就停在哪一档：区间里一条都没有也允许停留，由空态说明
     // 「这段时间没有这一类」，点图标不会毫无反应。条数为 0 的档在图标上提前降权。
     final _TimelineFilter activeFilter = _filter ?? _TimelineFilter.all;
@@ -846,10 +852,11 @@ class _YearLink extends StatelessWidget {
 }
 
 enum _TimelineFilter {
-  note("记录", Icons.edit_note_rounded),
+  // 顺序即从左到右：账单最常用放在最左，「全部」永远压最右当复位键。
+  ledger("账单", Icons.receipt_long_rounded),
   focus("专注", Icons.timer_rounded),
   todo("待办", Icons.checklist_rounded),
-  ledger("账单", Icons.receipt_long_rounded),
+  note("记录", Icons.edit_note_rounded),
   all("全部", Icons.apps_rounded);
 
   const _TimelineFilter(this.label, this.icon);
@@ -858,9 +865,10 @@ enum _TimelineFilter {
   final IconData icon;
 }
 
-/// 条目落到五档里的哪一档。五档互斥且覆盖全部来源：
-/// 账单、专注单独成档，待办取便签里的待办条目，其余（日记、随手记、认知树、
-/// 工时、打卡、体重、倒计时、错题）统一算「记录」。
+/// 条目落到哪一档：
+/// 账单、专注单独成档；待办取便签里的待办条目；「记录」只收文字类
+/// （日记、随手记、认知树、错题）；工时、打卡、体重、倒计时、计算器历史
+/// 都是单条汇总型，没有按类翻看的需求，只在「全部」里出现。
 _TimelineFilter _filterOf(TodayEntry entry) {
   switch (entry.module) {
     case SearchModule.ledger:
@@ -871,8 +879,15 @@ _TimelineFilter _filterOf(TodayEntry entry) {
       return entry.meta.startsWith("待办")
           ? _TimelineFilter.todo
           : _TimelineFilter.note;
-    default:
+    case SearchModule.cognition:
+    case SearchModule.mistake:
       return _TimelineFilter.note;
+    case SearchModule.work:
+    case SearchModule.fit:
+    case SearchModule.checkin:
+    case SearchModule.countdown:
+    case SearchModule.calc:
+      return _TimelineFilter.all;
   }
 }
 
