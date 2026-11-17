@@ -171,7 +171,7 @@ void main() {
 
     // 支持与社区
     expect(find.text('官网'), findsOneWidget);
-    expect(find.text('39.106.159.23'), findsOneWidget);
+    expect(find.text('39.106.159.23:82'), findsOneWidget);
     expect(find.text('发送邮件'), findsOneWidget);
     expect(find.text('xunjin_studio@126.com'), findsOneWidget);
     expect(find.text('QQ 群'), findsOneWidget);

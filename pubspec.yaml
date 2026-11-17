@@ -51,6 +51,7 @@ dependencies:
   pointycastle: ^3.9.1
   # 哈希工具：crypto 提供 MD5 / SHA-1 / SHA-256 / SHA-512 的流式摘要
   crypto: ^3.0.8
+  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:

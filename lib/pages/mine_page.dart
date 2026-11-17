@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../app_info.dart';
 import '../backup/backup_page.dart';
@@ -244,7 +245,7 @@ class _Board extends StatelessWidget {
                     note: '更新检查稍后接入',
                   ),
                   const _AboutTile(
-                    icon: Icons.code,
+                    brand: FontAwesomeIcons.github,
                     title: '项目开源',
                     note: '源码地址待补',
                     external: true,
@@ -737,16 +738,22 @@ class _GlanceCell extends StatelessWidget {
 /// [onTap] 为空时整行不可点——检查更新、项目开源这轮只是占位，
 /// 挂上水波却什么都不发生，比不能点更糟；等真接上功能，补一个回调就行。
 /// [external] 为真时右侧换成外链图标，提示「点了会跳出 App」。
+///
+/// 图标两种来源：Material 的 [icon]，或品牌图标 [brand]（Font Awesome）。
+/// 后者要给 [FaIcon] 而不是 `Icon`——Font Awesome 的字形不是正方形，
+/// 塞进 Material `Icon` 的方形盒子里会被裁边。
 class _AboutTile extends StatelessWidget {
   const _AboutTile({
-    required this.icon,
+    this.icon,
+    this.brand,
     required this.title,
     this.note,
     this.external = false,
     this.onTap,
-  });
+  }) : assert(icon != null || brand != null, '图标二选一');
 
-  final IconData icon;
+  final IconData? icon;
+  final FaIconData? brand;
   final String title;
   final String? note;
   final bool external;
@@ -755,6 +762,7 @@ class _AboutTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final Color glyphColor = scheme.onSurfaceVariant;
 
     final Widget body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
@@ -768,7 +776,9 @@ class _AboutTile extends StatelessWidget {
               color: scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, size: 19, color: scheme.onSurfaceVariant),
+            child: brand != null
+                ? FaIcon(brand, size: 19, color: glyphColor)
+                : Icon(icon, size: 19, color: glyphColor),
           ),
           const SizedBox(width: 13),
           Expanded(

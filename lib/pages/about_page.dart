@@ -14,9 +14,10 @@ import '../widgets/module_ui.dart';
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
-  /// 用户给的是 `http:39.106.159.23`，这里补上 `//`，否则系统会当成相对地址。
-  static const String siteUrl = 'http://39.106.159.23';
-  static const String siteText = '39.106.159.23';
+  /// 用户给的是 `http:39.106.159.23`，少了 `//`、也漏了端口——系统会当成相对地址；
+  /// 端口补 82 之后才是真页面（不带端口走 80，服务端直接回 403）。
+  static const String siteUrl = 'http://39.106.159.23:82';
+  static const String siteText = '39.106.159.23:82';
   static const String mailAddress = 'xunjin_studio@126.com';
   static const String qqGroup = '1134205050';
 

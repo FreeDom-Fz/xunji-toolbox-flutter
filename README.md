@@ -2129,6 +2129,11 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 精致度这几处还在：`_HeroCard` 圆角 20 + `outlineVariant` 75% 的 1px 细边 + `shadow` 6% 的 14px 落影（阴影在 Transform 里跟着卡一起转）；「年度回顾」是淡胶囊（`primary` 10% 底、圆角 9、紫字 + 紫箭头）；字号层级统一为名称 19 / 年份 13 / 数字 20 / 单位与标签 10.5 / 空态提示 10。
 - 踩坑两条：`_FlipCard` 是私有 StatefulWidget，加 `ValueKey` 要给构造函数补 `super.key`；104 高度在空态（三行都渲染时）会溢出 1 像素，`flutter test` 直接报 `RenderFlex overflowed`，抬到 108 才干净——这个值是被空态卡住的，不是拍脑袋。
 - 验证：`flutter analyze` 干净、`test/mine_page_test.dart` 8 项、全量 509 项通过；端上浅色、深色两面各拍一遍，卡框两次都在同一 y 位置，翻面不动下面任何一行。
+## 1.1.4+12 十四轮补充：GitHub 图标与官网端口
+
+- 「项目开源」那行原来配的是 `Icons.code`（一个尖括号），和「源码仓库」这件事对不上。现在换 GitHub 的猫头：新增依赖 `font_awesome_flutter: ^11.0.0`，取 `FontAwesomeIcons.github`。Font Awesome 的字形不是正方形，塞进 Material `Icon` 的方形盒子里会被裁边，所以 `_AboutTile` 多了一条通路——`icon`（`IconData`）与 `brand`（`FaIconData`）二选一，后者用 `FaIcon` 渲染，构造里 `assert` 住「两个不能都不给」。代价是打包时多了品牌字体：APK 从 76,112,063 B 涨到 76,484,208 B（+372,145 B，约 0.36MB）。
+- 官网地址补端口 82：`http://39.106.159.23:82`，界面上显示 `39.106.159.23:82`。原来只补了 `//`、没补端口，跳过去走的是 80，服务端直接 403——用户自己复现后给的端口号。端上点「官网」在 Chrome 里打开了寻烬工作室首页（黑橙那版），不再是 403 空白页。
+- 验证：`flutter analyze` 干净、全量 509 项通过；端上「项目开源」行的猫头在同一套 36×36 方块底里显示正常，深浅色都跟 `onSurfaceVariant` 走。
 ## 1.1.4+11 十三轮：「关于」块改成卡片，「关于我们」页
 
 - 用户给了两张参考图（图一是列表式「关于」块，图二是「关于我们」整页），四条拍板：原来那三行纯文本（版本 / 存储 / 性质）直接删掉、不搬进关于页；「检查更新」「项目开源」这轮只占位、点了没反应；支持与社区按默认做（官网、邮件可点，QQ 群点了复制群号）；备案号只显示「暂未备案」，不做跳转；页脚加一行版权。硬约束不变——「外观与主题」「数据与迁移」两块一行没动。
@@ -2136,7 +2141,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 文案收到 `lib/app_info.dart`（`kAppName` / `kAppTagline` / `kVersionLabel` / `kBadgeLabel`），顶部双面卡和关于页共用一份，改版本号只改这里和 `pubspec.yaml` 两处。
 - 关于页（`lib/pages/about_page.dart`）：顶栏用的是全站的 `ModuleTopBar`（返回箭头在左、标题左对齐），没照参考图二做居中标题——这是同一个 App 里的一页，不为了贴近参考图插一次性顶栏。主体从上到下：72×72 字标（圆角 20、`primaryContainer` 底 + 「寻」字）、名称 22 w700、版本胶囊（`surfaceContainerHighest`、圆角 999）、`关于`块（用户协议 / 隐私政策 / 备案号 值「暂未备案」）、`支持与社区`块（官网 / 发送邮件 / QQ 群，值右对齐 + 箭头）、页脚 `Copyright © 2026 寻烬工具箱`（11 号 `outline` 色居中）。颜色全走 `colorScheme`，不用 `palette`。
 - 参考图二里的应用说明段落、关于大模型、联系我们、第三方开源组件都没放：用户没点名要，就不自作主张加。
-- 链接复用已有的原生通道 `LinkService.openUrl`（`MethodChannel` → `ACTION_VIEW + Uri.parse`），没为这页再引 `url_launcher`；`mailto:` 走同一条通道也通。官网常量补成 `http://39.106.159.23`（用户原文写的是 `http:39.106.159.23`，少了斜杠），界面上显示 `39.106.159.23`。`openUrl` 返回 false 时弹 2 秒 `SnackBar`，兜住「这台设备没有能打开网页 / 收发邮件的应用」；QQ 群 `Clipboard.setData` 后弹「QQ 群号已复制」。
+- 链接复用已有的原生通道 `LinkService.openUrl`（`MethodChannel` → `ACTION_VIEW + Uri.parse`），没为这页再引 `url_launcher`；`mailto:` 走同一条通道也通。官网常量补成 `http://39.106.159.23:82`（用户原文写的是 `http:39.106.159.23`，少了斜杠、也漏了端口；不带端口走 80 会被服务端回 403），界面上显示 `39.106.159.23:82`。`openUrl` 返回 false 时弹 2 秒 `SnackBar`，兜住「这台设备没有能打开网页 / 收发邮件的应用」；QQ 群 `Clipboard.setData` 后弹「QQ 群号已复制」。
 - 图标只挑标准 Material 基础集（`info_outline` / `refresh` / `code` / `open_in_new` / `chevron_right_rounded`），避开上一轮 `_rounded` 变体在端上缺字形那个坑。
 - 测试：排布用例里关于块的断言换成三个模块 + 「更新检查稍后接入」+「源码地址待补」，并断言「版本」「只存在这台手机，没有云同步」已经不存在；新增「『关于我们』能进关于页，页内两块与联系方式齐全」——页内「关于我们」用 `find.descendant` 限定只算一处，页脚在屏外先 `scrollUntilVisible`，最后点 `module_back` 回到「我的」。8 项通过，全量 509 项通过。
 - 验证：`dart format` / `flutter analyze` 干净；APK 76,112,059 B、SHA-256 `779F27FA98792FA00982F30A2BC8DA5C3B54FB533E96B338F1A6433C009842E9`。端上浅色与深色两套都过了一遍：关于块三行图标无缺字形、卡片与「数据与迁移」两张同宽同圆角；关于页两块齐全、页脚居中；点 QQ 群出现「QQ 群号已复制」；点「发送邮件」拉起模拟器自带 Gmail 首启页、点「官网」拉起 Chrome——通道有效，兜底文案没在端上触发过。
