@@ -2209,7 +2209,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 - 「一轮多长」「每天目标」各四档，改成 2×2 两列网格（`_ChipCell` 固定 108 宽、逐格左对齐），三档的「休息多久」仍排一行：四档在 296dp 可用宽度下换行必成「3 + 1」，末项落单。
 - 从设置返回、且当前没在跑，把这轮时长重置为设置里的默认值，并清掉残留现场。
-- 页面用 `SingleChildScrollView + Column` 而不是 `ListView`：`ListView` 懒加载会让 `ensureVisible` 在「试一下结束提醒」尚未构建时找不到目标（`Iterable.single` geprüft）。
+- 页面用 `SingleChildScrollView + Column` 而不是 `ListView`：`ListView` 懒加载会让 `ensureVisible` 在「试一下结束提醒」尚未构建时找不到目标（抛 `Iterable.single`）。
 - 原来的 `_FocusSettingsSheet` / `_ToggleRow` 已从 `focus_page.dart` 删掉。
 
 ### 顺手修的同源缺陷
