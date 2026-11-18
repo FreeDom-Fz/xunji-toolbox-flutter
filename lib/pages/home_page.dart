@@ -288,25 +288,31 @@ class _HomePageState extends State<HomePage> {
                             onPressed: () => _openAllRecords(context),
                             style: TextButton.styleFrom(
                               foregroundColor: palette.textSecondary,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                              ),
+                              // 右内边距留 0：原来右侧那 4dp 会把整组往左推。
+                              padding: const EdgeInsets.only(left: 4),
                               minimumSize: const Size(0, 32),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                const Text(
-                                  '全部',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 15,
-                                  color: palette.textSecondary,
-                                ),
-                              ],
+                            // 箭头字形在图标框里左右各留了约 5dp 空白，
+                            // 不推一下，可见的箭头右端会比上面的卡片右缘、
+                            // 下面的金额往里缩将近 9dp。整组右移 4dp 把右侧
+                            // 推回到卡片右缘那条竖线上。
+                            child: Transform.translate(
+                              offset: const Offset(4, 0),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  const Text(
+                                    '全部',
+                                    style: TextStyle(fontSize: 12),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 15,
+                                    color: palette.textSecondary,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

@@ -2216,6 +2216,10 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - **节奏**：进场 180ms 淡入 + 6dp 上移，与图 3 一致；退场由计时直接收。
 - **计时归谁**：`Timer` 放在 `_ToastView` 的 State 里（`initState` 建、`dispose` 取消）。第一版把 Timer 挂在 `AppToast` 的静态字段上，widget 测试里树 dispose 之后报 `A Timer is still pending`，一次挂掉 27 条测试。
 
+### 补记：「全部 ›」的箭头要压到右边那条线
+
+用户实拍指出最近记录右侧的「全部 ›」没和上面的卡片右缘对齐。在 1080 宽（约 2.81 px/dp）的手机上量：卡片与三格右缘 x=1035，三行金额右端 x=1031，而箭头可见右端只有 x=1010——往里缩了约 9dp。原因两段：`TextButton` 用了 `padding: EdgeInsets.symmetric(horizontal: 4)`，右侧那 4dp 把整组往左推；另一个是 chevron 字形在图标框里左右各带约 5dp 空白，15 号图标实际只画了中间那一条。改法：内边距改成 `only(left: 4)`，再把整组 `Transform.translate(Offset(4, 0))` 抵消字形留白，「全部」与箭头的间距不变。修完在 360dp 的模拟器上量：箭头右端 1027、金额右端 1028、卡片右缘 1031，三者落在 1dp 以内。
+
 ### 已知边界
 
 - 便签页底部那排「随手记 / 待办 / 日记」不是 `Scaffold.bottomNavigationBar`，所以按「无底栏」算 80；它离那排按钮只剩 24dp，比 104 紧一档。
