@@ -406,11 +406,11 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                               ),
                             ),
                             Padding(
-                              // 22 的左右内边距配 26 号大标题：标题、时间、正文三条线都从这一条左边缘起
+                              // 跟认知树文件页同一套：19 号标题、左右 18，标题、时间、正文三条线共用这条左边缘
                               padding: const EdgeInsets.fromLTRB(
+                                18,
                                 22,
-                                22,
-                                22,
+                                18,
                                 40,
                               ),
                               child: Column(
@@ -426,27 +426,25 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                     // 标题敲完回车直接进正文，少一次点击
                                     onSubmitted: (_) => _editor.focusAtEnd(),
                                     style: TextStyle(
-                                      fontSize: 28,
-                                      height: 1.2,
+                                      fontSize: 19,
                                       fontWeight: FontWeight.w700,
                                       color: palette.textPrimary,
                                     ),
                                     decoration: InputDecoration(
+                                      // 认知树文件页用的是 isDense，这里同构：
+                                      // 标题框的左右内边距、行高都跟那边一样
+                                      isDense: true,
                                       hintText: '标题',
                                       hintStyle: TextStyle(
-                                        fontSize: 28,
-                                        height: 1.2,
+                                        fontSize: 19,
                                         fontWeight: FontWeight.w700,
-                                        color: palette.textTertiary.withValues(
-                                          alpha: 0.6,
-                                        ),
+                                        color: palette.textTertiary,
                                       ),
                                       border: InputBorder.none,
-                                      isCollapsed: true,
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 3),
+                                    padding: const EdgeInsets.only(top: 4),
                                     child: Row(
                                       children: <Widget>[
                                         Text(
@@ -474,7 +472,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                     controller: _editor,
                                     scrollController: _scroll,
                                     onRequestImage: _requestImage,
-                                    contentPadding: 22,
+                                    contentPadding: 18,
                                   ),
                                 ],
                               ),

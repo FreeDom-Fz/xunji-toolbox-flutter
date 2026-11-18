@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -155,6 +157,13 @@ class _MainPageState extends State<MainPage>
     }
     _exitArmedAt = now;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    // 这条只有六个字，按满宽铺开会留一大片空白：收成居中的短胶囊，
+    // 左右按屏宽算，窄屏也不会把字挤断；底边离底栏留出呼吸位，不贴着导航。
+    const double pillWidth = 168;
+    final double side = math.max(
+      16,
+      (MediaQuery.sizeOf(context).width - pillWidth) / 2,
+    );
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -162,7 +171,8 @@ class _MainPageState extends State<MainPage>
           content: const Text('再滑一次退出'),
           duration: _exitWindow,
           behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          margin: EdgeInsets.fromLTRB(side, 0, side, 104),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         ),
       );
   }

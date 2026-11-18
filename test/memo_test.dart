@@ -542,6 +542,15 @@ void main() {
       expect(find.text('滑走这条'), findsNothing);
       expect(find.text('留下这条'), findsOneWidget);
       expect(find.textContaining('已删除'), findsOneWidget);
+
+      // 撤销窗口只留两秒，挂太久会一直挡着列表
+      final SnackBar bar = tester.widget<SnackBar>(find.byType(SnackBar));
+      expect(bar.duration, const Duration(seconds: 2));
+
+      // 页面自己会在两秒后主动收起，把这段时钟走完，别留下悬挂的定时器
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('已删除'), findsNothing);
     });
 
     testWidgets('选择态勾两条一次性删掉，不碰没勾的', (WidgetTester tester) async {
@@ -576,6 +585,10 @@ void main() {
       expect(store.itemById('q3')!.deletedAt, isNull);
       expect(find.text('第三条'), findsOneWidget);
       expect(find.text('已选 0 条'), findsNothing);
+
+      // 同样把撤销条的定时器走完
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('选择态按返回只退出选择，不退出页面', (WidgetTester tester) async {

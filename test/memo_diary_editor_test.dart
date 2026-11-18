@@ -96,5 +96,31 @@ void main() {
       // 没有打开键盘时工具条不占地方
       expect(find.byTooltip('插入图片'), findsNothing);
     });
+
+    testWidgets('日记标题和正文的边距与认知树文件页同一套', (WidgetTester tester) async {
+      final MemoItem item = MemoItem(
+        id: 'd5',
+        kind: MemoKind.diary,
+        text: NoteDoc.plain('对照排版').toContent(),
+        title: '排版对照',
+        createdAt: DateTime(2026, 11, 18, 9),
+        updatedAt: DateTime(2026, 11, 18, 9),
+      );
+      await tester.pumpWidget(app(MemoDiaryPage(initial: item)));
+      await tester.pumpAndSettle();
+
+      // 认知树文件页是 19 号 w700 标题，日记不再用 28 号大字
+      final TextField title = tester.widget<TextField>(
+        find.byKey(const ValueKey<String>('memo_diary_title')),
+      );
+      expect(title.style!.fontSize, 19);
+      expect(title.style!.fontWeight, FontWeight.w700);
+
+      // 正文左右内边距也回到认知树的 18
+      final NoteEditor editor = tester.widget<NoteEditor>(
+        find.byType(NoteEditor),
+      );
+      expect(editor.contentPadding, 18);
+    });
   });
 }
