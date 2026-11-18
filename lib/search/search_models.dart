@@ -122,12 +122,19 @@ class TodayEntry {
     this.good = false,
     this.icon,
     this.allDay = false,
+    this.tag = '',
   });
 
   final SearchModule module;
   final String text;
   final String meta;
   final DateTime? time;
+
+  /// 模块内部的细分类型：`quick` / `diary` / `todo` / `note` …
+  ///
+  /// [meta] 是给人看的文案，随时可能改；首页「最近记录」要按类型取舍时
+  /// 不能用它做判断，只能读这里。
+  final String tag;
 
   /// 金额 / 时长这类右对齐的数字，空串表示不显示
   final String amountText;

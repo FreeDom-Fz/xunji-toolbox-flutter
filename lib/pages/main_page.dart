@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../search/today_page.dart';
 import '../theme/app_theme.dart';
@@ -72,8 +73,20 @@ class _MainPageState extends State<MainPage>
   /// 首页「最近记录 → 全部」切到记录 Tab；保持同一个回调实例，避免换肤场景被反复重建。
   void _openRecords() => _selectTab(1);
 
-  /// 按钮自身的形态（true = 深色态 / 太阳）。点击瞬间就翻，不等主题提交。
+  /// 按钮自身的形态（true = 深色态 / 太阳）。只在换肤动画那 900ms 里作数：
+  /// 动画结束后一切以真实主题为准，否则去「我的」里改了外观、再回主页，
+  /// 按钮会拿旧值决定底色，黑底太阳压在白页面上。
   bool? _iconDarkOverride;
+
+  /// 换肤提交那一帧先用本地亮度顶住。
+  ///
+  /// `ThemeStore.setDark` 要等 MaterialApp 重建一层才让 `Theme.of` 变，
+  /// 而扩散层是当场撤掉的；不顶这一帧，铺满之后会闪回一次旧配色。
+  bool? _visualDark;
+
+  /// 当前实际亮度：本地覆盖优先，其余时候跟外层主题。
+  bool get _isDark =>
+      _visualDark ?? (Theme.of(context).brightness == Brightness.dark);
 
   /// 两套场景的 Widget 缓存（键 = 种子色 | 亮度 | 当前 Tab）。同一实例重复传入时子树不重建。
   String? _sceneKey;
@@ -89,22 +102,29 @@ class _MainPageState extends State<MainPage>
     if (status != AnimationStatus.completed) {
       return;
     }
-    final bool target = _iconDarkOverride ?? false;
-    // 扩散铺满，这一帧提交主题；此时上层正好遮住整屏，撤掉它和提交落在同一帧
+    final bool target = _iconDarkOverride ?? !_isDark;
+    // 扩散铺满，这一帧提交主题；此时上层正好遮住整屏，撤掉它和提交落在同一帧。
+    // 本地亮度也在同一帧生效，底层场景才会用新配色重建 —— 否则会有一帧旧色。
     ThemeStore.instance.setDark(target);
     setState(() {
       _revealing = false;
-      _iconDarkOverride = target;
+      _iconDarkOverride = null;
+      _visualDark = target;
     });
     _reveal.reset();
     _syncTick.value++;
+    // 下一帧 `Theme.of` 已经追上新主题，本地覆盖可以撤了。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _revealing) return;
+      if (_visualDark != null) setState(() => _visualDark = null);
+    });
   }
 
   void _toggleTheme() {
     if (_revealing || _reveal.isAnimating) {
       return;
     }
-    final bool committedDark = Theme.of(context).brightness == Brightness.dark;
+    final bool committedDark = _isDark;
     setState(() {
       _revealing = true;
       _iconDarkOverride = !committedDark;
@@ -120,9 +140,37 @@ class _MainPageState extends State<MainPage>
     setState(() => _index = index);
   }
 
+  /// 两次返回之间的窗口：窗口内再退一次才真的退出。
+  static const Duration _exitWindow = Duration(milliseconds: 2500);
+
+  DateTime? _exitArmedAt;
+
+  /// 首页很轻，误滑一下就关掉会丢正在看的这一屏：第一次返回只提示，第二次才走。
+  void _onBackRequested() {
+    final DateTime now = DateTime.now();
+    final DateTime? armed = _exitArmedAt;
+    if (armed != null && now.difference(armed) <= _exitWindow) {
+      SystemNavigator.pop();
+      return;
+    }
+    _exitArmedAt = now;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('再滑一次退出'),
+          duration: _exitWindow,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+        ),
+      );
+  }
+
   @override
   void dispose() {
     SeedStore.instance.seed.removeListener(_onSeedChanged);
+    ThemeStore.instance.mode.removeListener(_onModeChanged);
     _homeOffset.dispose();
     _quickOffset.dispose();
     _swipePage.dispose();
@@ -135,6 +183,13 @@ class _MainPageState extends State<MainPage>
   void initState() {
     super.initState();
     SeedStore.instance.seed.addListener(_onSeedChanged);
+    ThemeStore.instance.mode.addListener(_onModeChanged);
+  }
+
+  /// 主题从别处（「我的」里的外观档位）改掉时，本地覆盖必须让位给真实主题。
+  void _onModeChanged() {
+    if (_revealing || _reveal.isAnimating) return;
+    if (_visualDark != null && mounted) setState(() => _visualDark = null);
   }
 
   void _onSeedChanged() {
@@ -193,7 +248,7 @@ class _MainPageState extends State<MainPage>
 
   @override
   Widget build(BuildContext context) {
-    final bool committedDark = Theme.of(context).brightness == Brightness.dark;
+    final bool committedDark = _isDark;
     // 两套叠放的场景都由同一个种子色派生：换种子时整站（主页 / 认知树 / 底栏）一起换色
     final Color seed = SeedStore.instance.seed.value;
     final AppPalette basePalette = AppPalette.fromSeed(
@@ -211,112 +266,122 @@ class _MainPageState extends State<MainPage>
         ? Brightness.light
         : Brightness.dark;
     final double topInset = MediaQuery.paddingOf(context).top;
-    final bool iconDark = _iconDarkOverride ?? committedDark;
+    final bool iconDark = _revealing
+        ? (_iconDarkOverride ?? committedDark)
+        : committedDark;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final Size size = Size(constraints.maxWidth, constraints.maxHeight);
-        // 按钮中心 = 扩散圆心
-        final Offset center = Offset(
-          size.width - _edge - _buttonSize / 2,
-          topInset + _titleBarTop + _titleBarHeight / 2,
-        );
-        final double reach = RevealSpec.reach(center, size);
-
-        // 两套场景缓存成同一个 Widget 实例：只要种子色 / 亮度 / 当前 Tab 没变，
-        // 下次 build 传下去的还是同一个实例，Flutter 会直接跳过整棵子树的重建。
-        // 否则每次点按钮都会把两套完整场景重新 build 一遍（真机上就是开头那一下顿）。
-        final String sceneKey = '${seed.toARGB32()}|$committedDark|$_index';
-        if (sceneKey != _sceneKey) {
-          _sceneKey = sceneKey;
-          _sceneBase = RepaintBoundary(
-            child: _scene(basePalette, baseBrightness, reportOffsets: true),
+    return PopScope(
+      // 这里永远不允许直接 pop：交给下面的回调决定是提示还是真退出。
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) return;
+        _onBackRequested();
+      },
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final Size size = Size(constraints.maxWidth, constraints.maxHeight);
+          // 按钮中心 = 扩散圆心
+          final Offset center = Offset(
+            size.width - _edge - _buttonSize / 2,
+            topInset + _titleBarTop + _titleBarHeight / 2,
           );
-          _sceneTarget = RepaintBoundary(
-            child: _scene(
-              targetPalette,
-              targetBrightness,
-              reportOffsets: false,
-            ),
-          );
-        }
-        final Widget baseScene = _sceneBase!;
-        final Widget targetScene = _sceneTarget!;
+          final double reach = RevealSpec.reach(center, size);
 
-        return Stack(
-          children: [
-            Positioned.fill(child: baseScene),
+          // 两套场景缓存成同一个 Widget 实例：只要种子色 / 亮度 / 当前 Tab 没变，
+          // 下次 build 传下去的还是同一个实例，Flutter 会直接跳过整棵子树的重建。
+          // 否则每次点按钮都会把两套完整场景重新 build 一遍（真机上就是开头那一下顿）。
+          final String sceneKey = '${seed.toARGB32()}|$committedDark|$_index';
+          if (sceneKey != _sceneKey) {
+            _sceneKey = sceneKey;
+            _sceneBase = RepaintBoundary(
+              child: _scene(basePalette, baseBrightness, reportOffsets: true),
+            );
+            _sceneTarget = RepaintBoundary(
+              child: _scene(
+                targetPalette,
+                targetBrightness,
+                reportOffsets: false,
+              ),
+            );
+          }
+          final Widget baseScene = _sceneBase!;
+          final Widget targetScene = _sceneTarget!;
 
-            // 扩散期间吞掉底层点击，避免中途切 Tab 或重复触发
-            if (_revealing)
+          return Stack(
+            children: [
+              Positioned.fill(child: baseScene),
+
+              // 扩散期间吞掉底层点击，避免中途切 Tab 或重复触发
+              if (_revealing)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {},
+                  ),
+                ),
+
+              // 目标配色那层，只露出圆内一块；场景用 child 传入，逐帧只有裁剪在变。
+              // 用 Offstage 常驻：点击时它的 Element 树已经建好、布局过，只是不绘制，
+              // 动画第一帧就不会再花几十毫秒去新建一棵完整场景（那正是“起手卡一下”的来源）。
               Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {},
+                child: IgnorePointer(
+                  child: Offstage(
+                    offstage: !_revealing,
+                    child: AnimatedBuilder(
+                      animation: _reveal,
+                      child: targetScene,
+                      builder: (context, child) {
+                        final double radius =
+                            reach * RevealSpec.curve.transform(_reveal.value);
+                        if (radius <= 0) {
+                          return const SizedBox.expand();
+                        }
+                        return ClipPath(
+                          clipper: CircleRevealClipper(
+                            center: center,
+                            radius: radius,
+                          ),
+                          child: child,
+                        );
+                      },
+                    ),
+                  ),
                 ),
               ),
 
-            // 目标配色那层，只露出圆内一块；场景用 child 传入，逐帧只有裁剪在变。
-            // 用 Offstage 常驻：点击时它的 Element 树已经建好、布局过，只是不绘制，
-            // 动画第一帧就不会再花几十毫秒去新建一棵完整场景（那正是“起手卡一下”的来源）。
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Offstage(
-                  offstage: !_revealing,
+              // 按钮浮在裁剪层之上：全程只有一个，不会被裁掉；只重绘按钮自己这一小块
+              if (_index == 0)
+                Positioned(
+                  left: size.width - _edge - _buttonSize,
+                  top:
+                      topInset +
+                      _titleBarTop +
+                      (_titleBarHeight - _buttonSize) / 2,
                   child: AnimatedBuilder(
                     animation: _reveal,
-                    child: targetScene,
-                    builder: (context, child) {
-                      final double radius =
-                          reach * RevealSpec.curve.transform(_reveal.value);
-                      if (radius <= 0) {
-                        return const SizedBox.expand();
-                      }
-                      return ClipPath(
-                        clipper: CircleRevealClipper(
-                          center: center,
-                          radius: radius,
-                        ),
-                        child: child,
+                    builder: (context, _) {
+                      // 图标层与扩散共用这个控制器，只是曲线不同：同一帧起跑、同一帧收尾
+                      final double progress = RevealSpec.iconCurve.transform(
+                        _reveal.value,
+                      );
+                      final double startProgress = committedDark ? 1.0 : 0.0;
+                      final double endProgress = iconDark ? 1.0 : 0.0;
+                      final double iconProgress =
+                          startProgress +
+                          (endProgress - startProgress) * progress;
+                      return ThemeButton(
+                        dark: iconDark,
+                        progress: iconProgress,
+                        mono: paletteOf(context).mono,
+                        onTap: _toggleTheme,
                       );
                     },
                   ),
                 ),
-              ),
-            ),
-
-            // 按钮浮在裁剪层之上：全程只有一个，不会被裁掉；只重绘按钮自己这一小块
-            if (_index == 0)
-              Positioned(
-                left: size.width - _edge - _buttonSize,
-                top:
-                    topInset +
-                    _titleBarTop +
-                    (_titleBarHeight - _buttonSize) / 2,
-                child: AnimatedBuilder(
-                  animation: _reveal,
-                  builder: (context, _) {
-                    // 图标层与扩散共用这个控制器，只是曲线不同：同一帧起跑、同一帧收尾
-                    final double progress = RevealSpec.iconCurve.transform(
-                      _reveal.value,
-                    );
-                    final double startProgress = committedDark ? 1.0 : 0.0;
-                    final double endProgress = iconDark ? 1.0 : 0.0;
-                    final double iconProgress =
-                        startProgress +
-                        (endProgress - startProgress) * progress;
-                    return ThemeButton(
-                      dark: iconDark,
-                      progress: iconProgress,
-                      mono: paletteOf(context).mono,
-                      onTap: _toggleTheme,
-                    );
-                  },
-                ),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }

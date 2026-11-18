@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
+import '../data/tree_repository.dart';
 import '../fit/data/fit_store.dart';
 import '../focus/data/focus_store.dart';
 import '../ledger/data/ledger_store.dart';
@@ -77,6 +78,9 @@ class _HomePageState extends State<HomePage> {
     CountdownStore.instance,
     MistakeStore.instance,
     CheckInStore.instance,
+    // 认知树没有自己的 ChangeNotifier：删除笔记后首页原来收不到通知，
+    // 最近记录里还挂着那篇已经没了的笔记。仓库每次写盘会自增一次版本号。
+    TreeRepository.instance.revision,
   ]);
 
   bool _applyingExternal = false;
@@ -541,8 +545,7 @@ class _RecentList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List<TodayEntry> entries = SearchService.today().entries;
-    final List<TodayEntry> latest = entries.reversed.take(3).toList();
+    final List<TodayEntry> latest = SearchService.recentEntries();
 
     if (latest.isEmpty) {
       return Container(

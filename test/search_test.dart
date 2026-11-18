@@ -272,6 +272,41 @@ void main() {
       expect(snap.expenseCents, 0);
     });
 
+    test('首页最近记录只收随手记、日记、认知树笔记', () {
+      final List<TodayEntry> recent = SearchService.recentEntries(day: day);
+      expect(recent.isNotEmpty, isTrue);
+      for (final TodayEntry e in recent) {
+        expect(
+          e.tag,
+          anyOf(equals('quick'), equals('diary'), equals('note')),
+          reason: '${e.module.name} / ${e.meta} 不该出现在首页最近记录',
+        );
+      }
+      // 输入数据里同时存在打卡、账目、专注、待办、错题，这些一条都不能漏进来。
+      expect(
+        recent.any((TodayEntry e) => e.module == SearchModule.checkin),
+        isFalse,
+      );
+      expect(
+        recent.any((TodayEntry e) => e.module == SearchModule.ledger),
+        isFalse,
+      );
+      expect(
+        recent.any((TodayEntry e) => e.module == SearchModule.focus),
+        isFalse,
+      );
+      expect(recent.any((TodayEntry e) => e.tag == 'todo'), isFalse);
+
+      // 从新到旧，且最多 3 条
+      expect(recent.length <= 3, isTrue);
+      for (int i = 1; i < recent.length; i++) {
+        final DateTime? a = recent[i - 1].time;
+        final DateTime? b = recent[i].time;
+        if (a == null || b == null) continue;
+        expect(a.isBefore(b), isFalse);
+      }
+    });
+
     test('周/月区间复用同一套汇总口径', () {
       final TodaySnapshot week = SearchService.today(
         day: DateTime(2026, 11, 9),

@@ -238,11 +238,17 @@ class _TodayPageState extends State<TodayPage> {
     final _TimelineFilter activeFilter = snap.entries.isEmpty
         ? _TimelineFilter.all
         : (_filter ?? _TimelineFilter.all);
-    final List<TodayEntry> shownEntries = activeFilter == _TimelineFilter.all
-        ? snap.entries
-        : snap.entries
-              .where((TodayEntry e) => _filterOf(e) == activeFilter)
-              .toList();
+    // 快照本身按「日期正序、当天时刻正序」排好；记录页要看的是最近发生的事，
+    // 整体翻过来：日期从新到旧，同一天里晚的在上。全天条（打卡、称重）自然
+    // 落到当天组的末尾 —— 它没有具体时刻，放最后比压在早上七点更说得通。
+    final List<TodayEntry> shownEntries =
+        (activeFilter == _TimelineFilter.all
+                ? snap.entries
+                : snap.entries
+                      .where((TodayEntry e) => _filterOf(e) == activeFilter)
+                      .toList())
+            .reversed
+            .toList();
 
     return SafeArea(
       bottom: false,

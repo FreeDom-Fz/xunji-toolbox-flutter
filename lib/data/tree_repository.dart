@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'tree_models.dart';
@@ -9,6 +10,10 @@ class TreeRepository {
   TreeRepository._();
 
   static final TreeRepository instance = TreeRepository._();
+
+  /// 写盘计数。认知树自己的页面靠 setState 刷新，但首页的「最近记录」
+  /// 是另一棵子树，只有仓库能告诉它「树变了」（例如删掉一篇笔记之后）。
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   static const String _keyTrees = 'trees';
   static const String _keyDefaultTree = 'default_tree_id';
@@ -40,7 +45,12 @@ class TreeRepository {
     }
     if (_trees.isEmpty) {
       _trees.add(
-        TreeItem(id: _newId('tree'), name: '认知树', builtin: true, createdAt: DateTime.now().millisecondsSinceEpoch),
+        TreeItem(
+          id: _newId('tree'),
+          name: '认知树',
+          builtin: true,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ),
       );
     }
     _defaultTreeId = _prefs!.getString(_keyDefaultTree) ?? _trees.first.id;
@@ -77,7 +87,11 @@ class TreeRepository {
 
   bool nameExists(String name, {String? ignoreId}) {
     final trimmed = name.trim();
-    return _trees.any((tree) => tree.id != ignoreId && tree.name.trim().toLowerCase() == trimmed.toLowerCase());
+    return _trees.any(
+      (tree) =>
+          tree.id != ignoreId &&
+          tree.name.trim().toLowerCase() == trimmed.toLowerCase(),
+    );
   }
 
   Future<TreeItem> addTree(String name) async {
@@ -134,7 +148,12 @@ class TreeRepository {
     if (_trees.isEmpty) {
       // 永远至少留一棵内置树，避免页面没数据可看
       _trees.add(
-        TreeItem(id: _newId('tree'), name: '认知树', builtin: true, createdAt: DateTime.now().millisecondsSinceEpoch),
+        TreeItem(
+          id: _newId('tree'),
+          name: '认知树',
+          builtin: true,
+          createdAt: DateTime.now().millisecondsSinceEpoch,
+        ),
       );
       _defaultTreeId = _trees.first.id;
     }
@@ -143,22 +162,37 @@ class TreeRepository {
 
   List<TreeNode> roots(String treeId) => find(treeId)?.nodes ?? <TreeNode>[];
 
-  bool nodeNameExists(String treeId, String? parentId, String title, {String? ignoreNodeId}) {
+  bool nodeNameExists(
+    String treeId,
+    String? parentId,
+    String title, {
+    String? ignoreNodeId,
+  }) {
     final siblings = parentId == null
         ? roots(treeId)
         : (TreeNode.find(roots(treeId), parentId)?.children ?? <TreeNode>[]);
     final trimmed = title.trim().toLowerCase();
-    return siblings.any((node) => node.id != ignoreNodeId && node.title.trim().toLowerCase() == trimmed);
+    return siblings.any(
+      (node) =>
+          node.id != ignoreNodeId && node.title.trim().toLowerCase() == trimmed,
+    );
   }
 
-  Future<TreeNode> addNode(String treeId, String? parentId, String type, String title) async {
+  Future<TreeNode> addNode(
+    String treeId,
+    String? parentId,
+    String type,
+    String title,
+  ) async {
     final node = TreeNode(
       id: _newId('node'),
       type: type,
       title: title.trim(),
       createdAt: DateTime.now().millisecondsSinceEpoch,
     );
-    final siblings = parentId == null ? find(treeId)?.nodes : TreeNode.find(roots(treeId), parentId)?.children;
+    final siblings = parentId == null
+        ? find(treeId)?.nodes
+        : TreeNode.find(roots(treeId), parentId)?.children;
     if (siblings != null) {
       // 同层顺序：文件夹在前、文件在后，新建的节点插到自己那一段的末尾，
       // 免得文件被夹在两个文件夹中间
@@ -178,7 +212,12 @@ class TreeRepository {
     return node;
   }
 
-  Future<void> updateFile(String treeId, String nodeId, String title, String content) async {
+  Future<void> updateFile(
+    String treeId,
+    String nodeId,
+    String title,
+    String content,
+  ) async {
     final node = TreeNode.find(roots(treeId), nodeId);
     if (node == null) {
       return;
@@ -203,7 +242,12 @@ class TreeRepository {
   }
 
   /// 拖动排序：只在同层的「文件」之间换位，文件夹原位不动
-  Future<void> moveFileInFolder(String treeId, String folderId, int oldIndex, int newIndex) async {
+  Future<void> moveFileInFolder(
+    String treeId,
+    String folderId,
+    int oldIndex,
+    int newIndex,
+  ) async {
     final children = TreeNode.find(roots(treeId), folderId)?.children;
     if (children == null) {
       return;
@@ -260,5 +304,6 @@ class TreeRepository {
     final raw = jsonEncode(_trees.map((tree) => tree.toJson()).toList());
     await prefs.setString(_keyTrees, raw);
     await prefs.setString(_keyDefaultTree, _defaultTreeId);
+    revision.value++;
   }
 }

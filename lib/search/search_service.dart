@@ -442,6 +442,19 @@ class SearchService {
 
   // ---------- 今日复盘 ----------
 
+  /// 首页「最近记录」的口径：只收「写下来的东西」——随手记、日记、认知树笔记。
+  ///
+  /// 待办、账目、打卡、错题、专注都是行为记录，归记录页；首页这一块是
+  /// 「我最近写了什么」，混进打卡和金额就变成第二份记录页了。
+  static List<TodayEntry> recentEntries({DateTime? day, int take = 3}) {
+    const Set<String> keep = <String>{'quick', 'diary', 'note'};
+    final List<TodayEntry> picked = <TodayEntry>[
+      for (final TodayEntry e in today(day: day).entries)
+        if (keep.contains(e.tag)) e,
+    ];
+    return picked.reversed.take(take).toList();
+  }
+
   /// 区间汇总 + 时间线。[day] 是区间起点，[end] 是右开的结束日期；
   /// 不传 [end] 就是单日。周/月复盘传 7 天或整月的区间，口径和单日完全一致。
   static TodaySnapshot today({DateTime? day, DateTime? end}) {
@@ -611,6 +624,7 @@ class SearchService {
                 time: item.doneAt,
                 good: true,
                 icon: Icons.checklist_rounded,
+                tag: 'todo',
               ),
             );
           }
@@ -626,6 +640,7 @@ class SearchService {
                 meta: '待办 · 到期未完成',
                 time: item.dueAt,
                 icon: Icons.pending_actions_rounded,
+                tag: 'todo',
               ),
             );
           } else if (item.dueAt == null && inDay(item.createdAt)) {
@@ -638,6 +653,7 @@ class SearchService {
                 time: item.createdAt,
                 icon: Icons.pending_actions_rounded,
                 allDay: true,
+                tag: 'todo',
               ),
             );
           }
@@ -653,6 +669,7 @@ class SearchService {
             icon: item.kind == MemoKind.diary
                 ? Icons.auto_stories_rounded
                 : Icons.sticky_note_2_rounded,
+            tag: item.kind.name,
           ),
         );
       }
@@ -770,6 +787,7 @@ class SearchService {
               text: title,
               meta: '笔记 · ${tree.name}${path.isEmpty ? '' : ' / $path'}',
               time: at,
+              tag: 'note',
             ),
           );
         }

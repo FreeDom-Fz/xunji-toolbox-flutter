@@ -52,9 +52,7 @@ class AppTabBar extends StatelessWidget {
             border: Border.all(color: p.cardStroke),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: dark
-                    ? const Color(0x33000000)
-                    : const Color(0x0F0A0E16),
+                color: dark ? const Color(0x33000000) : const Color(0x0F0A0E16),
                 blurRadius: 16,
                 offset: const Offset(0, 6),
               ),
@@ -113,6 +111,12 @@ class _TabItem extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
             AnimatedContainer(
+              // 选中态本身要 180ms 过渡；但换肤是瞬间换一整套配色，不能让它慢慢补间，
+              // 否则扩散铺满之后底栏还会自己再淡一遍（看着像闪）。配色一变就换 key，
+              // 动画组件重建后直接落在目标色。
+              key: ValueKey<String>(
+                'tab_disc_${dark}_${palette.brandBlue.toARGB32()}',
+              ),
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               width: 34,

@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studyapp/data/tree_repository.dart';
+import 'package:studyapp/main.dart';
+import 'package:studyapp/theme/app_theme.dart';
+import 'package:studyapp/theme/theme_store.dart';
+import 'package:studyapp/widgets/app_tab_bar.dart';
+import 'package:studyapp/widgets/theme_button.dart';
+
+/// 换肤不闪：底栏是「整屏铺满那一帧」一次性换到新配色，
+/// 不能在这之后再由 AnimatedContainer 慢慢补间（那一下就是肉眼看到的闪）。
+void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await TreeRepository.instance.init();
+    ThemeStore.instance.mode.value = ThemeMode.light;
+  });
+
+  // 换肤时页面上下叠了两套场景，取最上面那套（正在显示）的底栏。
+  AppPalette paletteNow(WidgetTester tester) =>
+      paletteOf(tester.element(find.byType(AppTabBar).first));
+
+  /// 底栏那条浮条（高度 64 的容器）的底色。
+  Color? barColor(WidgetTester tester) {
+    for (final Container c in tester.widgetList<Container>(
+      find.descendant(
+        of: find.byType(AppTabBar).first,
+        matching: find.byType(Container),
+      ),
+    )) {
+      final Decoration? d = c.decoration;
+      if (d is BoxDecoration && d.color != null) {
+        return d.color;
+      }
+    }
+    return null;
+  }
+
+  /// 选中态那 34×34 的图标底片颜色（浅色口径 0.12、深色口径 0.18）。
+  Color? discColor(WidgetTester tester) {
+    for (final AnimatedContainer c in tester.widgetList<AnimatedContainer>(
+      find.byType(AnimatedContainer).first,
+    )) {
+      if (c.constraints?.maxWidth == 34) {
+        final Decoration? d = c.decoration;
+        if (d is BoxDecoration) return d.color;
+      }
+    }
+    return null;
+  }
+
+  testWidgets('铺满那一帧底栏就落在新配色，不留在旧色上补间', (WidgetTester tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    final AppPalette lightPalette = paletteNow(tester);
+    expect(barColor(tester), lightPalette.surfaceContainer);
+    expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
+
+    await tester.tap(find.byType(ThemeButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+
+    // 400ms：扩散还没铺满，底栏仍是整套浅色（不能提前混进深色）
+    await tester.pump(const Duration(milliseconds: 380));
+    expect(barColor(tester), lightPalette.surfaceContainer);
+    expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
+
+    // 880ms：还差一点，主题仍未提交，底栏也还该是浅色
+    await tester.pump(const Duration(milliseconds: 480));
+    expect(barColor(tester), lightPalette.surfaceContainer);
+
+    // 900ms：铺满、主题提交，底栏同一帧就是新配色
+    await tester.pump(const Duration(milliseconds: 40));
+    final AppPalette darkPalette = paletteNow(tester);
+    expect(darkPalette.surfaceContainer, isNot(lightPalette.surfaceContainer));
+    expect(barColor(tester), darkPalette.surfaceContainer);
+    expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
+
+    // 再等一轮：颜色必须原地不动，不能自己再淡一遍
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(barColor(tester), darkPalette.surfaceContainer);
+    expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
+
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('从「我的」改外观，首页主题按钮跟着变，不留上一轮动画的底色', (WidgetTester tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    // 首页点一次：浅色 -> 深色
+    await tester.tap(find.byType(ThemeButton));
+    await tester.pumpAndSettle();
+    expect(tester.widget<ThemeButton>(find.byType(ThemeButton)).dark, isTrue);
+    expect(find.byKey(const Key('theme-icon-sun')), findsOneWidget);
+
+    // 「我的」页的外观档位不走首页那个按钮，直接改 ThemeStore
+    ThemeStore.instance.setMode(ThemeMode.light);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ThemeButton>(find.byType(ThemeButton)).dark, isFalse);
+    expect(find.byKey(const Key('theme-icon-moon')), findsOneWidget);
+    expect(
+      (tester
+                  .widget<DecoratedBox>(
+                    find.descendant(
+                      of: find.byKey(const Key('theme-button-disc')),
+                      matching: find.byType(DecoratedBox),
+                    ),
+                  )
+                  .decoration
+              as BoxDecoration)
+          .color,
+      ToggleColors.buttonLightTheme,
+    );
+  });
+}
