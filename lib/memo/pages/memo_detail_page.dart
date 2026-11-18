@@ -62,6 +62,7 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
   }
 
   Future<void> _delete(MemoItem item) async {
+    final AppPalette palette = paletteOf(context);
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -70,10 +71,12 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
+            style: TextButton.styleFrom(foregroundColor: palette.textSecondary),
             child: const Text('取消'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(foregroundColor: palette.danger),
             child: const Text('删除'),
           ),
         ],

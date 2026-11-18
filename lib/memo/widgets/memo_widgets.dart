@@ -186,12 +186,20 @@ class MemoCard extends StatelessWidget {
     required this.onTap,
     this.onToggle,
     this.dragging = false,
+    this.leading,
+    this.showCheck = true,
   });
 
   final MemoItem item;
   final VoidCallback onTap;
   final VoidCallback? onToggle;
   final bool dragging;
+
+  /// 插在卡片最左侧的附加控件（多选态的选择圈走这里）
+  final Widget? leading;
+
+  /// 待办卡片左侧的完成圈；多选态要关掉，避免一行出现两个圆圈
+  final bool showCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -212,7 +220,12 @@ class MemoCard extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Container(
-            padding: EdgeInsets.fromLTRB(todo ? 10 : 14, 11, 14, 11),
+            padding: EdgeInsets.fromLTRB(
+              todo || leading != null ? 10 : 14,
+              11,
+              14,
+              11,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -224,7 +237,11 @@ class MemoCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                if (todo) ...<Widget>[
+                if (leading != null) ...<Widget>[
+                  leading!,
+                  const SizedBox(width: 6),
+                ],
+                if (todo && showCheck) ...<Widget>[
                   _TodoCheck(
                     done: item.done,
                     color: kindColor,
@@ -379,6 +396,86 @@ class _DueChip extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: TextStyle(fontSize: 10, color: tone),
       ),
+    );
+  }
+}
+
+/// 多选态每行左侧的圆圈：未选是空心描边，选中填色并出勾
+class MemoSelectDot extends StatelessWidget {
+  const MemoSelectDot({super.key, required this.selected, this.color});
+
+  final bool selected;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    final Color tone = color ?? palette.brandBlue;
+    return Padding(
+      padding: const EdgeInsets.only(top: 3),
+      child: Container(
+        key: ValueKey<String>(selected ? 'memo_select_on' : 'memo_select_off'),
+        width: 20,
+        height: 20,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? tone : Colors.transparent,
+          border: Border.all(
+            color: selected ? tone : palette.cardStroke,
+            width: 1.6,
+          ),
+        ),
+        child: selected
+            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+            : null,
+      ),
+    );
+  }
+}
+
+/// 左滑删除的列表行：从右往左滑过阈值，整张卡片跟着手指移出并回调删除。
+///
+/// 用 [Dismissible] 而不是自己做手势，是为了让它和 ListView 的纵向滚动、
+/// 长按拖动各自拿到该拿的手势；[resizeDuration] 置空表示移出后立刻从树里
+/// 拿掉，避免收缩动画与「数据已删、列表重建」抢同一帧。
+class MemoSwipeRow extends StatelessWidget {
+  const MemoSwipeRow({
+    super.key,
+    required this.rowKey,
+    required this.onDelete,
+    required this.child,
+  });
+
+  final String rowKey;
+  final VoidCallback onDelete;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Dismissible(
+      key: ValueKey<String>('memo_swipe_$rowKey'),
+      direction: DismissDirection.endToStart,
+      dismissThresholds: const <DismissDirection, double>{
+        DismissDirection.endToStart: 0.32,
+      },
+      movementDuration: const Duration(milliseconds: 180),
+      resizeDuration: null,
+      onDismissed: (DismissDirection _) => onDelete(),
+      background: Container(
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
+        decoration: BoxDecoration(
+          color: palette.danger,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Icon(
+          Icons.delete_outline_rounded,
+          color: Colors.white,
+          size: 22,
+        ),
+      ),
+      child: child,
     );
   }
 }

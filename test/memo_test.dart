@@ -9,6 +9,7 @@ import 'package:studyapp/memo/engine/memo_engine.dart';
 import 'package:studyapp/memo/models/memo_models.dart';
 import 'package:studyapp/memo/pages/memo_page.dart';
 import 'package:studyapp/memo/pages/memo_quick_page.dart';
+import 'package:studyapp/memo/pages/memo_trash_page.dart';
 import 'package:studyapp/memo/services/memo_native.dart';
 import 'package:studyapp/memo/services/memo_reminder.dart';
 
@@ -376,6 +377,196 @@ void main() {
       expect(MemoStore.instance.activeItems.length, 1);
       expect(MemoStore.instance.activeItems.single.text, '自动保存测试');
       expect(find.textContaining('已自动保存'), findsOneWidget);
+    });
+
+    testWidgets('左滑一条卡片就进回收站，并给出撤销条', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'q1', text: '滑走这条'), touch: false);
+      await store.upsert(_item(id: 'q2', text: '留下这条'), touch: false);
+
+      await tester.pumpWidget(const MaterialApp(home: MemoPage()));
+      await tester.pumpAndSettle();
+
+      await tester.drag(
+        find.byKey(const ValueKey<String>('memo_card_q1')),
+        const Offset(-380, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(store.itemById('q1')!.deletedAt, isNotNull);
+      expect(store.itemById('q2')!.deletedAt, isNull);
+      expect(find.text('滑走这条'), findsNothing);
+      expect(find.text('留下这条'), findsOneWidget);
+      expect(find.textContaining('已删除'), findsOneWidget);
+    });
+
+    testWidgets('选择态勾两条一次性删掉，不碰没勾的', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'q1', text: '第一条'), touch: false);
+      await store.upsert(_item(id: 'q2', text: '第二条'), touch: false);
+      await store.upsert(_item(id: 'q3', text: '第三条'), touch: false);
+
+      await tester.pumpWidget(const MaterialApp(home: MemoPage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey<String>('memo_select_enter')));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 0 条'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('memo_card_q1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('memo_card_q2')));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 2 条'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('memo_select_delete')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(store.itemById('q1')!.deletedAt, isNotNull);
+      expect(store.itemById('q2')!.deletedAt, isNotNull);
+      expect(store.itemById('q3')!.deletedAt, isNull);
+      expect(find.text('第三条'), findsOneWidget);
+      expect(find.text('已选 0 条'), findsNothing);
+    });
+
+    testWidgets('选择态按返回只退出选择，不退出页面', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'q1', text: '一条'), touch: false);
+
+      await tester.pumpWidget(const MaterialApp(home: MemoPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('memo_select_enter')));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 0 条'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text('已选 0 条'), findsNothing);
+      expect(find.text('便签'), findsOneWidget);
+    });
+
+    testWidgets('回收站选择后批量恢复', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(420, 1000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'a', text: '甲'), touch: false);
+      await store.upsert(_item(id: 'b', text: '乙'), touch: false);
+      await store.moveManyToTrash(<String>['a', 'b']);
+
+      await tester.pumpWidget(const MaterialApp(home: MemoTrashPage()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('trash_select_enter')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('甲'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('乙'));
+      await tester.pumpAndSettle();
+      expect(find.text('已选 2 条'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey<String>('trash_select_restore')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(store.itemById('a')!.deletedAt, isNull);
+      expect(store.itemById('b')!.deletedAt, isNull);
+      expect(store.activeItems.length, 2);
+    });
+  });
+
+  group('批量', () {
+    test('批量进回收站只碰传进来的、还没删的', () async {
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'q1', text: '一'), touch: false);
+      await store.upsert(_item(id: 'q2', text: '二'), touch: false);
+      await store.upsert(_item(id: 'q3', text: '三'), touch: false);
+
+      await store.moveManyToTrash(<String>['q1', 'q2', 'q1', 'missing']);
+
+      expect(store.activeItems.length, 1);
+      expect(store.activeItems.single.id, 'q3');
+      expect(store.trashedItems.length, 2);
+      expect(store.itemById('q1')!.deletedAt, isNotNull);
+    });
+
+    test('已在回收站里的不会被刷成新的删除时间', () async {
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      final DateTime old = DateTime(2026, 11, 1, 8);
+      await store.upsert(_item(id: 'q1', deletedAt: old), touch: false);
+      await store.upsert(_item(id: 'q2'), touch: false);
+
+      await store.moveManyToTrash(<String>['q1', 'q2']);
+
+      expect(store.itemById('q1')!.deletedAt, old);
+      expect(store.itemById('q2')!.deletedAt, isNotNull);
+    });
+
+    test('回收站批量恢复只动传进来的', () async {
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'a'), touch: false);
+      await store.upsert(_item(id: 'b'), touch: false);
+      await store.upsert(_item(id: 'c'), touch: false);
+      await store.moveManyToTrash(<String>['a', 'b']);
+
+      await store.restoreMany(<String>['a']);
+
+      expect(store.itemById('a')!.deletedAt, isNull);
+      expect(store.itemById('b')!.deletedAt, isNotNull);
+      expect(store.itemById('c')!.deletedAt, isNull);
+      expect(store.activeItems.length, 2);
+    });
+
+    test('批量彻底删除只在回收站范围内生效', () async {
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(_item(id: 'a'), touch: false);
+      await store.upsert(_item(id: 'live'), touch: false);
+      await store.moveManyToTrash(<String>['a']);
+
+      await store.purgeMany(<String>['a', 'live']);
+
+      expect(store.itemById('a'), isNull);
+      expect(store.itemById('live'), isNotNull);
+    });
+
+    test('批量勾选一次写入，不碰别的类型', () async {
+      final MemoStore store = MemoStore.instance;
+      await store.load();
+      await store.upsert(
+        _item(id: 't1', kind: MemoKind.todo, text: '一'),
+        touch: false,
+      );
+      await store.upsert(
+        _item(id: 't2', kind: MemoKind.todo, text: '二'),
+        touch: false,
+      );
+      await store.upsert(_item(id: 'q1'), touch: false);
+
+      await store.setDoneMany(<String>['t1', 't2', 'q1'], true);
+
+      expect(store.itemById('t1')!.done, isTrue);
+      expect(store.itemById('t2')!.done, isTrue);
+      expect(store.itemById('t1')!.doneAt, isNotNull);
+      expect(store.itemById('q1')!.done, isFalse);
     });
   });
 }

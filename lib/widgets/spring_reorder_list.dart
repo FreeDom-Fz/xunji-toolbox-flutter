@@ -22,6 +22,7 @@ class SpringReorderList<T> extends StatefulWidget {
     required this.onReorder,
     this.onLongPressIdle,
     this.scrollController,
+    this.enabled = true,
   });
 
   final List<T> items;
@@ -35,6 +36,9 @@ class SpringReorderList<T> extends StatefulWidget {
   /// 长按但没拖动就抬手
   final void Function(T item)? onLongPressIdle;
   final ScrollController? scrollController;
+
+  /// 关掉时长按不再起手拖动（多选态下继续按行就是勾选，不该再抬起一行）
+  final bool enabled;
 
   @override
   State<SpringReorderList<T>> createState() => _SpringReorderListState<T>();
@@ -58,7 +62,10 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
     final RenderObject? box = _listKey.currentContext?.findRenderObject();
     if (box is! RenderBox) return;
     final double localDy = box.globalToLocal(globalPosition).dy;
-    final double grab = (localDy - _rowTopOf(index)).clamp(4.0, widget.rowExtent - 4.0);
+    final double grab = (localDy - _rowTopOf(index)).clamp(
+      4.0,
+      widget.rowExtent - 4.0,
+    );
     setState(() {
       _dragIndex = index;
       _insertIndex = index;
@@ -73,7 +80,9 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
     final double localDy = box.globalToLocal(globalPosition).dy;
     final int remaining = widget.items.length - 1;
     final double rawTop = localDy - _grabDy;
-    final int slot = ((rawTop + widget.rowExtent / 2) / widget.rowExtent).round().clamp(0, remaining);
+    final int slot = ((rawTop + widget.rowExtent / 2) / widget.rowExtent)
+        .round()
+        .clamp(0, remaining);
     final double top = rawTop.clamp(0.0, remaining * widget.rowExtent);
     if (slot != _insertIndex || (top - _dragTop).abs() > 0.01) {
       setState(() {
@@ -93,9 +102,13 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
     final double height = MediaQuery.of(context).size.height;
     final ScrollPosition position = controller.position;
     if (globalPosition.dy < 160) {
-      controller.jumpTo((controller.offset - 16).clamp(0.0, position.maxScrollExtent));
+      controller.jumpTo(
+        (controller.offset - 16).clamp(0.0, position.maxScrollExtent),
+      );
     } else if (globalPosition.dy > height - 190) {
-      controller.jumpTo((controller.offset + 16).clamp(0.0, position.maxScrollExtent));
+      controller.jumpTo(
+        (controller.offset + 16).clamp(0.0, position.maxScrollExtent),
+      );
     }
   }
 
@@ -114,7 +127,9 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
   int _slotOf(int index) {
     final int? dragIndex = _dragIndex;
     final int? insertIndex = _insertIndex;
-    if (dragIndex == null || insertIndex == null || index == dragIndex) return index;
+    if (dragIndex == null || insertIndex == null || index == dragIndex) {
+      return index;
+    }
     final int restIndex = index > dragIndex ? index - 1 : index;
     return restIndex >= insertIndex ? restIndex + 1 : restIndex;
   }
@@ -140,7 +155,9 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
   Widget _positionedRow(List<T> items, int index, {required bool lifted}) {
     return AnimatedPositioned(
       key: ValueKey<String>(widget.idOf(items[index])),
-      duration: lifted ? Duration.zero : Duration(milliseconds: _dragIndex != null ? 280 : 200),
+      duration: lifted
+          ? Duration.zero
+          : Duration(milliseconds: _dragIndex != null ? 280 : 200),
       curve: _dragIndex != null ? _springCurve : Curves.easeOutCubic,
       left: lifted ? 6 : 0,
       right: lifted ? 6 : 0,
@@ -151,6 +168,12 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
   }
 
   Widget _gestureRow(T item, int index, {required bool lifted}) {
+    if (!widget.enabled) {
+      return Transform.scale(
+        scale: 1,
+        child: widget.rowBuilder(context, item, lifted),
+      );
+    }
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPressStart: (LongPressStartDetails details) {
@@ -161,7 +184,10 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
       },
       onLongPressMoveUpdate: (LongPressMoveUpdateDetails details) {
         if (_dragIndex == null && _pressedIndex == index) {
-          if (!_movedEnough && (details.globalPosition - _pressedAt).distance < 10) return;
+          if (!_movedEnough &&
+              (details.globalPosition - _pressedAt).distance < 10) {
+            return;
+          }
           _movedEnough = true;
           _beginDrag(index, _pressedAt);
         }
@@ -179,7 +205,10 @@ class _SpringReorderListState<T> extends State<SpringReorderList<T>> {
       onLongPressCancel: () {
         _pressedIndex = null;
       },
-      child: Transform.scale(scale: lifted ? 1.02 : 1.0, child: widget.rowBuilder(context, item, lifted)),
+      child: Transform.scale(
+        scale: lifted ? 1.02 : 1.0,
+        child: widget.rowBuilder(context, item, lifted),
+      ),
     );
   }
 }

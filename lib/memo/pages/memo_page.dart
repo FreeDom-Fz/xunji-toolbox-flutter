@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -35,6 +37,14 @@ class _MemoPageState extends State<MemoPage> {
   MemoRange _range = const MemoRange.all();
   MemoSort _sort = MemoSort.updated;
 
+  /// 多选态：进入后点行是勾选而不是进详情，底部换成批量操作条
+  bool _selecting = false;
+  final Set<String> _selected = <String>{};
+
+  /// 已经滑掉、正在进回收站的 id：先把它从列表里摘掉，等存储层落盘完成再放回
+  /// （Dismissible 移出后如果数据还没变，列表重建会让它闪回来）
+  final Set<String> _pendingDelete = <String>{};
+
   bool get _todoMode => _type == MemoKind.todo;
 
   @override
@@ -58,13 +68,27 @@ class _MemoPageState extends State<MemoPage> {
   }
 
   List<MemoItem> get _filtered {
-    final List<MemoItem> list = _store.activeItems;
+    final List<MemoItem> list = _store.activeItems
+        .where((MemoItem e) => !_pendingDelete.contains(e.id))
+        .toList();
     if (_type == null) {
       return list.where((MemoItem e) => _range.contains(e.createdAt)).toList();
     }
     return list
         .where((MemoItem e) => e.kind == _type && _range.contains(e.createdAt))
         .toList();
+  }
+
+  /// 当前视图能勾选的项（待办视图是全量待办，不跟类型/区间筛选走）
+  List<MemoItem> get _selectableScope => _todoMode
+      ? _store.todos
+            .where((MemoItem e) => !_pendingDelete.contains(e.id))
+            .toList()
+      : _filtered;
+
+  bool get _allSelected {
+    final List<MemoItem> scope = _selectableScope;
+    return scope.isNotEmpty && _selected.length >= scope.length;
   }
 
   // ---------- 筛选面板 ----------
@@ -323,7 +347,13 @@ class _MemoPageState extends State<MemoPage> {
   void _toast(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          content: Text(message),
+        ),
+      );
   }
 
   // ---------- 新建 ----------
@@ -364,6 +394,8 @@ class _MemoPageState extends State<MemoPage> {
   }
 
   Future<void> _openTrash() async {
+    // 撤销条是全应用级的，跟着进回收站会挡住列表
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const MemoTrashPage()));
   }
@@ -380,6 +412,149 @@ class _MemoPageState extends State<MemoPage> {
   void _openDetail(MemoItem item) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: item.id)),
+    );
+  }
+
+  // ---------- 多选与删除 ----------
+
+  void _enterSelecting() {
+    setState(() {
+      _selecting = true;
+      _selected.clear();
+    });
+  }
+
+  void _exitSelecting() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  void _toggleSelect(String id) {
+    setState(() {
+      if (!_selected.remove(id)) _selected.add(id);
+    });
+  }
+
+  void _selectAll() {
+    final List<MemoItem> scope = _selectableScope;
+    setState(() {
+      if (_allSelected) {
+        _selected.clear();
+      } else {
+        _selected
+          ..clear()
+          ..addAll(scope.map((MemoItem e) => e.id));
+      }
+    });
+  }
+
+  /// 左滑掉一条：先把它从列表里摘掉，等落盘完成再放开，最后给一条撤销条
+  void _deleteOne(MemoItem item) {
+    _selected.remove(item.id);
+    setState(() => _pendingDelete.add(item.id));
+    unawaited(_deleteOneAsync(item));
+  }
+
+  Future<void> _deleteOneAsync(MemoItem item) async {
+    await _store.moveToTrash(item.id);
+    if (!mounted) return;
+    setState(() => _pendingDelete.remove(item.id));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          // 浮起来，别把底下那条新建 / 批量操作条压住
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          content: Text('已删除「${item.displayTitle}」'),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () => _store.restore(item.id),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _deleteSelected() async {
+    final Set<String> ids = Set<String>.from(_selected);
+    if (ids.isEmpty) return;
+    setState(() {
+      _pendingDelete.addAll(ids);
+      _selected.clear();
+      _selecting = false;
+    });
+    await _store.moveManyToTrash(ids);
+    if (!mounted) return;
+    setState(() {
+      _pendingDelete.removeAll(ids);
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
+          content: Text('已删除 ${ids.length} 条，${MemoStore.trashKeepDays} 天内可恢复'),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () => _store.restoreMany(ids),
+          ),
+        ),
+      );
+  }
+
+  Future<void> _markSelectedDone() async {
+    final Set<String> ids = Set<String>.from(_selected);
+    if (ids.isEmpty) return;
+    await _store.setDoneMany(ids, true);
+    if (!mounted) return;
+    setState(() {
+      _selected.clear();
+      _selecting = false;
+    });
+  }
+
+  /// 一行记录：平时点进去看详情、可左滑删除；多选态点卡片即勾选，左侧出圆圈
+  Widget _memoRow(MemoItem item, {bool lifted = false}) {
+    final bool selected = _selected.contains(item.id);
+    Widget card = MemoCard(
+      item: item,
+      dragging: lifted,
+      leading: _selecting
+          ? MemoSelectDot(
+              selected: selected,
+              color: Color(item.kind.colorValue),
+            )
+          : null,
+      showCheck: !_selecting,
+      onTap: _selecting
+          ? () => _toggleSelect(item.id)
+          : () => _openDetail(item),
+      onToggle: _selecting || item.kind != MemoKind.todo
+          ? null
+          : () => _store.toggleDone(item.id),
+    );
+    if (selected) {
+      card = DecoratedBox(
+        decoration: BoxDecoration(
+          color: Color(item.kind.colorValue).withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: card,
+      );
+    }
+    if (_selecting) {
+      return Padding(padding: const EdgeInsets.only(bottom: 8), child: card);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MemoSwipeRow(
+        rowKey: item.id,
+        onDelete: () => _deleteOne(item),
+        child: card,
+      ),
     );
   }
 
@@ -423,7 +598,7 @@ class _MemoPageState extends State<MemoPage> {
   }
 
   Widget _todoList(AppPalette palette) {
-    final List<MemoItem> items = _store.todos;
+    final List<MemoItem> items = _selectableScope;
     if (items.isEmpty) {
       return const MemoEmpty(text: '还没有待办', icon: Icons.checklist_rounded);
     }
@@ -436,7 +611,7 @@ class _MemoPageState extends State<MemoPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 2),
             child: Text(
-              '长按拖动调整顺序 · ${undone.length} 条未完成',
+              _selecting ? '点一条即勾选' : '长按拖动调整顺序 · ${undone.length} 条未完成',
               style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
             ),
           ),
@@ -444,18 +619,10 @@ class _MemoPageState extends State<MemoPage> {
             items: undone,
             idOf: (MemoItem e) => e.id,
             rowExtent: 76,
+            enabled: !_selecting,
             onReorder: _onTodoReorder,
-            rowBuilder: (BuildContext context, MemoItem e, bool lifted) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: MemoCard(
-                  item: e,
-                  dragging: lifted,
-                  onTap: () => _openDetail(e),
-                  onToggle: () => _store.toggleDone(e.id),
-                ),
-              );
-            },
+            rowBuilder: (BuildContext context, MemoItem e, bool lifted) =>
+                _memoRow(e, lifted: lifted),
           ),
         ],
         if (done.isNotEmpty) ...<Widget>[
@@ -468,27 +635,21 @@ class _MemoPageState extends State<MemoPage> {
                   style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                 ),
                 const Spacer(),
-                TextButton(
-                  key: const ValueKey<String>('memo_clear_done'),
-                  onPressed: _clearDone,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor: palette.textSecondary,
+                // 多选态已经有批量条，这份单独入口先收起来，免得两个批量动作打架
+                if (!_selecting)
+                  TextButton(
+                    key: const ValueKey<String>('memo_clear_done'),
+                    onPressed: _clearDone,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: palette.textSecondary,
+                    ),
+                    child: const Text('清空已完成'),
                   ),
-                  child: const Text('清空已完成'),
-                ),
               ],
             ),
           ),
-          for (final MemoItem e in done)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: MemoCard(
-                item: e,
-                onTap: () => _openDetail(e),
-                onToggle: () => _store.toggleDone(e.id),
-              ),
-            ),
+          for (final MemoItem e in done) _memoRow(e),
         ],
       ],
     );
@@ -539,17 +700,7 @@ class _MemoPageState extends State<MemoPage> {
                 ],
               ),
             ),
-            for (final MemoItem e in group.items)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: MemoCard(
-                  item: e,
-                  onTap: () => _openDetail(e),
-                  onToggle: e.kind == MemoKind.todo
-                      ? () => _store.toggleDone(e.id)
-                      : null,
-                ),
-              ),
+            for (final MemoItem e in group.items) _memoRow(e),
           ],
         );
       },
@@ -559,99 +710,190 @@ class _MemoPageState extends State<MemoPage> {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    return Scaffold(
-      backgroundColor: palette.surface,
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: _store,
-          builder: (BuildContext context, Widget? _) {
-            final MemoStats stats = MemoEngine.stats(_store.allItems, _range);
-            final bool showStats =
-                _range.kind == MemoRangeKind.month ||
-                _range.kind == MemoRangeKind.year;
-            final Color? dot = _type == null ? null : Color(_type!.colorValue);
-            return Column(
-              children: <Widget>[
-                MemoTopBar(
-                  title: '便签',
-                  subtitle: '${_store.activeCount} 条',
-                  actions: <Widget>[
-                    MemoIconAction(
-                      icon: Icons.calendar_month_rounded,
-                      tooltip: '日历',
-                      onTap: _openCalendar,
-                    ),
-                    MemoIconAction(
-                      icon: Icons.restore_from_trash_outlined,
-                      tooltip: '回收站',
-                      onTap: _openTrash,
-                    ),
-                    MemoIconAction(
-                      icon: Icons.ios_share_rounded,
-                      tooltip: '导出',
-                      onTap: _openExportSheet,
-                    ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  child: Row(
-                    children: <Widget>[
-                      MemoPill(
-                        key: const ValueKey<String>('memo_type_pill'),
-                        label: _type?.label ?? '全部',
-                        dotColor: dot,
-                        onTap: _openTypeSheet,
-                      ),
-                      const SizedBox(width: 8),
-                      MemoPill(
-                        key: const ValueKey<String>('memo_range_pill'),
-                        label: _range.label,
-                        icon: Icons.event_outlined,
-                        onTap: _openRangeSheet,
-                      ),
-                      const SizedBox(width: 8),
-                      MemoPill(
-                        key: const ValueKey<String>('memo_sort_pill'),
-                        label: _sort.label,
-                        icon: Icons.sort_rounded,
-                        onTap: _openSortSheet,
-                      ),
-                    ],
+    return PopScope(
+      // 多选态按系统返回只退出选择，不要直接退出便签页
+      canPop: !_selecting,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop && _selecting) _exitSelecting();
+      },
+      child: Scaffold(
+        backgroundColor: palette.surface,
+        body: SafeArea(
+          child: ListenableBuilder(
+            listenable: _store,
+            builder: (BuildContext context, Widget? _) {
+              final MemoStats stats = MemoEngine.stats(_store.allItems, _range);
+              final bool showStats =
+                  _range.kind == MemoRangeKind.month ||
+                  _range.kind == MemoRangeKind.year;
+              final Color? dot = _type == null
+                  ? null
+                  : Color(_type!.colorValue);
+              return Column(
+                children: <Widget>[
+                  MemoTopBar(
+                    title: _selecting ? '已选 ${_selected.length} 条' : '便签',
+                    subtitle: _selecting
+                        ? '删除后 ${MemoStore.trashKeepDays} 天内可在回收站找回'
+                        : '${_store.activeCount} 条',
+                    onBack: _selecting ? _exitSelecting : null,
+                    actions: _selecting
+                        ? <Widget>[
+                            TextButton(
+                              key: const ValueKey<String>('memo_select_all'),
+                              onPressed: _selectAll,
+                              style: TextButton.styleFrom(
+                                foregroundColor: palette.textSecondary,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: Text(_allSelected ? '取消全选' : '全选'),
+                            ),
+                            TextButton(
+                              key: const ValueKey<String>('memo_select_exit'),
+                              onPressed: _exitSelecting,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text('完成'),
+                            ),
+                          ]
+                        : <Widget>[
+                            MemoIconAction(
+                              icon: Icons.calendar_month_rounded,
+                              tooltip: '日历',
+                              onTap: _openCalendar,
+                            ),
+                            MemoIconAction(
+                              icon: Icons.restore_from_trash_outlined,
+                              tooltip: '回收站',
+                              onTap: _openTrash,
+                            ),
+                            MemoIconAction(
+                              icon: Icons.ios_share_rounded,
+                              tooltip: '导出',
+                              onTap: _openExportSheet,
+                            ),
+                            TextButton(
+                              key: const ValueKey<String>('memo_select_enter'),
+                              onPressed: _selectableScope.isEmpty
+                                  ? null
+                                  : _enterSelecting,
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                              ),
+                              child: const Text('选择'),
+                            ),
+                          ],
                   ),
-                ),
-                if (showStats)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.surfaceContainer,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: palette.cardStroke),
-                      ),
-                      child: Text(
-                        '${_range.label} · ${stats.line}',
-                        key: const ValueKey<String>('memo_stats'),
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: palette.textSecondary,
+                  Opacity(
+                    opacity: _selecting ? 0.45 : 1,
+                    child: IgnorePointer(
+                      ignoring: _selecting,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                        child: Row(
+                          children: <Widget>[
+                            MemoPill(
+                              key: const ValueKey<String>('memo_type_pill'),
+                              label: _type?.label ?? '全部',
+                              dotColor: dot,
+                              onTap: _openTypeSheet,
+                            ),
+                            const SizedBox(width: 8),
+                            MemoPill(
+                              key: const ValueKey<String>('memo_range_pill'),
+                              label: _range.label,
+                              icon: Icons.event_outlined,
+                              onTap: _openRangeSheet,
+                            ),
+                            const SizedBox(width: 8),
+                            MemoPill(
+                              key: const ValueKey<String>('memo_sort_pill'),
+                              label: _sort.label,
+                              icon: Icons.sort_rounded,
+                              onTap: _openSortSheet,
+                            ),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                Expanded(
-                  child: _todoMode ? _todoList(palette) : _timeline(palette),
-                ),
-                _bottomActions(palette),
-              ],
-            );
-          },
+                  if (showStats)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
+                          color: palette.surfaceContainer,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: palette.cardStroke),
+                        ),
+                        child: Text(
+                          '${_range.label} · ${stats.line}',
+                          key: const ValueKey<String>('memo_stats'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: palette.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  Expanded(
+                    child: _todoMode ? _todoList(palette) : _timeline(palette),
+                  ),
+                  _selecting ? _selectionBar(palette) : _bottomActions(palette),
+                ],
+              );
+            },
+          ),
         ),
+      ),
+    );
+  }
+
+  /// 多选态底部的批量操作条：主要动词（删除）占大块，退出走顶栏的「完成」
+  Widget _selectionBar(AppPalette palette) {
+    final int count = _selected.length;
+    // danger 在深色主题里偏亮，直接铺满会压不住白字，往下压一点
+    final Color dangerFill = Color.lerp(palette.danger, Colors.black, 0.22)!;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Row(
+        children: <Widget>[
+          if (_todoMode) ...<Widget>[
+            Expanded(
+              child: OutlinedButton(
+                key: const ValueKey<String>('memo_select_mark_done'),
+                onPressed: count == 0 ? null : _markSelectedDone,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  side: BorderSide(color: palette.cardStroke),
+                  foregroundColor: Color(MemoKind.todo.colorValue),
+                ),
+                child: const Text('标为完成'),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            flex: _todoMode ? 2 : 1,
+            child: FilledButton.icon(
+              key: const ValueKey<String>('memo_select_delete'),
+              onPressed: count == 0 ? null : _deleteSelected,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 46),
+                backgroundColor: dangerFill,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.delete_outline_rounded, size: 18),
+              label: Text(count == 0 ? '删除' : '删除 $count 条'),
+            ),
+          ),
+        ],
       ),
     );
   }

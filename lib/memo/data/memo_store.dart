@@ -175,6 +175,33 @@ class MemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 批量勾选 / 取消勾选：一次写盘，多选里一次标完不用逐条重写
+  Future<void> setDoneMany(Iterable<String> ids, bool done) async {
+    final Set<String> targets = ids.toSet();
+    if (targets.isEmpty) return;
+    final DateTime now = DateTime.now();
+    int changed = 0;
+    for (int i = 0; i < _items.length; i++) {
+      final MemoItem e = _items[i];
+      if (e.kind != MemoKind.todo ||
+          !targets.contains(e.id) ||
+          e.done == done ||
+          e.deleted) {
+        continue;
+      }
+      _items[i] = e.copyWith(
+        done: done,
+        doneAt: done ? now : null,
+        clearDoneAt: !done,
+        updatedAt: now,
+      );
+      changed++;
+    }
+    if (changed == 0) return;
+    await _save();
+    notifyListeners();
+  }
+
   /// 手动排序：按传入 id 顺序重排 sortIndex（只用于待办）
   Future<void> reorderTodos(List<String> ids) async {
     for (int i = 0; i < ids.length; i++) {
@@ -206,6 +233,23 @@ class MemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 批量删除 → 全部进回收站。一次写盘、一次通知，不会出现中途半删的状态。
+  Future<void> moveManyToTrash(Iterable<String> ids) async {
+    final Set<String> targets = ids.toSet();
+    if (targets.isEmpty) return;
+    final DateTime now = DateTime.now();
+    int changed = 0;
+    for (int i = 0; i < _items.length; i++) {
+      final MemoItem e = _items[i];
+      if (e.deleted || !targets.contains(e.id)) continue;
+      _items[i] = e.copyWith(deletedAt: now, updatedAt: now);
+      changed++;
+    }
+    if (changed == 0) return;
+    await _save();
+    notifyListeners();
+  }
+
   /// 回收站恢复
   Future<void> restore(String id) async {
     final int index = _items.indexWhere((MemoItem e) => e.id == id);
@@ -221,6 +265,34 @@ class MemoStore extends ChangeNotifier {
   /// 回收站里彻底删除
   Future<void> purge(String id) async {
     _items.removeWhere((MemoItem e) => e.id == id);
+    await _save();
+    notifyListeners();
+  }
+
+  /// 回收站批量彻底删除
+  Future<void> purgeMany(Iterable<String> ids) async {
+    final Set<String> targets = ids.toSet();
+    if (targets.isEmpty) return;
+    final int before = _items.length;
+    _items.removeWhere((MemoItem e) => e.deleted && targets.contains(e.id));
+    if (_items.length == before) return;
+    await _save();
+    notifyListeners();
+  }
+
+  /// 回收站批量恢复
+  Future<void> restoreMany(Iterable<String> ids) async {
+    final Set<String> targets = ids.toSet();
+    if (targets.isEmpty) return;
+    final DateTime now = DateTime.now();
+    int changed = 0;
+    for (int i = 0; i < _items.length; i++) {
+      final MemoItem e = _items[i];
+      if (e.deletedAt == null || !targets.contains(e.id)) continue;
+      _items[i] = e.copyWith(clearDeletedAt: true, updatedAt: now);
+      changed++;
+    }
+    if (changed == 0) return;
     await _save();
     notifyListeners();
   }
