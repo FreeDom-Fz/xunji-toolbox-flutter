@@ -60,9 +60,32 @@ Future<void> main() async {
   });
 }
 
+/// 提示条挂在全应用级的 ScaffoldMessenger 上，翻页后会跟着飘到新页面。
+/// iOS 里提示只属于当前那一页，所以进出页面时统一收掉。
+class SnackBarScopeObserver extends NavigatorObserver {
+  void _clear() {
+    final BuildContext? ctx = navigator?.context;
+    if (ctx == null) return;
+    ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _clear();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _clear();
+}
+
 class XunjiApp extends StatelessWidget {
   const XunjiApp({super.key});
-
   @override
   Widget build(BuildContext context) {
     // 外观档位与种子色任一变化，整套 ThemeData 都重新派生 —— 换种子是全站换色
@@ -97,6 +120,7 @@ class XunjiApp extends StatelessWidget {
           // 保证提交那一刻配色是瞬间切换的，扩散铺满后不会再多一段 200ms 的补渐变
           themeAnimationDuration: Duration.zero,
           navigatorKey: appNavigatorKey,
+          navigatorObservers: <NavigatorObserver>[SnackBarScopeObserver()],
           home: const MainPage(),
         );
       },

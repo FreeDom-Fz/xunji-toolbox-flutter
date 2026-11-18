@@ -60,7 +60,9 @@ class AppPalette {
     );
     // `fromSeed` 对低饱和灰种子仍可能带出一点色相；黑白方案直接指定中性墨色，
     // 浅色用近黑、深色用近白，保证“黑白”是真的黑白。
-    final Color monoInk = dark ? const Color(0xFFEDEDED) : const Color(0xFF1A1A1A);
+    final Color monoInk = dark
+        ? const Color(0xFFEDEDED)
+        : const Color(0xFF1A1A1A);
     final Color accent = isMono ? monoInk : seed;
     final Color accentStrong = isMono
         ? monoInk
@@ -230,6 +232,29 @@ TextStyle dialogTitleStyle(AppPalette p) =>
 TextStyle dialogBodyStyle(AppPalette p) =>
     TextStyle(fontSize: 15, height: 1.5, color: p.textSecondary);
 
+/// 底部提示条：没配主题时 Material 取 `inverseSurface`，深色主题会翻成
+/// 浅底深字，在这套深灰界面里像贴了张白纸条。这里两个主题都钉成深灰底白字，
+/// 靠一行细描边和背景分层，全站的 SnackBar 共用这一套。
+SnackBarThemeData appSnackBarTheme(AppPalette p, Brightness brightness) {
+  final bool dark = brightness == Brightness.dark;
+  return SnackBarThemeData(
+    backgroundColor: dark ? const Color(0xFF2C2C2E) : const Color(0xFF24272E),
+    contentTextStyle: TextStyle(
+      color: dark ? const Color(0xFFF2F2F7) : const Color(0xFFF4F5F7),
+      fontSize: 13.5,
+      height: 1.35,
+    ),
+    actionTextColor: Color.lerp(p.brandBlue, Colors.white, dark ? 0.5 : 0.35)!,
+    elevation: dark ? 0 : 6,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(
+        color: dark ? const Color(0xFF3A3A3C) : const Color(0xFF373B44),
+      ),
+    ),
+  );
+}
+
 ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
   ColorScheme scheme =
       ColorScheme.fromSeed(
@@ -237,8 +262,8 @@ ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
         brightness: brightness,
       ).copyWith(
         primary: p.brandBlue,
-        onPrimary: ThemeData.estimateBrightnessForColor(p.brandBlue) ==
-                Brightness.dark
+        onPrimary:
+            ThemeData.estimateBrightnessForColor(p.brandBlue) == Brightness.dark
             ? Colors.white
             : Colors.black,
         secondary: p.brandBlueDark,
@@ -293,5 +318,6 @@ ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
     ),
     splashColor: Colors.transparent,
     highlightColor: Colors.transparent,
+    snackBarTheme: appSnackBarTheme(p, brightness),
   );
 }

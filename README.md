@@ -2187,6 +2187,25 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 点「选择」→ 标题「已选 0 条」、筛选胶囊变暗、每行出空心圆；勾两条后变「已选 2 条」、两行淡色底。
 - 底部批量条「删除 2 条」在一处占满整行（待办视图才多一个「标为完成」），撤销条浮在它上方，不再压住按钮。
 
+## 1.1.4+13 十九轮：全站提示条统一皮肤 + 跳页即清
+
+十八轮交付后我留了一句「全局 SnackBarTheme 是浅色底，深色主题里对比仍然很跳」。查证结果：项目里从头到尾没有 `snackBarTheme` / `SnackBarThemeData` 配置，`lib` 下零命中，颜色一直吃 Material 3 默认的 `colorScheme.inverseSurface`——深色主题下反色翻成浅灰底深字，在这些 `#0B0B0D` / `#1C1C1E` 的深灰卡片之间，一条提示条像贴上去的白纸条。影响面是 `showSnackBar` 分布在 40 个文件共 61 处，其中只有 7 处写了 `SnackBarBehavior.floating`，剩下 54 处都是默认 fixed。
+
+两条路：全局一处主题定义，61 处一起生效；或者 40 个文件逐个传 `backgroundColor`。选了前者。
+
+- `app_theme.dart` 加顶层函数 `appSnackBarTheme(p, brightness)`，两套主题都钉成深灰底白字：深色 `#2C2C2E` 底 / `#F2F2F7` 字 / `#3A3A3C` 描边 / elevation 0；浅色 `#24272E` 底 / `#F4F5F7` 字 / `#373B44` 描边 / elevation 6。共用 14dp 圆角 `RoundedRectangleBorder`，正文 13.5 号、行高 1.35，动作文字取亮化后的品牌色（深色往白 lerp 50%、浅色 35%），所以在深灰底上「撤销」这类按钮不再是压暗的紫。
+- `buildAppTheme` 末尾挂 `snackBarTheme:`，全站一次性生效，没有逐个改调用点。
+
+顺带处理上一轮实测看到的现象：从便签页删完再返回首页，那条「已删除「xxx」」还挂在首页上。原因是 `ScaffoldMessenger` 挂在 `MaterialApp` 级，`push` / `pop` 不会清它。`main.dart` 加了一个 `SnackBarScopeObserver`（`NavigatorObserver`），在 `didPush` / `didPop` / `didRemove` / `didReplace` 里调 `hideCurrentSnackBar()`——提示条从此只属于它出现的那一页，翻页就收掉。便签页 `_openTrash` 里那句手动 `hideCurrentSnackBar()` 保留，无害且多一层保险。
+
+### 已知边界
+
+- fixed 形态（54 处）现在是「上圆下方」：14dp 圆角只在顶部可见，底部贴屏幕边缘被裁掉。Material 3 的 fixed 本来就是贴底形态（默认 4dp 圆角同样被裁），判为可接受，没有改成 `insetPadding` 把 fixed 全变成浮起——那会让长文案在 361dp 宽度里多折一行。
+- 提示条只按导航层清了跳页；同页内多个提示叠着弹（例如连续删两条）仍是 Flutter 默认的排队行为，没改。
+
+### 验证
+
+`dart format` → `flutter analyze` 无问题 → 全量 `flutter test` 528 项通过 → `flutter build apk --release` 73.3MB → `adb install -r` 装机。端上确认：深色左滑删除后提示条是深灰底白字、14dp 圆角、浮在底部按钮上方；切浅色后同一条位置与形态不变、底色仍是深灰不再刺眼；打卡页 fixed 形态的「今天全部完成」为贴底抽屉，白字清晰；从便签页删除后按返回回首页，首页不再出现那条提示条。
 ## 1.1.4+13 十六轮：日记改用认知树文件那套富文本编辑器
 
 实机反馈的原话：「便签里面的日记能不能像认知书里面的文件一样，能插入图片、文字样式编写，上一步，下一步，分享，反正就是拥有认知树文件的所有功能」。
