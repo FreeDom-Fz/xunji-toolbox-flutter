@@ -9,7 +9,12 @@ import '../theme/app_theme.dart';
 /// 每个模块各抄一份后各自漂移。
 
 class ModuleTopBar extends StatelessWidget {
-  const ModuleTopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[]});
+  const ModuleTopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const <Widget>[],
+  });
 
   final String title;
   final String? subtitle;
@@ -26,7 +31,11 @@ class ModuleTopBar extends StatelessWidget {
             key: const ValueKey<String>('module_back'),
             onPressed: () => Navigator.of(context).maybePop(),
             tooltip: '返回',
-            icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              size: 22,
+              color: palette.textPrimary,
+            ),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
           ),
@@ -39,7 +48,11 @@ class ModuleTopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
                 ),
                 if (subtitle != null)
                   Text(
@@ -60,7 +73,12 @@ class ModuleTopBar extends StatelessWidget {
 }
 
 class ModuleCard extends StatelessWidget {
-  const ModuleCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap});
+  const ModuleCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -81,21 +99,36 @@ class ModuleCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x0F111827), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0F111827),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: onTap == null
           ? body
           : Material(
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(18),
-              child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(18), child: body),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(18),
+                child: body,
+              ),
             ),
     );
   }
 }
 
 class ModuleChip extends StatelessWidget {
-  const ModuleChip({super.key, required this.label, required this.selected, required this.onTap});
+  const ModuleChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 
   final String label;
   final bool selected;
@@ -105,7 +138,9 @@ class ModuleChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Material(
-      color: selected ? palette.brandBlue.withValues(alpha: 0.12) : palette.surfaceContainer,
+      color: selected
+          ? palette.brandBlue.withValues(alpha: 0.12)
+          : palette.surfaceContainer,
       borderRadius: BorderRadius.circular(999),
       child: InkWell(
         onTap: onTap,
@@ -114,7 +149,11 @@ class ModuleChip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: selected ? palette.brandBlue.withValues(alpha: 0.55) : palette.cardStroke),
+            border: Border.all(
+              color: selected
+                  ? palette.brandBlue.withValues(alpha: 0.55)
+                  : palette.cardStroke,
+            ),
           ),
           child: Text(
             label,
@@ -131,11 +170,23 @@ class ModuleChip extends StatelessWidget {
 }
 
 class ModuleEmpty extends StatelessWidget {
-  const ModuleEmpty({super.key, required this.icon, required this.title, required this.hint});
+  const ModuleEmpty({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.hint,
+    this.action,
+  });
 
   final IconData icon;
   final String title;
   final String hint;
+
+  /// 空态里的主按钮。
+  ///
+  /// 指示性文案（「点右上角［+］」）在横屏、分屏、平板上都会失效，而且把动作
+  /// 指到拇指够不到的角落；空态本身就该给出下一步，有动作时直接放进来。
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -144,12 +195,20 @@ class ModuleEmpty extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(24, 48, 24, 24),
       child: Column(
         children: <Widget>[
-          Icon(icon, size: 44, color: palette.textTertiary.withValues(alpha: 0.6)),
+          Icon(
+            icon,
+            size: 44,
+            color: palette.textTertiary.withValues(alpha: 0.6),
+          ),
           const SizedBox(height: 12),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: palette.textPrimary,
+            ),
           ),
           if (hint.trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),
@@ -159,7 +218,67 @@ class ModuleEmpty extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: palette.textSecondary),
             ),
           ],
+          if (action != null) ...<Widget>[const SizedBox(height: 20), action!],
         ],
+      ),
+    );
+  }
+}
+
+/// 空态与主操作共用的渐变胶囊按钮。
+///
+/// 打卡页原来自己有一份 [_GradientButton]，四个模块的空态各自缺按钮，
+/// 统一收到这里，避免又抄出四份。
+class ModuleActionButton extends StatelessWidget {
+  const ModuleActionButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: palette.brandBlue.withValues(alpha: 0.20),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              gradient: LinearGradient(
+                colors: <Color>[palette.brandBlue, palette.brandBlueDark],
+              ),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
-import '../../widgets/module_backup.dart';
 import '../../widgets/module_ui.dart';
 import '../checkin_router.dart';
 import '../data/checkin_store.dart';
@@ -44,7 +43,10 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
   Future<void> _add() async {
     final CheckInDraft? draft = await showCheckInEditor(context);
     if (draft == null || !mounted) return;
-    final CheckInHabit? habit = await _store.addHabit(name: draft.name, icon: draft.icon);
+    final CheckInHabit? habit = await _store.addHabit(
+      name: draft.name,
+      icon: draft.icon,
+    );
     if (!mounted) return;
     if (habit == null) {
       _toast('最多 ${CheckInEngine.maxHabits} 个打卡项');
@@ -73,13 +75,20 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
       return;
     }
     HapticFeedback.mediumImpact();
-    if (after != null) _toast('连续 ${CheckInEngine.stats(after, now).current} 天');
+    if (after != null) {
+      _toast('连续 ${CheckInEngine.stats(after, now).current} 天');
+    }
   }
 
   void _toast(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1400)));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(milliseconds: 1400),
+        ),
+      );
   }
 
   @override
@@ -94,29 +103,52 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
         child: AnimatedBuilder(
           animation: _store,
           builder: (BuildContext context, _) {
-            if (!_store.loaded) return const Center(child: CircularProgressIndicator());
+            if (!_store.loaded) {
+              return const Center(child: CircularProgressIndicator());
+            }
             final List<CheckInHabit> habits = _store.habits;
             final List<CheckInStats> stats = <CheckInStats>[
-              for (final CheckInHabit habit in habits) CheckInEngine.stats(habit, now),
+              for (final CheckInHabit habit in habits)
+                CheckInEngine.stats(habit, now),
             ];
-            final int doneToday = habits.where((CheckInHabit h) => h.checkedOn(now)).length;
-            final int maxCurrent = stats.fold(0, (int a, CheckInStats b) => a > b.current ? a : b.current);
-            final int maxLongest = stats.fold(0, (int a, CheckInStats b) => a > b.longest ? a : b.longest);
-            final int total = stats.fold(0, (int a, CheckInStats b) => a + b.total);
-            final int thisMonth = stats.fold(0, (int a, CheckInStats b) => a + b.thisMonth);
+            final int doneToday = habits
+                .where((CheckInHabit h) => h.checkedOn(now))
+                .length;
+            final int maxCurrent = stats.fold(
+              0,
+              (int a, CheckInStats b) => a > b.current ? a : b.current,
+            );
+            final int maxLongest = stats.fold(
+              0,
+              (int a, CheckInStats b) => a > b.longest ? a : b.longest,
+            );
+            final int total = stats.fold(
+              0,
+              (int a, CheckInStats b) => a + b.total,
+            );
+            final int thisMonth = stats.fold(
+              0,
+              (int a, CheckInStats b) => a + b.thisMonth,
+            );
 
             return Column(
               children: <Widget>[
                 ModuleTopBar(
                   title: '打卡',
                   actions: <Widget>[
-                    ModuleBackupButton(onPressed: () => _openBackup(context)),
                     IconButton(
                       key: const ValueKey<String>('checkin_add'),
                       onPressed: _add,
                       tooltip: '新建打卡项',
-                      icon: Icon(Icons.add_rounded, size: 22, color: palette.textPrimary),
-                      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                      icon: Icon(
+                        Icons.add_rounded,
+                        size: 22,
+                        color: palette.textPrimary,
+                      ),
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
                       padding: EdgeInsets.zero,
                     ),
                   ],
@@ -142,7 +174,10 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
                                 child: _HabitCard(
                                   habit: habit,
                                   now: now,
-                                  onOpen: () => CheckInRouter.openDetail(context, habit.id),
+                                  onOpen: () => CheckInRouter.openDetail(
+                                    context,
+                                    habit.id,
+                                  ),
                                   onToggle: () => _toggle(habit, now),
                                 ),
                               ),
@@ -154,17 +189,6 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
           },
         ),
       ),
-    );
-  }
-
-  Future<void> _openBackup(BuildContext context) {
-    return showModuleBackupSheet(
-      context: context,
-      kind: 'checkin',
-      label: '打卡',
-      backupJson: _store.backupJson,
-      summary: () => _store.summary,
-      restore: _store.restoreFromJson,
     );
   }
 }
@@ -195,15 +219,26 @@ class _TodayHero extends StatelessWidget {
       palette.brandBlue.withValues(alpha: dark ? 0.30 : 0.18),
       palette.surfaceContainer,
     );
-    final Color bottom = Color.alphaBlend(palette.brandBlue.withValues(alpha: dark ? 0.06 : 0.02), palette.surface);
-    final Color inner = dark ? palette.surface.withValues(alpha: 0.42) : Colors.white.withValues(alpha: 0.64);
+    final Color bottom = Color.alphaBlend(
+      palette.brandBlue.withValues(alpha: dark ? 0.06 : 0.02),
+      palette.surface,
+    );
+    final Color inner = dark
+        ? palette.surface.withValues(alpha: 0.42)
+        : Colors.white.withValues(alpha: 0.64);
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[top, bottom]),
-        border: Border.all(color: palette.brandBlue.withValues(alpha: dark ? 0.34 : 0.22)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[top, bottom],
+        ),
+        border: Border.all(
+          color: palette.brandBlue.withValues(alpha: dark ? 0.34 : 0.22),
+        ),
         boxShadow: <BoxShadow>[
           BoxShadow(
             color: palette.brandBlue.withValues(alpha: dark ? 0.16 : 0.10),
@@ -259,7 +294,9 @@ class _TodayHero extends StatelessWidget {
                       strokeWidth: 9,
                       progress: total == 0 ? 0 : done / total,
                       color: allDone ? checkInGold : palette.brandBlue,
-                      trackColor: palette.surface.withValues(alpha: dark ? 0.18 : 0.52),
+                      trackColor: palette.surface.withValues(
+                        alpha: dark ? 0.18 : 0.52,
+                      ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
@@ -273,7 +310,13 @@ class _TodayHero extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          Text('今日', style: TextStyle(fontSize: 10, color: palette.textTertiary)),
+                          Text(
+                            '今日',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: palette.textTertiary,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -295,14 +338,20 @@ class _TodayHero extends StatelessWidget {
                           const SizedBox(height: 7),
                           Row(
                             children: <Widget>[
-                              const Icon(Icons.local_fire_department_rounded, size: 15, color: checkInGold),
+                              const Icon(
+                                Icons.local_fire_department_rounded,
+                                size: 15,
+                                color: checkInGold,
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 current > 0 ? '连续 $current 天' : '从今天开始',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: current > 0 ? checkInGoldText(context) : palette.textSecondary,
+                                  color: current > 0
+                                      ? checkInGoldText(context)
+                                      : palette.textSecondary,
                                 ),
                               ),
                             ],
@@ -318,7 +367,11 @@ class _TodayHero extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: inner,
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: palette.cardStroke.withValues(alpha: dark ? 0.55 : 0.35)),
+                    border: Border.all(
+                      color: palette.cardStroke.withValues(
+                        alpha: dark ? 0.55 : 0.35,
+                      ),
+                    ),
                   ),
                   child: Row(
                     children: <Widget>[
@@ -329,7 +382,9 @@ class _TodayHero extends StatelessWidget {
                         tint: checkInGoldText(context),
                         palette: palette,
                       ),
-                      _HeroDivider(color: palette.cardStroke.withValues(alpha: 0.6)),
+                      _HeroDivider(
+                        color: palette.cardStroke.withValues(alpha: 0.6),
+                      ),
                       _HeroStat(
                         icon: Icons.calendar_month_outlined,
                         value: '$allTotal 天',
@@ -337,7 +392,9 @@ class _TodayHero extends StatelessWidget {
                         tint: palette.brandBlueDark,
                         palette: palette,
                       ),
-                      _HeroDivider(color: palette.cardStroke.withValues(alpha: 0.6)),
+                      _HeroDivider(
+                        color: palette.cardStroke.withValues(alpha: 0.6),
+                      ),
                       _HeroStat(
                         icon: Icons.date_range_outlined,
                         value: '$thisMonth 天',
@@ -385,10 +442,18 @@ class _HeroStat extends StatelessWidget {
             children: <Widget>[
               Text(
                 value,
-                style: TextStyle(fontSize: 14, height: 1.1, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary,
+                ),
               ),
               const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 9, color: palette.textTertiary)),
+              Text(
+                label,
+                style: TextStyle(fontSize: 9, color: palette.textTertiary),
+              ),
             ],
           ),
         ],
@@ -403,11 +468,17 @@ class _HeroDivider extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Container(width: 1, height: 30, color: color);
+  Widget build(BuildContext context) =>
+      Container(width: 1, height: 30, color: color);
 }
 
 class _HabitCard extends StatelessWidget {
-  const _HabitCard({required this.habit, required this.now, required this.onOpen, required this.onToggle});
+  const _HabitCard({
+    required this.habit,
+    required this.now,
+    required this.onOpen,
+    required this.onToggle,
+  });
 
   final CheckInHabit habit;
   final DateTime now;
@@ -427,7 +498,9 @@ class _HabitCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: checked ? palette.brandBlue.withValues(alpha: dark ? 0.14 : 0.10) : const Color(0x0F111827),
+            color: checked
+                ? palette.brandBlue.withValues(alpha: dark ? 0.14 : 0.10)
+                : const Color(0x0F111827),
             blurRadius: checked ? 14 : 8,
             offset: const Offset(0, 3),
           ),
@@ -450,7 +523,9 @@ class _HabitCard extends StatelessWidget {
               : null,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: checked ? palette.brandBlue.withValues(alpha: 0.34) : palette.cardStroke,
+            color: checked
+                ? palette.brandBlue.withValues(alpha: 0.34)
+                : palette.cardStroke,
             width: checked ? 1.2 : 1,
           ),
         ),
@@ -496,42 +571,71 @@ class _HabitCard extends StatelessWidget {
                           habit.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w600,
+                            color: palette.textPrimary,
+                          ),
                         ),
                         const SizedBox(height: 5),
                         Row(
                           children: <Widget>[
-                            const Icon(Icons.local_fire_department_rounded, size: 13, color: checkInGold),
+                            const Icon(
+                              Icons.local_fire_department_rounded,
+                              size: 13,
+                              color: checkInGold,
+                            ),
                             const SizedBox(width: 2),
                             Text(
                               '连续 ${stats.current} 天',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: stats.current > 0 ? checkInGoldText(context) : palette.textSecondary,
+                                color: stats.current > 0
+                                    ? checkInGoldText(context)
+                                    : palette.textSecondary,
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
                               child: Container(
                                 width: 2.5,
                                 height: 2.5,
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
-                                  color: palette.textTertiary.withValues(alpha: 0.7),
+                                  color: palette.textTertiary.withValues(
+                                    alpha: 0.7,
+                                  ),
                                 ),
                               ),
                             ),
-                            Text('累计 ${stats.total} 天', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                            Text(
+                              '累计 ${stats.total} 天',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: palette.textTertiary,
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 7),
-                        CheckInWeekDots(habit: habit, now: now, dotSize: 6, gap: 5),
+                        CheckInWeekDots(
+                          habit: habit,
+                          now: now,
+                          dotSize: 6,
+                          gap: 5,
+                        ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _CheckButton(checked: checked, onTap: onToggle, key: ValueKey<String>('checkin_toggle_${habit.id}')),
+                  _CheckButton(
+                    checked: checked,
+                    onTap: onToggle,
+                    key: ValueKey<String>('checkin_toggle_${habit.id}'),
+                  ),
                 ],
               ),
             ),
@@ -552,8 +656,12 @@ class _CheckButton extends StatefulWidget {
   State<_CheckButton> createState() => _CheckButtonState();
 }
 
-class _CheckButtonState extends State<_CheckButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _burst = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
+class _CheckButtonState extends State<_CheckButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _burst = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
 
   @override
   void didUpdateWidget(covariant _CheckButton oldWidget) {
@@ -600,7 +708,10 @@ class _CheckButtonState extends State<_CheckButton> with SingleTickerProviderSta
                         height: 42,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: checkInGold.withValues(alpha: 0.8), width: 1.5),
+                          border: Border.all(
+                            color: checkInGold.withValues(alpha: 0.8),
+                            width: 1.5,
+                          ),
                         ),
                       ),
                     ),
@@ -619,13 +730,22 @@ class _CheckButtonState extends State<_CheckButton> with SingleTickerProviderSta
                         shape: BoxShape.circle,
                         color: widget.checked ? null : palette.surfaceContainer,
                         gradient: widget.checked
-                            ? LinearGradient(colors: <Color>[palette.brandBlue, palette.brandBlueDark])
+                            ? LinearGradient(
+                                colors: <Color>[
+                                  palette.brandBlue,
+                                  palette.brandBlueDark,
+                                ],
+                              )
                             : null,
-                        border: widget.checked ? null : Border.all(color: palette.cardStroke),
+                        border: widget.checked
+                            ? null
+                            : Border.all(color: palette.cardStroke),
                         boxShadow: widget.checked
                             ? <BoxShadow>[
                                 BoxShadow(
-                                  color: palette.brandBlue.withValues(alpha: 0.32),
+                                  color: palette.brandBlue.withValues(
+                                    alpha: 0.32,
+                                  ),
                                   blurRadius: 12,
                                   spreadRadius: 1,
                                 ),
@@ -633,9 +753,13 @@ class _CheckButtonState extends State<_CheckButton> with SingleTickerProviderSta
                             : null,
                       ),
                       child: Icon(
-                        widget.checked ? Icons.check_rounded : Icons.check_outlined,
+                        widget.checked
+                            ? Icons.check_rounded
+                            : Icons.check_outlined,
                         size: 21,
-                        color: widget.checked ? Colors.white : palette.textTertiary,
+                        color: widget.checked
+                            ? Colors.white
+                            : palette.textTertiary,
                       ),
                     ),
                   ),
@@ -673,7 +797,10 @@ class _EmptyCheckIn extends StatelessWidget {
                 height: 144,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: palette.brandBlue.withValues(alpha: 0.14), width: 1),
+                  border: Border.all(
+                    color: palette.brandBlue.withValues(alpha: 0.14),
+                    width: 1,
+                  ),
                 ),
               ),
               Container(
@@ -707,7 +834,11 @@ class _EmptyCheckIn extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Icon(Icons.check_rounded, size: 32, color: Colors.white),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 32,
+                  color: Colors.white,
+                ),
               ),
               Positioned(
                 right: 30,
@@ -715,7 +846,10 @@ class _EmptyCheckIn extends StatelessWidget {
                 child: Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: checkInGold),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: checkInGold,
+                  ),
                 ),
               ),
             ],
@@ -724,58 +858,28 @@ class _EmptyCheckIn extends StatelessWidget {
         const SizedBox(height: 18),
         Text(
           '还没有打卡项',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            color: palette.textPrimary,
+          ),
         ),
         const SizedBox(height: 6),
-        Text('新建一个，今天就能打', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+        Text(
+          '新建一个，今天就能打',
+          style: TextStyle(fontSize: 12, color: palette.textSecondary),
+        ),
         const SizedBox(height: 22),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 72),
-          child: _GradientButton(key: const ValueKey<String>('checkin_empty_add'), onTap: onAdd, label: '新建打卡项'),
+          child: ModuleActionButton(
+            key: const ValueKey<String>('checkin_empty_add'),
+            onTap: onAdd,
+            label: '新建打卡项',
+          ),
         ),
         const SizedBox(height: 80),
       ],
-    );
-  }
-}
-
-class _GradientButton extends StatelessWidget {
-  const _GradientButton({required this.onTap, required this.label, super.key});
-
-  final VoidCallback onTap;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: <BoxShadow>[
-          BoxShadow(color: palette.brandBlue.withValues(alpha: 0.20), blurRadius: 12, offset: const Offset(0, 5)),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 28),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              gradient: LinearGradient(colors: <Color>[palette.brandBlue, palette.brandBlueDark]),
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

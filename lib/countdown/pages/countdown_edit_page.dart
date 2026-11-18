@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/simple_sheet.dart';
 import '../data/countdown_lunar.dart';
 import '../data/countdown_store.dart';
 import '../engine/countdown_engine.dart';
@@ -51,7 +52,9 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
     final DateTime now = DateTime.now();
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _noteCtrl = TextEditingController(text: e?.note ?? '');
-    _date = e?.target ?? DateTime(now.year, now.month, now.day).add(const Duration(days: 7));
+    _date =
+        e?.target ??
+        DateTime(now.year, now.month, now.day).add(const Duration(days: 7));
     _time = TimeOfDay(hour: e?.target.hour ?? 0, minute: e?.target.minute ?? 0);
     _hasTime = e?.hasTime ?? false;
     _mode = e?.mode ?? CountdownMode.countdown;
@@ -62,7 +65,9 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
     _remindBefore = (e?.remindBeforeDays ?? -1) >= 0;
     _remindOnDay = e?.remindOnDay ?? false;
     final int initialDays = e?.remindBeforeDays ?? 3;
-    _daysCtrl = TextEditingController(text: '${initialDays >= 0 ? initialDays : 3}');
+    _daysCtrl = TextEditingController(
+      text: '${initialDays >= 0 ? initialDays : 3}',
+    );
     _hour = e?.remindHour ?? 9;
     _minute = e?.remindMinute ?? 0;
     if (!_store.loaded) unawaited(_store.load());
@@ -92,7 +97,11 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                   onPressed: _save,
                   child: Text(
                     '保存',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.brandBlueDark),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.brandBlueDark,
+                    ),
                   ),
                 ),
               ],
@@ -109,12 +118,19 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                       controller: _titleCtrl,
                       cursorColor: palette.brandBlue,
                       maxLength: 30,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: '例如：妈妈的生日',
                         border: InputBorder.none,
                         counterText: '',
-                        hintStyle: TextStyle(fontSize: 15, color: palette.textTertiary),
+                        hintStyle: TextStyle(
+                          fontSize: 15,
+                          color: palette.textTertiary,
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
@@ -129,13 +145,15 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                         key: const ValueKey<String>('cd_mode_countdown'),
                         label: '倒计时（未来）',
                         selected: _mode == CountdownMode.countdown,
-                        onTap: () => setState(() => _mode = CountdownMode.countdown),
+                        onTap: () =>
+                            setState(() => _mode = CountdownMode.countdown),
                       ),
                       CountdownChip(
                         key: const ValueKey<String>('cd_mode_countup'),
                         label: '正计时（过去）',
                         selected: _mode == CountdownMode.countUp,
-                        onTap: () => setState(() => _mode = CountdownMode.countUp),
+                        onTap: () =>
+                            setState(() => _mode = CountdownMode.countUp),
                       ),
                     ],
                   ),
@@ -153,7 +171,13 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                             padding: const EdgeInsets.symmetric(vertical: 12),
                             child: Row(
                               children: <Widget>[
-                                Text('目标日期', style: TextStyle(fontSize: 14, color: palette.textPrimary)),
+                                Text(
+                                  '目标日期',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
                                 const Spacer(),
                                 Text(
                                   '${CountdownEngine.dateTextOf(_date)} ${CountdownEngine.weekdayLabel(_date)}',
@@ -164,7 +188,11 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 4),
-                                Icon(Icons.calendar_today_outlined, size: 16, color: palette.textTertiary),
+                                Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                  color: palette.textTertiary,
+                                ),
                               ],
                             ),
                           ),
@@ -177,7 +205,10 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                 _hasTime
                                     ? '具体时间 ${CountdownEngine.hourMinuteText(_time.hour, _time.minute)}'
                                     : '不限时间（按自然日算）',
-                                style: TextStyle(fontSize: 14, color: palette.textPrimary),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: palette.textPrimary,
+                                ),
                               ),
                             ),
                             if (_hasTime)
@@ -188,12 +219,16 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                   foregroundColor: palette.brandBlueDark,
                                   minimumSize: const Size(0, 34),
                                 ),
-                                child: const Text('改时间', style: TextStyle(fontSize: 12.5)),
+                                child: const Text(
+                                  '改时间',
+                                  style: TextStyle(fontSize: 12.5),
+                                ),
                               ),
                             Switch(
                               key: const ValueKey<String>('cd_has_time'),
                               value: _hasTime,
-                              onChanged: (bool v) => setState(() => _hasTime = v),
+                              onChanged: (bool v) =>
+                                  setState(() => _hasTime = v),
                             ),
                           ],
                         ),
@@ -204,7 +239,10 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 LunarHelper.label(_date),
-                                style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: palette.textTertiary,
+                                ),
                               ),
                             ),
                           ),
@@ -227,13 +265,19 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                           children: <Widget>[
                             Text(
                               _modeMismatchNote!,
-                              style: const TextStyle(fontSize: 12, height: 1.5, color: Color(0xFF8A5A00)),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.5,
+                                color: Color(0xFF8A5A00),
+                              ),
                             ),
                             Wrap(
                               spacing: 4,
                               children: <Widget>[
                                 TextButton(
-                                  key: const ValueKey<String>('cd_hint_fix_mode'),
+                                  key: const ValueKey<String>(
+                                    'cd_hint_fix_mode',
+                                  ),
                                   onPressed: () => setState(() {
                                     _mode = _mode == CountdownMode.countdown
                                         ? CountdownMode.countUp
@@ -242,22 +286,35 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                   style: TextButton.styleFrom(
                                     foregroundColor: palette.brandBlueDark,
                                     minimumSize: const Size(0, 32),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
                                   ),
                                   child: Text(
-                                    _mode == CountdownMode.countdown ? '改成正计时' : '改成倒计时',
+                                    _mode == CountdownMode.countdown
+                                        ? '改成正计时'
+                                        : '改成倒计时',
                                     style: const TextStyle(fontSize: 12.5),
                                   ),
                                 ),
                                 TextButton(
-                                  key: const ValueKey<String>('cd_hint_fix_repeat'),
-                                  onPressed: () => setState(() => _repeat = CountdownRepeat.everyYear),
+                                  key: const ValueKey<String>(
+                                    'cd_hint_fix_repeat',
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _repeat = CountdownRepeat.everyYear,
+                                  ),
                                   style: TextButton.styleFrom(
                                     foregroundColor: palette.brandBlueDark,
                                     minimumSize: const Size(0, 32),
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
                                   ),
-                                  child: const Text('改成每年重复', style: TextStyle(fontSize: 12.5)),
+                                  child: const Text(
+                                    '改成每年重复',
+                                    style: TextStyle(fontSize: 12.5),
+                                  ),
                                 ),
                               ],
                             ),
@@ -267,30 +324,32 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                     ),
 
                   const CountdownSectionTitle('重复'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: CountdownRepeat.values.map((CountdownRepeat r) {
-                      return CountdownChip(
-                        key: ValueKey<String>('cd_repeat_${r.name}'),
-                        label: r.label,
-                        selected: _repeat == r,
-                        onTap: () => setState(() => _repeat = r),
-                      );
-                    }).toList(),
+                  Row(
+                    children: <Widget>[
+                      CountdownSelectPill(
+                        key: const ValueKey<String>('cd_repeat_open'),
+                        label: _repeat.label,
+                        onTap: _openRepeatSheet,
+                      ),
+                    ],
                   ),
                   if (_repeat == CountdownRepeat.lunarYear)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         '按农历同月同日推算：闰月生日在平年落到同号平月，农历小月没有 30 日时自动落到 29。',
-                        style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.6,
+                          color: palette.textTertiary,
+                        ),
                       ),
                     ),
 
                   const CountdownSectionTitle('分类'),
                   Wrap(
-                    spacing: 8,
+                    // 五颗分类胶囊带色点后比原来宽一点，间距 8 → 6 才排得进一行
+                    spacing: 6,
                     runSpacing: 8,
                     children: _store.categories.map((CountdownCategory c) {
                       return CountdownChip(
@@ -340,23 +399,37 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                           title: '提前提醒',
                           subtitle: '在目标日前 N 天的提醒时刻响',
                           value: _remindBefore,
-                          onChanged: (bool v) => setState(() => _remindBefore = v),
+                          onChanged: (bool v) =>
+                              setState(() => _remindBefore = v),
                         ),
                         if (_remindBefore)
                           Padding(
-                            padding: const EdgeInsets.only(right: 8, bottom: 10),
+                            padding: const EdgeInsets.only(
+                              right: 8,
+                              bottom: 10,
+                            ),
                             child: Row(
                               children: <Widget>[
-                                Text('提前', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+                                Text(
+                                  '提前',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
                                 const SizedBox(width: 8),
                                 SizedBox(
                                   width: 64,
                                   child: TextField(
-                                    key: const ValueKey<String>('cd_remind_days'),
+                                    key: const ValueKey<String>(
+                                      'cd_remind_days',
+                                    ),
                                     controller: _daysCtrl,
                                     keyboardType: TextInputType.number,
                                     textAlign: TextAlign.center,
-                                    inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
+                                    inputFormatters: <TextInputFormatter>[
+                                      FilteringTextInputFormatter.digitsOnly,
+                                    ],
                                     style: TextStyle(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600,
@@ -366,7 +439,10 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                       isDense: true,
                                       filled: true,
                                       fillColor: palette.surfaceContainer,
-                                      contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8),
                                         borderSide: BorderSide.none,
@@ -375,9 +451,21 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Text('天', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+                                Text(
+                                  '天',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: palette.textSecondary,
+                                  ),
+                                ),
                                 const SizedBox(width: 14),
-                                Text('0 表示当天', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                                Text(
+                                  '0 表示当天',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: palette.textTertiary,
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -388,15 +476,24 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                           title: '当天提醒',
                           subtitle: '目标日当天按下面的时刻提醒',
                           value: _remindOnDay,
-                          onChanged: (bool v) => setState(() => _remindOnDay = v),
+                          onChanged: (bool v) =>
+                              setState(() => _remindOnDay = v),
                         ),
                         Row(
                           children: <Widget>[
                             Expanded(
-                              child: Text('提醒时刻', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+                              child: Text(
+                                '提醒时刻',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: palette.textSecondary,
+                                ),
+                              ),
                             ),
                             TextButton(
-                              key: const ValueKey<String>('cd_pick_remind_time'),
+                              key: const ValueKey<String>(
+                                'cd_pick_remind_time',
+                              ),
                               onPressed: _pickRemindTime,
                               style: TextButton.styleFrom(
                                 foregroundColor: palette.brandBlueDark,
@@ -413,7 +510,11 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                         Text(
                           '选择器是 12 小时制：中午 12:00 要选「下午 12:00」，'
                           '选「上午 12:00」是午夜零点（显示为「凌晨 0:00」）。',
-                          style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
+                          style: TextStyle(
+                            fontSize: 11,
+                            height: 1.5,
+                            color: palette.textTertiary,
+                          ),
                         ),
                       ],
                     ),
@@ -425,7 +526,11 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         _reminderHint!,
-                        style: const TextStyle(fontSize: 11.5, height: 1.5, color: Color(0xFF8A5A00)),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          height: 1.5,
+                          color: Color(0xFF8A5A00),
+                        ),
                       ),
                     ),
 
@@ -439,19 +544,33 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                       minLines: 2,
                       maxLines: 4,
                       maxLength: 120,
-                      style: TextStyle(fontSize: 14, height: 1.6, color: palette.textPrimary),
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.6,
+                        color: palette.textPrimary,
+                      ),
                       decoration: InputDecoration(
                         hintText: '可选：地点、礼物清单、还款金额……',
                         border: InputBorder.none,
-                        counterStyle: TextStyle(fontSize: 10, color: palette.textTertiary),
-                        hintStyle: TextStyle(fontSize: 13, color: palette.textTertiary),
+                        counterStyle: TextStyle(
+                          fontSize: 10,
+                          color: palette.textTertiary,
+                        ),
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          color: palette.textTertiary,
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     '提醒依赖系统通知权限；如果之前拒绝过，请到系统设置里给「寻烬工具箱」打开通知。',
-                    style: TextStyle(fontSize: 11, height: 1.6, color: palette.textTertiary),
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.6,
+                      color: palette.textTertiary,
+                    ),
                   ),
                 ],
               ),
@@ -476,10 +595,20 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(title, style: TextStyle(fontSize: 14, color: palette.textPrimary)),
+              Text(
+                title,
+                style: TextStyle(fontSize: 14, color: palette.textPrimary),
+              ),
               Padding(
                 padding: const EdgeInsets.only(top: 2, bottom: 6),
-                child: Text(subtitle, style: TextStyle(fontSize: 11, height: 1.4, color: palette.textTertiary)),
+                child: Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.4,
+                    color: palette.textTertiary,
+                  ),
+                ),
               ),
             ],
           ),
@@ -490,12 +619,37 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
   }
 
   /// 模式与日期打架时的提示文案；不打架返回 null
+  /// 重复规则用下拉胶囊打开，七项排成一个底部选择。
+  ///
+  /// 原来七颗胶囊平铺在页面上，「每年农历」必被挤到第二行，换行后整块不齐；
+  /// 六组胶囊叠在一起也把「日期 / 分类 / 计数口径」这些真正要看的项压没了。
+  Future<void> _openRepeatSheet() async {
+    final CountdownRepeat? picked = await showAppSheet<CountdownRepeat>(
+      context,
+      title: '多久重复一次',
+      children: <Widget>[
+        for (final CountdownRepeat r in CountdownRepeat.values)
+          SheetRow(
+            key: ValueKey<String>('cd_repeat_${r.name}'),
+            title: r.label,
+            checked: _repeat == r,
+            showChevron: false,
+            onTap: () => Navigator.of(context).pop(r),
+          ),
+      ],
+    );
+    if (picked != null && mounted) setState(() => _repeat = picked);
+  }
+
   ///
   /// 不重复的条目只有一个日期，日期在未来就该是倒计时、已经过去就该是正计时，
   /// 硬凑在一起会算出「还剩 -30 天」这种自相矛盾的数，所以在保存前拦住。
   String? get _modeMismatchNote {
     if (_repeat != CountdownRepeat.none) return null;
-    final int diff = CountdownEngine.dayDiff(CountdownEngine.dateOnly(DateTime.now()), CountdownEngine.dateOnly(_date));
+    final int diff = CountdownEngine.dayDiff(
+      CountdownEngine.dateOnly(DateTime.now()),
+      CountdownEngine.dateOnly(_date),
+    );
     if (_mode == CountdownMode.countdown && diff < 0) {
       return '这天已经过去 ${-diff} 天了，倒计时只能指向今天或之后。'
           '记生日、纪念日可以改成正计时，或改成每年重复。';
@@ -507,15 +661,23 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
     return null;
   }
 
-  int get _modeMismatchDays =>
-      CountdownEngine.dayDiff(CountdownEngine.dateOnly(DateTime.now()), CountdownEngine.dateOnly(_date));
+  int get _modeMismatchDays => CountdownEngine.dayDiff(
+    CountdownEngine.dateOnly(DateTime.now()),
+    CountdownEngine.dateOnly(_date),
+  );
 
   /// 提醒时刻落在今天但已经过去时的提示；不会响就该当场说
   String? get _reminderHint {
     if (!_remindOnDay && !_remindBefore) return null;
     final DateTime now = DateTime.now();
     if (!CountdownEngine.sameDay(_date, now)) return null;
-    final DateTime configured = DateTime(now.year, now.month, now.day, _hour, _minute);
+    final DateTime configured = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      _hour,
+      _minute,
+    );
     if (!configured.isBefore(now)) return null;
     return '今天 ${CountdownEngine.hourMinuteText(_hour, _minute)} 已经过了，今天的提醒排不上，'
         '要等下一次目标日才会响。想今天就收到，把提醒时刻改到现在之后。';
@@ -538,7 +700,10 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
                     '正计时只能记已经过去的日期。想等它到来请改成倒计时。',
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(null), child: const Text('改日期')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(null),
+            child: const Text('改日期'),
+          ),
           if (past)
             TextButton(
               key: const ValueKey<String>('cd_fix_repeat'),
@@ -569,7 +734,10 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
   }
 
   Future<void> _pickTime() async {
-    final TimeOfDay? picked = await showTimePicker(context: context, initialTime: _time);
+    final TimeOfDay? picked = await showTimePicker(
+      context: context,
+      initialTime: _time,
+    );
     if (picked == null) return;
     setState(() {
       _time = picked;
@@ -593,14 +761,22 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
   Future<void> _save() async {
     final String title = _titleCtrl.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('先给条目起个名字'), behavior: SnackBarBehavior.floating));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('先给条目起个名字'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
     final int beforeDays = int.tryParse(_daysCtrl.text.trim()) ?? 3;
     if (_remindBefore && (beforeDays < 0 || beforeDays > 365)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('提前天数写 0–365 之间'), behavior: SnackBarBehavior.floating));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('提前天数写 0–365 之间'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
     if (_repeat == CountdownRepeat.none) {
@@ -611,7 +787,9 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
         final String? choice = await _askModeMismatch(diff);
         if (!mounted) return;
         if (choice == 'mode') {
-          _mode = pastCountdown ? CountdownMode.countUp : CountdownMode.countdown;
+          _mode = pastCountdown
+              ? CountdownMode.countUp
+              : CountdownMode.countdown;
         } else if (choice == 'repeat') {
           _repeat = CountdownRepeat.everyYear;
         } else {
@@ -655,8 +833,11 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
     unawaited(CountdownReminder.sync(_store));
     if (!mounted) return;
     if (_isNew) {
-      Navigator.of(context)
-          .pushReplacement(MaterialPageRoute<void>(builder: (_) => CountdownDetailPage(eventId: saved.id)));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) => CountdownDetailPage(eventId: saved.id),
+        ),
+      );
     } else {
       Navigator.of(context).pop();
     }

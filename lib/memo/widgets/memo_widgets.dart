@@ -256,13 +256,9 @@ class MemoCard extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          if (!todo) ...<Widget>[
-                            Padding(
-                              padding: const EdgeInsets.only(top: 7),
-                              child: MemoKindDot(color: kindColor),
-                            ),
-                            const SizedBox(width: 7),
-                          ],
+                          // 类型圆点已去掉：卡片底部的「待办 · 18:09」「日记 · 22:07」
+                          // 已经把类型说清楚了，标题前再放一颗彩色点只是重复，
+                          // 而且那是全 App 唯一不在暖色板里的颜色（紫 / 金 / 蓝）。
                           Expanded(
                             child: Text(
                               title,

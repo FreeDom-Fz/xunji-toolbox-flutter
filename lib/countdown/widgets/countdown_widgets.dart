@@ -6,7 +6,12 @@ import '../../theme/app_theme.dart';
 
 /// 顶部返回栏：56 高，左返回 + 两行标题 + 右侧动作
 class CountdownTopBar extends StatelessWidget {
-  const CountdownTopBar({super.key, required this.title, this.subtitle, this.actions = const <Widget>[]});
+  const CountdownTopBar({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const <Widget>[],
+  });
 
   final String title;
   final String? subtitle;
@@ -35,7 +40,11 @@ class CountdownTopBar extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
                 ),
                 if (subtitle != null)
                   Text(
@@ -57,7 +66,12 @@ class CountdownTopBar extends StatelessWidget {
 
 /// 圆角卡片：与首页/记账同款描边 + 轻投影
 class CountdownCard extends StatelessWidget {
-  const CountdownCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.color});
+  const CountdownCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+  });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -69,7 +83,13 @@ class CountdownCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x0F111827), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x0F111827),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Container(
         padding: padding,
@@ -85,8 +105,18 @@ class CountdownCard extends StatelessWidget {
 }
 
 /// 选择态 chip（选中：品牌色 12% 底 + 55% 边 + 深色字）
+///
+/// [accent] 只作分类标识，画成文字前的小圆点，不参与选中色。
+/// 早先选中底色跟着分类色走，同一页里「不重复」是品牌色、「生活」是薄荷绿，
+/// 两套「选中」含义打架；现在选中语义统一，分类色退成标识。
 class CountdownChip extends StatelessWidget {
-  const CountdownChip({super.key, required this.label, required this.selected, required this.onTap, this.accent});
+  const CountdownChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.accent,
+  });
 
   final String label;
   final bool selected;
@@ -96,24 +126,37 @@ class CountdownChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final Color tint = accent ?? palette.brandBlue;
+    final Color tint = palette.brandBlue;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? tint.withValues(alpha: 0.12) : palette.surfaceContainer,
+          color: selected
+              ? tint.withValues(alpha: 0.12)
+              : palette.surfaceContainer,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: selected ? tint.withValues(alpha: 0.55) : palette.cardStroke),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-            color: selected ? palette.textPrimary : palette.textSecondary,
+          border: Border.all(
+            color: selected ? tint.withValues(alpha: 0.55) : palette.cardStroke,
           ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (accent != null) ...<Widget>[
+              CountdownCategoryDot(color: accent!, size: 6),
+              const SizedBox(width: 6),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected ? palette.textPrimary : palette.textSecondary,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -139,7 +182,12 @@ class CountdownCategoryDot extends StatelessWidget {
 
 /// 收纳用的下拉胶囊：一行里放「分类」「排序」，点开由页面弹底部选择面板
 class CountdownSelectPill extends StatelessWidget {
-  const CountdownSelectPill({super.key, required this.label, required this.onTap, this.dotColor});
+  const CountdownSelectPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.dotColor,
+  });
 
   final String label;
   final VoidCallback onTap;
@@ -170,10 +218,18 @@ class CountdownSelectPill extends StatelessWidget {
             ],
             Text(
               label,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: palette.textPrimary),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: palette.textPrimary,
+              ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: palette.textTertiary),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: palette.textTertiary,
+            ),
           ],
         ),
       ),
@@ -197,7 +253,11 @@ class CountdownSectionTitle extends StatelessWidget {
         children: <Widget>[
           Text(
             title,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
+            ),
           ),
           const Spacer(),
           ?trailing,
@@ -209,7 +269,12 @@ class CountdownSectionTitle extends StatelessWidget {
 
 /// 一行「标签 — 值」，详情页与编辑页共用
 class CountdownInfoRow extends StatelessWidget {
-  const CountdownInfoRow({super.key, required this.label, required this.value, this.valueColor});
+  const CountdownInfoRow({
+    super.key,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
 
   final String label;
   final String value;
@@ -223,7 +288,10 @@ class CountdownInfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 13, color: palette.textSecondary),
+          ),
           const SizedBox(width: 14),
           Expanded(
             child: Text(
@@ -262,7 +330,11 @@ class CountdownEmpty extends StatelessWidget {
           Text(
             text,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, height: 1.6, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.6,
+              color: palette.textSecondary,
+            ),
           ),
           if (action != null) ...<Widget>[const SizedBox(height: 16), action!],
         ],

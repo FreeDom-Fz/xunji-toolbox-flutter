@@ -13,30 +13,53 @@ void main() {
 
   testWidgets('备份页：范围写全，导出与恢复的入口都能打开，口令校验拦得住', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
-      'mistake_book_v1': jsonEncode(<String, Object?>{'version': 1, 'items': <Object?>[]}),
+      'mistake_book_v1': jsonEncode(<String, Object?>{
+        'version': 1,
+        'items': <Object?>[],
+      }),
     });
-    const MethodChannel transfer = MethodChannel('com.example.studyapp/transfer');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, (
-      MethodCall call,
-    ) async {
-      if (call.method == 'pickDocument') {
-        return <String, String>{'name': 'backup.xbk', 'path': 'backup.xbk'};
-      }
-      return null;
-    });
+    const MethodChannel transfer = MethodChannel(
+      'com.example.studyapp/transfer',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(transfer, (MethodCall call) async {
+          if (call.method == 'pickDocument') {
+            return <String, String>{'name': 'backup.xbk', 'path': 'backup.xbk'};
+          }
+          return null;
+        });
 
     await tester.pumpWidget(const MaterialApp(home: BackupPage()));
     await tester.pumpAndSettle();
 
     expect(find.text('备份与迁移'), findsOneWidget);
     expect(find.text('一份文件装下全部模块'), findsOneWidget);
-    for (final String module in <String>['错题本', '账本', '工时', '专注', '体重训练', '便签', '认知树', '倒计时', '计算器', '密码保险箱']) {
+    for (final String module in <String>[
+      '错题本',
+      '账本',
+      '工时',
+      '专注',
+      '体重训练',
+      '便签',
+      '认知树',
+      '倒计时',
+      '计算器',
+      '密码保险箱',
+    ]) {
       expect(find.text(module), findsWidgets, reason: '缺少模块 $module');
     }
     final Finder scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('本机备份'), 200, scrollable: scrollable);
+    await tester.scrollUntilVisible(
+      find.text('本机备份'),
+      200,
+      scrollable: scrollable,
+    );
     expect(find.text('本机备份'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('还没有本机备份'), 200, scrollable: scrollable);
+    await tester.scrollUntilVisible(
+      find.text('还没有本机备份'),
+      200,
+      scrollable: scrollable,
+    );
     expect(find.text('还没有本机备份'), findsOneWidget);
     await tester.ensureVisible(find.text('保留设置').first);
     await tester.pumpAndSettle();
@@ -45,14 +68,35 @@ void main() {
     expect(find.text('手动备份保留份数'), findsOneWidget);
     expect(find.text('恢复前快照保留份数'), findsOneWidget);
     expect(find.text('本机备份总容量上限'), findsOneWidget);
-    for (final String option in <String>['3 份', '5 份', '8 份', '10 份', '2 份', '50 MB', '100 MB', '200 MB', '500 MB']) {
+    for (final String option in <String>[
+      '3 份',
+      '5 份',
+      '8 份',
+      '10 份',
+      '2 份',
+      '50 MB',
+      '100 MB',
+      '200 MB',
+      '500 MB',
+    ]) {
       expect(find.text(option), findsWidgets, reason: '保留设置缺少档位 $option');
     }
     Navigator.pop(tester.element(find.text('手动备份保留份数')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('没有口令就没有数据'), 200, scrollable: scrollable);
+    await tester.scrollUntilVisible(
+      find.textContaining('没有口令就没有数据'),
+      200,
+      scrollable: scrollable,
+    );
     expect(find.textContaining('没有口令就没有数据'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('导出加密备份'), -200, scrollable: scrollable);
+    await tester.scrollUntilVisible(
+      find.text('导出加密备份'),
+      -200,
+      scrollable: scrollable,
+    );
+    // 备份页加了「单模块明文导出」一段，滚动量变了，点之前先把它拉到完全可见
+    await tester.ensureVisible(find.text('导出加密备份'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('导出加密备份'));
     await tester.pumpAndSettle();
@@ -88,7 +132,8 @@ void main() {
     expect(find.text('输入备份口令'), findsNothing);
     expect(find.text('备份与迁移'), findsOneWidget);
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(transfer, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(transfer, null);
   });
 
   testWidgets('恢复预览：十二个范围默认全选，能全不选，空选不能提交', (WidgetTester tester) async {
@@ -137,7 +182,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('全选'), findsOneWidget);
     expect(find.text('恢复选中 0 块'), findsOneWidget);
-    final FilledButton emptyButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, '恢复选中 0 块'));
+    final FilledButton emptyButton = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, '恢复选中 0 块'),
+    );
     expect(emptyButton.onPressed, isNull);
 
     await tester.tap(find.text('全选'));
@@ -182,7 +229,8 @@ void main() {
                   onPressed: () => showRestoreScopeDialog(
                     context: context,
                     snapshot: snapshot,
-                    metaText: '备份创建于 2026-11-14 10:30 · 格式 v1 → v2 · 2.0 KB · 0 张图片',
+                    metaText:
+                        '备份创建于 2026-11-14 10:30 · 格式 v1 → v2 · 2.0 KB · 0 张图片',
                   ),
                   child: const Text('打开旧格式预览'),
                 ),

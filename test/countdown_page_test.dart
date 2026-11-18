@@ -25,9 +25,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('新建条目'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const ValueKey<String>('cd_field_title')), '妈妈的生日');
+    await tester.enterText(
+      find.byKey(const ValueKey<String>('cd_field_title')),
+      '妈妈的生日',
+    );
+    // 重复改成下拉胶囊，先点开再在底部选择里选「每年」
+    await tester.tap(find.byKey(const ValueKey<String>('cd_repeat_open')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('cd_repeat_everyYear')));
-    await tester.pump();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey<String>('cd_save')));
     await tester.pumpAndSettle();
 
@@ -45,10 +51,20 @@ void main() {
     final CountdownStore store = CountdownStore.instance;
     await store.load();
     await store.upsert(
-      CountdownEvent(id: 'a', title: '交房租', target: DateTime.now().add(const Duration(days: 5)), categoryId: 'work'),
+      CountdownEvent(
+        id: 'a',
+        title: '交房租',
+        target: DateTime.now().add(const Duration(days: 5)),
+        categoryId: 'work',
+      ),
     );
     await store.upsert(
-      CountdownEvent(id: 'b', title: '生日', target: DateTime.now().add(const Duration(days: 9)), categoryId: 'birthday'),
+      CountdownEvent(
+        id: 'b',
+        title: '生日',
+        target: DateTime.now().add(const Duration(days: 9)),
+        categoryId: 'birthday',
+      ),
     );
     await tester.pumpWidget(const MaterialApp(home: CountdownPage()));
     await tester.pumpAndSettle();
@@ -66,8 +82,16 @@ void main() {
   testWidgets('详情页切换周 / 月 / 年单位', (WidgetTester tester) async {
     final CountdownStore store = CountdownStore.instance;
     await store.load();
-    await store.upsert(CountdownEvent(id: 'a', title: '考试', target: DateTime.now().add(const Duration(days: 30))));
-    await tester.pumpWidget(const MaterialApp(home: CountdownDetailPage(eventId: 'a')));
+    await store.upsert(
+      CountdownEvent(
+        id: 'a',
+        title: '考试',
+        target: DateTime.now().add(const Duration(days: 30)),
+      ),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: CountdownDetailPage(eventId: 'a')),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('还剩'), findsWidgets);
 
@@ -90,7 +114,13 @@ void main() {
     final CountdownStore store = CountdownStore.instance;
     await store.load();
     final DateTime past = DateTime.now().subtract(const Duration(days: 31));
-    await store.upsert(CountdownEvent(id: 'birth', title: '我的生日', target: DateTime(past.year, past.month, past.day)));
+    await store.upsert(
+      CountdownEvent(
+        id: 'birth',
+        title: '我的生日',
+        target: DateTime(past.year, past.month, past.day),
+      ),
+    );
     await tester.pumpWidget(const MaterialApp(home: CountdownPage()));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey<String>('cd_card_birth')), findsOneWidget);
@@ -122,7 +152,9 @@ void main() {
         remindMinute: 0,
       ),
     );
-    await tester.pumpWidget(const MaterialApp(home: CountdownDetailPage(eventId: 'd')));
+    await tester.pumpWidget(
+      const MaterialApp(home: CountdownDetailPage(eventId: 'd')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('下一次提醒'), findsOneWidget);
     expect(find.textContaining('今天不会再响'), findsWidgets);

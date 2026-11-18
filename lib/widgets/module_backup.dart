@@ -15,7 +15,11 @@ class ModuleBackup {
   static const String appTag = '寻烬工具箱';
 
   /// 把 store 的 `backupJson()` 包成带抬头的外层文件
-  static String encode({required String kind, required String label, required String moduleJson}) {
+  static String encode({
+    required String kind,
+    required String label,
+    required String moduleJson,
+  }) {
     final Object? data = jsonDecode(moduleJson);
     return const JsonEncoder.withIndent('  ').convert(<String, Object?>{
       'app': appTag,
@@ -28,7 +32,11 @@ class ModuleBackup {
   }
 
   /// 从文件文本里取出本模块能吃的 JSON；不匹配时抛 [FormatException]
-  static String decode({required String kind, required String label, required String raw}) {
+  static String decode({
+    required String kind,
+    required String label,
+    required String raw,
+  }) {
     final Object? decoded = jsonDecode(raw);
     if (decoded is! Map) {
       throw const FormatException('不是一个 JSON 对象');
@@ -66,7 +74,11 @@ class ModuleBackup {
   }
 
   /// 落到缓存目录并拉起系统分享面板；失败返回 null
-  static Future<String?> share({required String kind, required String label, required String moduleJson}) {
+  static Future<String?> share({
+    required String kind,
+    required String label,
+    required String moduleJson,
+  }) {
     final String name = '寻烬-$label备份-${_stamp()}.json';
     return TransferService.shareTreeJson(
       json: encode(kind: kind, label: label, moduleJson: moduleJson),
@@ -123,7 +135,11 @@ Future<void> showModuleBackupSheet({
   if (!context.mounted) return;
 
   if (action == 'export') {
-    final String? path = await ModuleBackup.share(kind: kind, label: label, moduleJson: backupJson());
+    final String? path = await ModuleBackup.share(
+      kind: kind,
+      label: label,
+      moduleJson: backupJson(),
+    );
     if (!context.mounted) return;
     _toast(context, path == null ? '备份失败，看看系统分享面板是否被拦' : '备份文件已生成，选个应用保存');
     return;
@@ -158,8 +174,14 @@ Future<void> showModuleBackupSheet({
         '建议先把当前数据导出一份再恢复。',
       ),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('先不动')),
-        TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('替换')),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('先不动'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('替换'),
+        ),
       ],
     ),
   );
@@ -175,8 +197,9 @@ Future<void> showModuleBackupSheet({
 }
 
 void _toast(BuildContext context, String text) {
-  ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1800)));
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(text), duration: const Duration(milliseconds: 1800)),
+  );
 }
 
 class _BackupHint extends StatelessWidget {
@@ -189,27 +212,21 @@ class _BackupHint extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-      child: Text(text, style: TextStyle(fontSize: 12, height: 1.5, color: palette.textTertiary)),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.5,
+          color: palette.textTertiary,
+        ),
+      ),
     );
   }
 }
 
-/// 顶栏上那个「备份」按钮：三个模块共用同一个图标与提示
-class ModuleBackupButton extends StatelessWidget {
-  const ModuleBackupButton({super.key, required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return IconButton(
-      key: const ValueKey<String>('module_backup'),
-      onPressed: onPressed,
-      tooltip: '数据备份',
-      icon: Icon(Icons.inventory_2_outlined, size: 20, color: palette.textSecondary),
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      padding: EdgeInsets.zero,
-    );
-  }
-}
+/// 顶栏上的「备份」按钮曾在这里，2026-11 下线。
+///
+/// 三个模块的顶栏各挂一个「数据备份」，是换手机才用一次的动作却占着最显眼的
+/// 位置，还和「我的 → 备份与迁移」里的全量备份语义重叠。现在单模块导出统一
+/// 收进备份页的「单模块明文导出」，模块页顶栏只留高频动作。
+/// 导出与恢复逻辑仍在 [showModuleBackupSheet]，能力没有减少。

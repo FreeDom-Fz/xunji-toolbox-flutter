@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
 import '../data/tree_repository.dart';
 import '../fit/data/fit_store.dart';
@@ -14,6 +15,7 @@ import '../tax/data/tax_store.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 import '../vault/data/vault_store.dart';
+import '../widgets/module_backup.dart';
 import '../work/data/work_store.dart';
 import 'backup_crypto.dart';
 import 'backup_service.dart';
@@ -67,7 +69,10 @@ class _BackupPageState extends State<BackupPage> {
       appBar: AppBar(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text('备份与迁移', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+        title: const Text(
+          '备份与迁移',
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+        ),
       ),
       body: Stack(
         children: <Widget>[
@@ -84,7 +89,14 @@ class _BackupPageState extends State<BackupPage> {
               const SizedBox(height: 8),
               _actionCard(scheme),
               const SizedBox(height: 16),
-              _section('本机备份', '手动备份留最近 ${_retention.manualKeep} 份，恢复前快照留最近 ${_retention.autoKeep} 份'),
+              _section('单模块明文导出', '只要一个模块的 JSON，可单独查看或搬到别的设备'),
+              const SizedBox(height: 8),
+              _moduleExportCard(scheme),
+              const SizedBox(height: 16),
+              _section(
+                '本机备份',
+                '手动备份留最近 ${_retention.manualKeep} 份，恢复前快照留最近 ${_retention.autoKeep} 份',
+              ),
               const SizedBox(height: 8),
               _localBackupsCard(scheme),
               const SizedBox(height: 16),
@@ -96,7 +108,10 @@ class _BackupPageState extends State<BackupPage> {
                 child: Text(
                   '备份文件后缀 .xbk，只在你自己选的位置保存；App 不上传。',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ],
@@ -105,10 +120,16 @@ class _BackupPageState extends State<BackupPage> {
             Positioned.fill(
               child: Stack(
                 children: <Widget>[
-                  const ModalBarrier(dismissible: false, color: Color(0x33000000)),
+                  const ModalBarrier(
+                    dismissible: false,
+                    color: Color(0x33000000),
+                  ),
                   Center(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 22,
+                        vertical: 18,
+                      ),
                       decoration: BoxDecoration(
                         color: scheme.surface,
                         borderRadius: BorderRadius.circular(16),
@@ -129,37 +150,54 @@ class _BackupPageState extends State<BackupPage> {
                               SizedBox(
                                 width: 18,
                                 height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: scheme.primary),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: scheme.primary,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Text(
                                 _busyLabel.isEmpty
                                     ? '正在处理，先别离开这一页'
                                     : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
-                                style: TextStyle(fontSize: 12.5, color: scheme.onSurface),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: scheme.onSurface,
+                                ),
                               ),
                             ],
                           ),
                           if (_busyStage.isNotEmpty) ...<Widget>[
                             const SizedBox(height: 8),
                             Text(
-                              _busyDone != null && _busyTotal != null && _busyTotal! > 0
+                              _busyDone != null &&
+                                      _busyTotal != null &&
+                                      _busyTotal! > 0
                                   ? '$_busyStage $_busyDone/$_busyTotal'
                                   : _busyStage,
-                              style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ],
-                          if (_busyDone != null && _busyTotal != null && _busyTotal! > 0) ...<Widget>[
+                          if (_busyDone != null &&
+                              _busyTotal != null &&
+                              _busyTotal! > 0) ...<Widget>[
                             const SizedBox(height: 6),
                             SizedBox(
                               width: 190,
                               child: ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
                                 child: LinearProgressIndicator(
-                                  value: (_busyDone! / _busyTotal!).clamp(0.0, 1.0).toDouble(),
+                                  value: (_busyDone! / _busyTotal!)
+                                      .clamp(0.0, 1.0)
+                                      .toDouble(),
                                   minHeight: 3,
                                   color: scheme.primary,
-                                  backgroundColor: scheme.primary.withValues(alpha: 0.18),
+                                  backgroundColor: scheme.primary.withValues(
+                                    alpha: 0.18,
+                                  ),
                                 ),
                               ),
                             ),
@@ -183,7 +221,10 @@ class _BackupPageState extends State<BackupPage> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[scheme.primary.withValues(alpha: 0.16), scheme.primary.withValues(alpha: 0.05)],
+          colors: <Color>[
+            scheme.primary.withValues(alpha: 0.16),
+            scheme.primary.withValues(alpha: 0.05),
+          ],
         ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
@@ -194,7 +235,10 @@ class _BackupPageState extends State<BackupPage> {
           Container(
             width: 38,
             height: 38,
-            decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.16), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.16),
+              shape: BoxShape.circle,
+            ),
             child: Icon(Icons.shield_outlined, size: 20, color: scheme.primary),
           ),
           const SizedBox(width: 12),
@@ -204,12 +248,20 @@ class _BackupPageState extends State<BackupPage> {
               children: <Widget>[
                 Text(
                   '一份文件装下全部模块',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: scheme.onSurface),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   '加密、离线、可校验；备份不会上传到任何服务器，口令也不会写进文件。',
-                  style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -223,9 +275,18 @@ class _BackupPageState extends State<BackupPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+        Text(
+          title,
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+        ),
         const SizedBox(height: 2),
-        Text(subtitle, style: TextStyle(fontSize: 10.5, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          subtitle,
+          style: TextStyle(
+            fontSize: 10.5,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }
@@ -254,11 +315,16 @@ class _BackupPageState extends State<BackupPage> {
               SizedBox(
                 width: width,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 9,
+                  ),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainer,
                     borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: scheme.outline.withValues(alpha: 0.5)),
+                    border: Border.all(
+                      color: scheme.outline.withValues(alpha: 0.5),
+                    ),
                   ),
                   child: Row(
                     children: <Widget>[
@@ -269,7 +335,10 @@ class _BackupPageState extends State<BackupPage> {
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: scheme.onSurface),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: scheme.onSurface,
+                          ),
                         ),
                       ),
                     ],
@@ -298,7 +367,9 @@ class _BackupPageState extends State<BackupPage> {
               onPressed: _busy ? null : _startExport,
               icon: const Icon(Icons.lock_outline_rounded, size: 18),
               label: const Text('导出加密备份'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -308,17 +379,162 @@ class _BackupPageState extends State<BackupPage> {
               onPressed: _busy ? null : _pickAndRestore,
               icon: const Icon(Icons.restore_rounded, size: 18),
               label: const Text('从备份恢复'),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+              ),
             ),
           ),
           const SizedBox(height: 8),
           Text(
             '恢复按勾选覆盖，不是合并；未勾选的模块保持本机现状，覆盖前会自动留一份当前数据的快照。',
-            style: TextStyle(fontSize: 10.5, height: 1.45, color: scheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
     );
+  }
+
+  /// 单模块明文导出。
+  ///
+  /// 这四个模块原先各自在顶栏挂一个「数据备份」按钮：换手机才用一次的
+  /// 动作占着最显眼的位置，还和这里的全量备份语义重叠。现在统一收进来，
+  /// 模块页顶栏只留高频动作。组件仍是 [showModuleBackupSheet]，导出与
+  /// 单模块恢复都保留，能力不减。
+  Widget _moduleExportCard(ColorScheme scheme) {
+    const List<(IconData, String, String, String)> rows =
+        <(IconData, String, String, String)>[
+          (
+            Icons.check_circle_outline_rounded,
+            '打卡',
+            'checkin',
+            '习惯、连续天数与本月的打点',
+          ),
+          (Icons.schedule_outlined, '工时与工资', 'work', '班次、时薪与发薪日设置'),
+          (Icons.timer_outlined, '学习专注', 'focus', '每轮时长、科目与完成记录'),
+          (Icons.fitness_center_outlined, '体重与训练', 'fit', '称重记录与训练组数'),
+        ];
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outline.withValues(alpha: 0.7)),
+      ),
+      child: Column(
+        children: <Widget>[
+          for (int i = 0; i < rows.length; i++) ...<Widget>[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 0.6,
+                color: scheme.outline.withValues(alpha: 0.45),
+              ),
+            _moduleExportRow(scheme, rows[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _moduleExportRow(
+    ColorScheme scheme,
+    (IconData, String, String, String) row,
+  ) {
+    final (IconData icon, String label, String kind, String hint) = row;
+    return InkWell(
+      onTap: _busy ? null : () => _openModuleBackup(kind),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 18, color: scheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    hint,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openModuleBackup(String kind) async {
+    switch (kind) {
+      case 'checkin':
+        await showModuleBackupSheet(
+          context: context,
+          kind: 'checkin',
+          label: '打卡',
+          backupJson: CheckInStore.instance.backupJson,
+          summary: () => CheckInStore.instance.summary,
+          restore: CheckInStore.instance.restoreFromJson,
+        );
+      case 'work':
+        await showModuleBackupSheet(
+          context: context,
+          kind: 'work',
+          label: '工时与工资',
+          backupJson: WorkStore.instance.backupJson,
+          summary: () {
+            final int total = WorkStore.instance.shifts.length;
+            return total == 0 ? '还没有班次' : '$total 个班次';
+          },
+          restore: WorkStore.instance.restoreFromJson,
+        );
+      case 'focus':
+        await showModuleBackupSheet(
+          context: context,
+          kind: 'focus',
+          label: '学习专注',
+          backupJson: FocusStore.instance.backupJson,
+          summary: () {
+            final int total = FocusStore.instance.sessions.length;
+            return total == 0 ? '还没有专注记录' : '$total 条专注记录';
+          },
+          restore: FocusStore.instance.restoreFromJson,
+        );
+      case 'fit':
+        await showModuleBackupSheet(
+          context: context,
+          kind: 'fit',
+          label: '体重与训练',
+          backupJson: FitStore.instance.backupJson,
+          summary: () {
+            final int weights = FitStore.instance.weights.length;
+            final int workouts = FitStore.instance.workouts.length;
+            if (weights == 0 && workouts == 0) return '还没有记录';
+            return '$weights 条称重 · $workouts 条训练';
+          },
+          restore: FitStore.instance.restoreFromJson,
+        );
+    }
   }
 
   Widget _localBackupsCard(ColorScheme scheme) {
@@ -335,12 +551,20 @@ class _BackupPageState extends State<BackupPage> {
           children: <Widget>[
             Text(
               '还没有本机备份',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
             ),
             const SizedBox(height: 4),
             Text(
               '每次导出成功后会自动留一份加密包；覆盖恢复前也会自动留一份当前数据的快照。',
-              style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.5,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 4),
             TextButton.icon(
@@ -359,7 +583,10 @@ class _BackupPageState extends State<BackupPage> {
       );
     }
 
-    final int totalBytes = _stored.fold<int>(0, (int sum, StoredBackup item) => sum + item.bytes);
+    final int totalBytes = _stored.fold<int>(
+      0,
+      (int sum, StoredBackup item) => sum + item.bytes,
+    );
     final bool overLimit = totalBytes > _retention.totalLimitBytes;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -380,12 +607,22 @@ class _BackupPageState extends State<BackupPage> {
                     Expanded(
                       child: Text(
                         '共 ${_stored.length} 份 · ${_sizeText(totalBytes)} / 上限 ${_retention.totalLimitMb} MB',
-                        style: TextStyle(fontSize: 11.5, color: overLimit ? scheme.error : scheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: overLimit
+                              ? scheme.error
+                              : scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                     Text(
                       overLimit ? '已超过上限' : '点一行管理',
-                      style: TextStyle(fontSize: 10.5, color: overLimit ? scheme.error : scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: overLimit
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -395,11 +632,19 @@ class _BackupPageState extends State<BackupPage> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
                     '总容量已超过上限；锁定项不会被自动清理。要腾空间，先删一份或调高上限。',
-                    style: TextStyle(fontSize: 10.5, height: 1.45, color: scheme.error),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.45,
+                      color: scheme.error,
+                    ),
                   ),
                 ),
               for (var i = 0; i < _stored.length; i++) ...<Widget>[
-                if (i > 0) Container(height: 1, color: scheme.outline.withValues(alpha: 0.5)),
+                if (i > 0)
+                  Container(
+                    height: 1,
+                    color: scheme.outline.withValues(alpha: 0.5),
+                  ),
                 _storedRow(scheme, _stored[i]),
               ],
             ],
@@ -437,7 +682,10 @@ class _BackupPageState extends State<BackupPage> {
           ),
         ),
         const SizedBox(height: 6),
-        Text('本机备份随卸载清掉；重要备份仍要另存到手机下载目录。', style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant)),
+        Text(
+          '本机备份随卸载清掉；重要备份仍要另存到手机下载目录。',
+          style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+        ),
       ],
     );
   }
@@ -452,7 +700,11 @@ class _BackupPageState extends State<BackupPage> {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: <Widget>[
-              Icon(item.auto ? Icons.history_rounded : Icons.inventory_2_outlined, size: 19, color: scheme.primary),
+              Icon(
+                item.auto ? Icons.history_rounded : Icons.inventory_2_outlined,
+                size: 19,
+                color: scheme.primary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -462,28 +714,50 @@ class _BackupPageState extends State<BackupPage> {
                       children: <Widget>[
                         Text(
                           item.kindLabel,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
                         ),
                         if (item.auto) ...<Widget>[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.primary.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text('自动', style: TextStyle(fontSize: 9.5, color: scheme.primary)),
+                            child: Text(
+                              '自动',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: scheme.primary,
+                              ),
+                            ),
                           ),
                         ],
                         if (item.locked) ...<Widget>[
                           const SizedBox(width: 6),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
                             decoration: BoxDecoration(
                               color: scheme.tertiary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text('已锁定', style: TextStyle(fontSize: 9.5, color: scheme.tertiary)),
+                            child: Text(
+                              '已锁定',
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                color: scheme.tertiary,
+                              ),
+                            ),
                           ),
                         ],
                       ],
@@ -491,12 +765,19 @@ class _BackupPageState extends State<BackupPage> {
                     const SizedBox(height: 3),
                     Text(
                       '${_stamp(item.createdAt)} · ${_sizeText(item.bytes)}',
-                      style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
             ],
           ),
         ),
@@ -506,9 +787,21 @@ class _BackupPageState extends State<BackupPage> {
 
   Widget _rulesCard(ColorScheme scheme) {
     const List<(IconData, String, String)> rules = <(IconData, String, String)>[
-      (Icons.visibility_off_outlined, '没有口令就没有数据', '口令只用来派生密钥，不写进备份，也不上传；忘记后没有找回入口。'),
-      (Icons.warning_amber_rounded, '只替换勾选的模块', '勾选的模块整体换成备份里的那一份，未勾选的保持本机现状；覆盖前会自动留一份当前数据的快照。'),
-      (Icons.photo_library_outlined, '图片跟着走', '便签插图与错题图都在包里；恢复到新手机后路径会自动改到当前目录。'),
+      (
+        Icons.visibility_off_outlined,
+        '没有口令就没有数据',
+        '口令只用来派生密钥，不写进备份，也不上传；忘记后没有找回入口。',
+      ),
+      (
+        Icons.warning_amber_rounded,
+        '只替换勾选的模块',
+        '勾选的模块整体换成备份里的那一份，未勾选的保持本机现状；覆盖前会自动留一份当前数据的快照。',
+      ),
+      (
+        Icons.photo_library_outlined,
+        '图片跟着走',
+        '便签插图与错题图都在包里；恢复到新手机后路径会自动改到当前目录。',
+      ),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
@@ -520,7 +813,11 @@ class _BackupPageState extends State<BackupPage> {
       child: Column(
         children: <Widget>[
           for (var i = 0; i < rules.length; i++) ...<Widget>[
-            if (i > 0) Container(height: 1, color: scheme.outline.withValues(alpha: 0.5)),
+            if (i > 0)
+              Container(
+                height: 1,
+                color: scheme.outline.withValues(alpha: 0.5),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 11),
               child: Row(
@@ -534,12 +831,20 @@ class _BackupPageState extends State<BackupPage> {
                       children: <Widget>[
                         Text(
                           rules[i].$2,
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
                         ),
                         const SizedBox(height: 3),
                         Text(
                           rules[i].$3,
-                          style: TextStyle(fontSize: 10.5, height: 1.5, color: scheme.onSurfaceVariant),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            height: 1.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -607,7 +912,8 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  void _onSnapshotProgress(BackupProgress progress) => _onBackupProgress(progress, prefix: '保存恢复前快照');
+  void _onSnapshotProgress(BackupProgress progress) =>
+      _onBackupProgress(progress, prefix: '保存恢复前快照');
 
   void _onBackupProgress(BackupProgress progress, {String? prefix}) {
     if (!mounted || !_busy) return;
@@ -652,14 +958,21 @@ class _BackupPageState extends State<BackupPage> {
       builder: (BuildContext context) => AlertDialog(
         title: Text(title),
         content: Text(message, style: const TextStyle(height: 1.5)),
-        actions: <Widget>[TextButton(onPressed: () => Navigator.pop(context), child: const Text('知道了'))],
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('知道了'),
+          ),
+        ],
       ),
     );
   }
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
   }
 
   String _errorText(Object error) {
@@ -678,7 +991,8 @@ class _BackupPageState extends State<BackupPage> {
     String firstText = '';
     String secondText = '';
     String? error;
-    final (String, _ExportAction)? result = await showModalBottomSheet<(String, _ExportAction)>(
+    final (String, _ExportAction)?
+    result = await showModalBottomSheet<(String, _ExportAction)>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -702,14 +1016,20 @@ class _BackupPageState extends State<BackupPage> {
             return _SheetShell(
               title: '设置备份口令',
               child: Padding(
-                padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
                       '这个口令只用来加密这份备份。忘记口令，任何人也解不开，App 里没有找回入口。',
-                      style: TextStyle(fontSize: 11.5, height: 1.55, color: Theme.of(context).colorScheme.error),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.55,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -738,11 +1058,21 @@ class _BackupPageState extends State<BackupPage> {
                         secondText = value;
                         if (error != null) setSheetState(() => error = null);
                       },
-                      decoration: const InputDecoration(labelText: '再输一次', border: OutlineInputBorder(), isDense: true),
+                      decoration: const InputDecoration(
+                        labelText: '再输一次',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
                     ),
                     if (error != null) ...<Widget>[
                       const SizedBox(height: 8),
-                      Text(error!, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.error)),
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 14),
                     Row(
@@ -755,7 +1085,10 @@ class _BackupPageState extends State<BackupPage> {
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: FilledButton(onPressed: () => submit(_ExportAction.share), child: const Text('生成并分享')),
+                          child: FilledButton(
+                            onPressed: () => submit(_ExportAction.share),
+                            child: const Text('生成并分享'),
+                          ),
                         ),
                       ],
                     ),
@@ -775,7 +1108,10 @@ class _BackupPageState extends State<BackupPage> {
     BackupExportResult? result;
     bool shared = false;
     final bool ok = await _runBusy('导出', () async {
-      result = await BackupService.export(password: password, onProgress: _onBackupProgress);
+      result = await BackupService.export(
+        password: password,
+        onProgress: _onBackupProgress,
+      );
       if (action == _ExportAction.share) {
         shared = await TransferService.shareFile(
           path: result!.path,
@@ -789,7 +1125,10 @@ class _BackupPageState extends State<BackupPage> {
     await _showExportResult(result!, shared: shared);
   }
 
-  Future<void> _showExportResult(BackupExportResult result, {required bool shared}) async {
+  Future<void> _showExportResult(
+    BackupExportResult result, {
+    required bool shared,
+  }) async {
     final _ExportAction? action = await showDialog<_ExportAction>(
       context: context,
       builder: (BuildContext context) {
@@ -803,7 +1142,10 @@ class _BackupPageState extends State<BackupPage> {
               children: <Widget>[
                 Text(
                   '${_stamp(result.createdAt)} · ${_sizeText(result.bytes)} · ${result.imageCount} 张图片',
-                  style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 _countsSummary(scheme, result.counts),
@@ -811,25 +1153,48 @@ class _BackupPageState extends State<BackupPage> {
                 if (result.stored != null)
                   Text(
                     '本机已留一份：${result.stored!.name}',
-                    style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   )
                 else
                   Text(
                     '本机留档没成功。这个文件只在缓存里，系统清缓存后可能消失。',
-                    style: TextStyle(fontSize: 11, height: 1.5, color: scheme.error),
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.5,
+                      color: scheme.error,
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  shared ? '已经拉起分享面板；也可以再保存一份到下载目录。' : '缓存里的文件会被系统清掉；要长期保存，另存到下载目录。',
-                  style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurfaceVariant),
+                  shared
+                      ? '已经拉起分享面板；也可以再保存一份到下载目录。'
+                      : '缓存里的文件会被系统清掉；要长期保存，另存到下载目录。',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
           ),
           actions: <Widget>[
-            TextButton(onPressed: () => Navigator.pop(context, _ExportAction.none), child: const Text('关闭')),
-            TextButton(onPressed: () => Navigator.pop(context, _ExportAction.save), child: const Text('保存到下载目录')),
-            FilledButton(onPressed: () => Navigator.pop(context, _ExportAction.share), child: const Text('分享')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, _ExportAction.none),
+              child: const Text('关闭'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, _ExportAction.save),
+              child: const Text('保存到下载目录'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _ExportAction.share),
+              child: const Text('分享'),
+            ),
           ],
         );
       },
@@ -838,7 +1203,11 @@ class _BackupPageState extends State<BackupPage> {
     if (action == _ExportAction.save) {
       await _saveExportToDownloads(result);
     } else if (action == _ExportAction.share) {
-      await _sharePath(result.path, result.stored?.name ?? _fileNameOf(result.path), '备份');
+      await _sharePath(
+        result.path,
+        result.stored?.name ?? _fileNameOf(result.path),
+        '备份',
+      );
     }
   }
 
@@ -860,7 +1229,9 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Future<void> _pickAndRestore() async {
-    final Map<String, String>? picked = await TransferService.pickDocument(anyFile: true);
+    final Map<String, String>? picked = await TransferService.pickDocument(
+      anyFile: true,
+    );
     if (!mounted || picked == null) return;
     final String path = picked['path'] ?? '';
     if (path.isEmpty) {
@@ -876,19 +1247,33 @@ class _BackupPageState extends State<BackupPage> {
 
     BackupSnapshot? snapshot;
     final bool opened = await _runBusy('解锁备份', () async {
-      snapshot = await BackupService.open(path: path, password: password, onProgress: _onBackupProgress);
+      snapshot = await BackupService.open(
+        path: path,
+        password: password,
+        onProgress: _onBackupProgress,
+      );
     });
     if (!mounted || !opened || snapshot == null) return;
 
-    final Set<String>? selected = await _showRestorePreview(snapshot!, label: label);
+    final Set<String>? selected = await _showRestorePreview(
+      snapshot!,
+      label: label,
+    );
     if (!mounted || selected == null || selected.isEmpty) return;
 
     BackupRestoreResult? restored;
     StoredBackup? saved;
     final bool done = await _runBusy('恢复备份', () async {
       // 先留全量快照再写回；快照写失败就中止，避免恢复后没有退路。
-      saved = await BackupService.snapshotBeforeRestore(password: password, onProgress: _onSnapshotProgress);
-      restored = await BackupService.restore(snapshot!, moduleIds: selected, onProgress: _onBackupProgress);
+      saved = await BackupService.snapshotBeforeRestore(
+        password: password,
+        onProgress: _onSnapshotProgress,
+      );
+      restored = await BackupService.restore(
+        snapshot!,
+        moduleIds: selected,
+        onProgress: _onBackupProgress,
+      );
       await _reloadStores();
       try {
         await BackupStore.prune();
@@ -922,7 +1307,9 @@ class _BackupPageState extends State<BackupPage> {
             return _SheetShell(
               title: '输入备份口令',
               child: Padding(
-                padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -932,13 +1319,19 @@ class _BackupPageState extends State<BackupPage> {
                         '文件：$label',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 8),
                     ],
                     Text(
                       '先解密并预览，确认以后才会覆盖当前数据。',
-                      style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     TextField(
@@ -951,21 +1344,37 @@ class _BackupPageState extends State<BackupPage> {
                         if (error != null) setSheetState(() => error = null);
                       },
                       onSubmitted: (_) => submit(),
-                      decoration: const InputDecoration(labelText: '备份口令', border: OutlineInputBorder(), isDense: true),
+                      decoration: const InputDecoration(
+                        labelText: '备份口令',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
                     ),
                     if (error != null) ...<Widget>[
                       const SizedBox(height: 8),
-                      Text(error!, style: TextStyle(fontSize: 11.5, color: Theme.of(context).colorScheme.error)),
+                      Text(
+                        error!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
                     ],
                     const SizedBox(height: 14),
                     Row(
                       children: <Widget>[
                         Expanded(
-                          child: TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('取消')),
+                          child: TextButton(
+                            onPressed: () => Navigator.pop(sheetContext),
+                            child: const Text('取消'),
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: FilledButton(onPressed: submit, child: const Text('解锁并预览')),
+                          child: FilledButton(
+                            onPressed: submit,
+                            child: const Text('解锁并预览'),
+                          ),
                         ),
                       ],
                     ),
@@ -981,7 +1390,10 @@ class _BackupPageState extends State<BackupPage> {
     return result;
   }
 
-  Future<Set<String>?> _showRestorePreview(BackupSnapshot snapshot, {String? label}) {
+  Future<Set<String>?> _showRestorePreview(
+    BackupSnapshot snapshot, {
+    String? label,
+  }) {
     return showRestoreScopeDialog(
       context: context,
       snapshot: snapshot,
@@ -992,7 +1404,10 @@ class _BackupPageState extends State<BackupPage> {
     );
   }
 
-  Future<void> _showRestoreDone(BackupRestoreResult result, StoredBackup? saved) {
+  Future<void> _showRestoreDone(
+    BackupRestoreResult result,
+    StoredBackup? saved,
+  ) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return showDialog<void>(
       context: context,
@@ -1005,7 +1420,10 @@ class _BackupPageState extends State<BackupPage> {
             children: <Widget>[
               Text(
                 '已按勾选恢复 ${result.modules.length} 项内容、${result.imageCount} 张图片；未勾选的模块保持原样。',
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               if (result.counts.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 8),
@@ -1015,14 +1433,30 @@ class _BackupPageState extends State<BackupPage> {
               if (saved != null)
                 Text(
                   '恢复前快照已保存：${saved.name}',
-                  style: TextStyle(fontSize: 11, height: 1.5, color: scheme.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 )
               else
-                Text('恢复前快照没保存成功，但恢复已经完成。', style: TextStyle(fontSize: 11, height: 1.5, color: scheme.error)),
+                Text(
+                  '恢复前快照没保存成功，但恢复已经完成。',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.5,
+                    color: scheme.error,
+                  ),
+                ),
             ],
           ),
         ),
-        actions: <Widget>[FilledButton(onPressed: () => Navigator.pop(context), child: const Text('完成'))],
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('完成'),
+          ),
+        ],
       ),
     );
   }
@@ -1063,22 +1497,32 @@ class _BackupPageState extends State<BackupPage> {
             children: <Widget>[
               Text(
                 '${_stamp(item.createdAt)} · ${_sizeText(item.bytes)}',
-                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 item.name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
-                item.locked ? '已锁定：不参与份数与容量清理，但仍可手动删除。' : '未锁定：份数或容量超限时，最旧的一份会先被清理。',
+                item.locked
+                    ? '已锁定：不参与份数与容量清理，但仍可手动删除。'
+                    : '未锁定：份数或容量超限时，最旧的一份会先被清理。',
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.45,
-                  color: item.locked ? scheme.tertiary : scheme.onSurfaceVariant,
+                  color: item.locked
+                      ? scheme.tertiary
+                      : scheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 12),
@@ -1105,16 +1549,25 @@ class _BackupPageState extends State<BackupPage> {
                 children: <Widget>[
                   Expanded(
                     child: TextButton.icon(
-                      onPressed: () => Navigator.pop(sheetContext, _StoredAction.lock),
-                      icon: Icon(item.locked ? Icons.lock_open_outlined : Icons.lock_outline_rounded, size: 17),
+                      onPressed: () =>
+                          Navigator.pop(sheetContext, _StoredAction.lock),
+                      icon: Icon(
+                        item.locked
+                            ? Icons.lock_open_outlined
+                            : Icons.lock_outline_rounded,
+                        size: 17,
+                      ),
                       label: Text(item.locked ? '解锁这份' : '锁定这份'),
                     ),
                   ),
                   Expanded(
                     child: TextButton.icon(
-                      onPressed: () => Navigator.pop(sheetContext, _StoredAction.delete),
+                      onPressed: () =>
+                          Navigator.pop(sheetContext, _StoredAction.delete),
                       icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                      style: TextButton.styleFrom(foregroundColor: scheme.error),
+                      style: TextButton.styleFrom(
+                        foregroundColor: scheme.error,
+                      ),
                       label: const Text('删除这份'),
                     ),
                   ),
@@ -1122,7 +1575,10 @@ class _BackupPageState extends State<BackupPage> {
               ),
               SizedBox(
                 width: double.infinity,
-                child: TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('关闭')),
+                child: TextButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text('关闭'),
+                ),
               ),
               const SizedBox(height: 2),
             ],
@@ -1174,7 +1630,11 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _saveStoredToDownloads(StoredBackup item) async {
     String? saved;
     await _runBusy('保存', () async {
-      saved = await TransferService.saveToDownloads(path: item.path, name: item.name, mime: 'application/octet-stream');
+      saved = await TransferService.saveToDownloads(
+        path: item.path,
+        name: item.name,
+        mime: 'application/octet-stream',
+      );
     });
     if (!mounted) return;
     if (saved == null || saved!.isEmpty) {
@@ -1187,7 +1647,11 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _sharePath(String path, String name, String label) async {
     bool ok = false;
     await _runBusy('分享', () async {
-      ok = await TransferService.shareFile(path: path, mime: 'application/octet-stream', title: name);
+      ok = await TransferService.shareFile(
+        path: path,
+        mime: 'application/octet-stream',
+        title: name,
+      );
     });
     if (!mounted) return;
     if (!ok) {
@@ -1220,7 +1684,10 @@ class _BackupPageState extends State<BackupPage> {
           style: const TextStyle(height: 1.55),
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: scheme.error),
@@ -1240,7 +1707,10 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _clearAllStored() async {
     if (_stored.isEmpty) return;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final int totalBytes = _stored.fold<int>(0, (int sum, StoredBackup item) => sum + item.bytes);
+    final int totalBytes = _stored.fold<int>(
+      0,
+      (int sum, StoredBackup item) => sum + item.bytes,
+    );
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -1251,7 +1721,10 @@ class _BackupPageState extends State<BackupPage> {
           style: const TextStyle(height: 1.55),
         ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('取消'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: scheme.error),
@@ -1273,7 +1746,12 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _openRetentionSettings() async {
     final int manual = _nearest(<int>[3, 5, 8, 10], _retention.manualKeep);
     final int auto = _nearest(<int>[2, 3, 5], _retention.autoKeep);
-    final int totalMb = _nearest(<int>[50, 100, 200, 500], _retention.totalLimitMb);
+    final int totalMb = _nearest(<int>[
+      50,
+      100,
+      200,
+      500,
+    ], _retention.totalLimitMb);
     final (int, int, int)? choice = await showModalBottomSheet<(int, int, int)>(
       context: context,
       isScrollControlled: true,
@@ -1297,20 +1775,31 @@ class _BackupPageState extends State<BackupPage> {
                   for (int i = 0; i < values.length; i++)
                     Expanded(
                       child: Padding(
-                        padding: EdgeInsets.only(right: i == values.length - 1 ? 0 : 8),
+                        padding: EdgeInsets.only(
+                          right: i == values.length - 1 ? 0 : 8,
+                        ),
                         child: ChoiceChip(
-                          label: Text('${values[i]}$suffix', textAlign: TextAlign.center),
+                          label: Text(
+                            '${values[i]}$suffix',
+                            textAlign: TextAlign.center,
+                          ),
                           selected: values[i] == selected,
                           showCheckmark: false,
                           visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
-                          labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                          ),
                           labelStyle: TextStyle(
                             fontSize: 13,
-                            fontWeight: values[i] == selected ? FontWeight.w600 : FontWeight.w400,
+                            fontWeight: values[i] == selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
                           ),
-                          onSelected: (_) => setSheetState(() => onSelected(values[i])),
+                          onSelected: (_) =>
+                              setSheetState(() => onSelected(values[i])),
                         ),
                       ),
                     ),
@@ -1326,7 +1815,11 @@ class _BackupPageState extends State<BackupPage> {
                 children: <Widget>[
                   Text(
                     '手动备份保留份数',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   optionChips(
@@ -1338,7 +1831,11 @@ class _BackupPageState extends State<BackupPage> {
                   const SizedBox(height: 12),
                   Text(
                     '恢复前快照保留份数',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   optionChips(
@@ -1350,7 +1847,11 @@ class _BackupPageState extends State<BackupPage> {
                   const SizedBox(height: 12),
                   Text(
                     '本机备份总容量上限',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: scheme.onSurface),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   optionChips(
@@ -1362,18 +1863,29 @@ class _BackupPageState extends State<BackupPage> {
                   const SizedBox(height: 10),
                   Text(
                     '锁定项不参与自动清理，但仍计入份数与容量。全部锁定时可能超过上限，页面会提示。',
-                    style: TextStyle(fontSize: 10.5, height: 1.5, color: scheme.onSurfaceVariant),
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.5,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Row(
                     children: <Widget>[
                       Expanded(
-                        child: TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('取消')),
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(sheetContext),
+                          child: const Text('取消'),
+                        ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: FilledButton(
-                          onPressed: () => Navigator.pop(sheetContext, (selectedManual, selectedAuto, selectedTotal)),
+                          onPressed: () => Navigator.pop(sheetContext, (
+                            selectedManual,
+                            selectedAuto,
+                            selectedTotal,
+                          )),
                           child: const Text('保存设置'),
                         ),
                       ),
@@ -1409,7 +1921,17 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Widget _countsSummary(ColorScheme scheme, Map<String, int> counts) {
-    const List<String> order = <String>['错题本', '账本', '工时', '专注', '体重训练', '便签', '认知树', '倒计时', '计算器'];
+    const List<String> order = <String>[
+      '错题本',
+      '账本',
+      '工时',
+      '专注',
+      '体重训练',
+      '便签',
+      '认知树',
+      '倒计时',
+      '计算器',
+    ];
     return Wrap(
       spacing: 6,
       runSpacing: 6,
@@ -1421,9 +1943,14 @@ class _BackupPageState extends State<BackupPage> {
               decoration: BoxDecoration(
                 color: scheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: scheme.outline.withValues(alpha: 0.45)),
+                border: Border.all(
+                  color: scheme.outline.withValues(alpha: 0.45),
+                ),
               ),
-              child: Text('$key ${counts[key] ?? 0}', style: TextStyle(fontSize: 10.5, color: scheme.onSurface)),
+              child: Text(
+                '$key ${counts[key] ?? 0}',
+                style: TextStyle(fontSize: 10.5, color: scheme.onSurface),
+              ),
             ),
       ],
     );
@@ -1457,7 +1984,12 @@ class _SheetShell extends StatelessWidget {
         color: scheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      padding: EdgeInsets.fromLTRB(18, 10, 18, 16 + MediaQuery.paddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(
+        18,
+        10,
+        18,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1475,7 +2007,11 @@ class _SheetShell extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             title,
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: scheme.onSurface),
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: scheme.onSurface,
+            ),
           ),
           const SizedBox(height: 10),
           child,

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
-import '../../widgets/module_backup.dart';
 import '../../widgets/module_ui.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/fit_store.dart';
@@ -14,7 +13,11 @@ import '../models/fit_models.dart';
 
 /// 体重与训练记录：两段视图（体重 / 训练），各自加记录、看趋势
 class FitPage extends StatefulWidget {
-  const FitPage({super.key, this.initialRecordId = '', this.initialWeight = true});
+  const FitPage({
+    super.key,
+    this.initialRecordId = '',
+    this.initialWeight = true,
+  });
 
   /// 全局搜索直达某一条称重 / 训练记录
   final String initialRecordId;
@@ -43,7 +46,9 @@ class _FitPageState extends State<FitPage> {
     if (!_store.loaded) await _store.load();
     if (!mounted) return;
     if (widget.initialWeight) {
-      final WeightRecord? record = _store.weights.where((WeightRecord e) => e.id == widget.initialRecordId).firstOrNull;
+      final WeightRecord? record = _store.weights
+          .where((WeightRecord e) => e.id == widget.initialRecordId)
+          .firstOrNull;
       if (record == null) return;
       setState(() => _weightTab = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -69,50 +74,62 @@ class _FitPageState extends State<FitPage> {
       context,
       title: '称重记录',
       children: <Widget>[
-        SheetRow(title: FitEngine.kgText(record.tenthKg), subtitle: _dayText(record.day), showChevron: false),
-        if (record.note.trim().isNotEmpty) SheetRow(title: '备注', subtitle: record.note.trim(), showChevron: false),
+        SheetRow(
+          title: FitEngine.kgText(record.tenthKg),
+          subtitle: _dayText(record.day),
+          showChevron: false,
+        ),
+        if (record.note.trim().isNotEmpty)
+          SheetRow(
+            title: '备注',
+            subtitle: record.note.trim(),
+            showChevron: false,
+          ),
       ],
     );
   }
 
   void _showWorkoutRecord(WorkoutRecord record) {
-    final String weight = record.weightTenthKg > 0 ? FitEngine.kgText(record.weightTenthKg) : '自重';
+    final String weight = record.weightTenthKg > 0
+        ? FitEngine.kgText(record.weightTenthKg)
+        : '自重';
     showAppSheet<void>(
       context,
       title: '训练记录',
       children: <Widget>[
-        SheetRow(title: record.name, subtitle: _dayText(record.day), showChevron: false),
+        SheetRow(
+          title: record.name,
+          subtitle: _dayText(record.day),
+          showChevron: false,
+        ),
         SheetRow(
           title: '${record.sets} 组 × ${record.reps} 次',
           subtitle: record.weightTenthKg > 0 ? '单组 $weight' : '自重',
           showChevron: false,
         ),
-        if (record.minutes > 0) SheetRow(title: '用时', subtitle: '${record.minutes} 分钟', showChevron: false),
-        if (record.note.trim().isNotEmpty) SheetRow(title: '备注', subtitle: record.note.trim(), showChevron: false),
+        if (record.minutes > 0)
+          SheetRow(
+            title: '用时',
+            subtitle: '${record.minutes} 分钟',
+            showChevron: false,
+          ),
+        if (record.note.trim().isNotEmpty)
+          SheetRow(
+            title: '备注',
+            subtitle: record.note.trim(),
+            showChevron: false,
+          ),
       ],
     );
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
-  }
-
-  Future<void> _openBackup() async {
-    await showModuleBackupSheet(
-      context: context,
-      kind: 'fit',
-      label: '体重与训练',
-      backupJson: _store.backupJson,
-      summary: () {
-        final int weights = _store.weights.length;
-        final int workouts = _store.workouts.length;
-        if (weights == 0 && workouts == 0) return '还没有记录';
-        return '$weights 条称重 · $workouts 条训练';
-      },
-      restore: _store.restoreFromJson,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: const Duration(milliseconds: 1600),
+      ),
     );
-    if (mounted) setState(() {});
   }
 
   Future<void> _addWeight() async {
@@ -120,11 +137,17 @@ class _FitPageState extends State<FitPage> {
       context: context,
       backgroundColor: paletteOf(context).sheetBg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (_) => const _WeightSheet(),
     );
     if (draft == null || !mounted) return;
-    await _store.addWeight(day: draft.day, tenthKg: draft.tenthKg, note: draft.note);
+    await _store.addWeight(
+      day: draft.day,
+      tenthKg: draft.tenthKg,
+      note: draft.note,
+    );
     if (mounted) _toast('已记下 ${FitEngine.kgText(draft.tenthKg)} kg');
   }
 
@@ -133,7 +156,9 @@ class _FitPageState extends State<FitPage> {
       context: context,
       backgroundColor: paletteOf(context).sheetBg,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
       builder: (_) => const _WorkoutSheet(),
     );
     if (draft == null || !mounted) return;
@@ -160,8 +185,14 @@ class _FitPageState extends State<FitPage> {
         title: Text(title),
         content: Text(body),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('删除')),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('删除'),
+          ),
         ],
       ),
     );
@@ -179,13 +210,19 @@ class _FitPageState extends State<FitPage> {
             ModuleTopBar(
               title: '体重与训练',
               actions: <Widget>[
-                ModuleBackupButton(onPressed: _openBackup),
                 IconButton(
                   key: const ValueKey<String>('fit_add'),
                   onPressed: _weightTab ? _addWeight : _addWorkout,
                   tooltip: _weightTab ? '记体重' : '记训练',
-                  icon: Icon(Icons.add_rounded, size: 24, color: palette.brandBlueDark),
-                  constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+                  icon: Icon(
+                    Icons.add_rounded,
+                    size: 24,
+                    color: palette.brandBlueDark,
+                  ),
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
                   padding: EdgeInsets.zero,
                 ),
               ],
@@ -213,7 +250,8 @@ class _FitPageState extends State<FitPage> {
             Expanded(
               child: AnimatedBuilder(
                 animation: _store,
-                builder: (BuildContext context, _) => _weightTab ? _weightView(palette) : _workoutView(palette),
+                builder: (BuildContext context, _) =>
+                    _weightTab ? _weightView(palette) : _workoutView(palette),
               ),
             ),
           ],
@@ -227,7 +265,11 @@ class _FitPageState extends State<FitPage> {
     final int current = byDay.isEmpty ? 0 : byDay.first.tenthKg;
     final int previous = byDay.length < 2 ? 0 : byDay[1].tenthKg;
     final int weekAgo = FitEngine.averageOf(byDay.skip(0).toList(), 8);
-    final List<(DateTime, int)> series = FitEngine.series(_store.weights, DateTime.now(), 30);
+    final List<(DateTime, int)> series = FitEngine.series(
+      _store.weights,
+      DateTime.now(),
+      30,
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -236,7 +278,10 @@ class _FitPageState extends State<FitPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('当前体重', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+              Text(
+                '当前体重',
+                style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              ),
               const SizedBox(height: 4),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -248,20 +293,35 @@ class _FitPageState extends State<FitPage> {
                       fontSize: 30,
                       height: 1.1,
                       fontWeight: FontWeight.w700,
-                      color: palette.textPrimary,
+                      color: byDay.isEmpty
+                          ? palette.textTertiary
+                          : palette.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Text('kg', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
-                  ),
+                  // 没有数就不挂单位：空态写「— kg」，那个 kg 是给不存在的数字配的，
+                  // 读起来像半个读数。有数了才把单位接上去。
+                  if (byDay.isNotEmpty) ...<Widget>[
+                    const SizedBox(width: 4),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        'kg',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                   const Spacer(),
                   if (byDay.length >= 2)
                     Text(
                       '较上次 ${FitEngine.deltaText(previous, current)}',
                       key: const ValueKey<String>('fit_weight_delta'),
-                      style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.textSecondary,
+                      ),
                     ),
                 ],
               ),
@@ -280,19 +340,27 @@ class _FitPageState extends State<FitPage> {
                   ),
                 )
               else
-                Text('再记一次就能看到趋势线（近 30 天）', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  '再记一次就能看到趋势线（近 30 天）',
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
                   Text(
-                    byDay.isEmpty ? '最近 8 次平均 —' : '最近 8 次平均 ${FitEngine.kgText(weekAgo)} kg',
+                    byDay.isEmpty
+                        ? '最近 8 次平均 —'
+                        : '最近 8 次平均 ${FitEngine.kgText(weekAgo)} kg',
                     style: TextStyle(fontSize: 11, color: palette.textTertiary),
                   ),
                   const Spacer(),
                   if (_store.settings.goalTenthKg > 0)
                     Text(
                       '目标 ${FitEngine.kgText(_store.settings.goalTenthKg)} kg',
-                      style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: palette.textTertiary,
+                      ),
                     ),
                 ],
               ),
@@ -304,11 +372,24 @@ class _FitPageState extends State<FitPage> {
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
           child: Text(
             '称重记录',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
+            ),
           ),
         ),
         if (byDay.isEmpty)
-          const ModuleEmpty(icon: Icons.monitor_weight_outlined, title: '还没记过体重', hint: '点右上角「+」记一条')
+          ModuleEmpty(
+            icon: Icons.monitor_weight_outlined,
+            title: '还没记过体重',
+            hint: '记一条，趋势线就开始画',
+            action: ModuleActionButton(
+              key: const ValueKey<String>('fit_empty_add_weight'),
+              label: '记第一条体重',
+              onTap: _addWeight,
+            ),
+          )
         else
           ModuleCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
@@ -337,8 +418,13 @@ class _FitPageState extends State<FitPage> {
 
   Widget _workoutView(AppPalette palette) {
     final DateTime now = DateTime.now();
-    final List<WorkoutRecord> week = FitEngine.workoutsOfWeek(_store.workouts, now);
-    final List<(DateTime, List<WorkoutRecord>)> groups = FitEngine.groupByDay(_store.workouts.take(40).toList());
+    final List<WorkoutRecord> week = FitEngine.workoutsOfWeek(
+      _store.workouts,
+      now,
+    );
+    final List<(DateTime, List<WorkoutRecord>)> groups = FitEngine.groupByDay(
+      _store.workouts.take(40).toList(),
+    );
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -350,8 +436,15 @@ class _FitPageState extends State<FitPage> {
                 children: <Widget>[
                   _Stat(label: '本周', value: '${week.length} 次'),
                   _Stat(label: '总组数', value: '${FitEngine.totalSets(week)} 组'),
-                  _Stat(label: '总容量', value: '${FitEngine.kgText(FitEngine.totalVolumeTenthKg(week))} kg'),
-                  _Stat(label: '时长', value: '${FitEngine.totalMinutes(week)} 分'),
+                  _Stat(
+                    label: '总容量',
+                    value:
+                        '${FitEngine.kgText(FitEngine.totalVolumeTenthKg(week))} kg',
+                  ),
+                  _Stat(
+                    label: '时长',
+                    value: '${FitEngine.totalMinutes(week)} 分',
+                  ),
                 ],
               ),
             ],
@@ -362,11 +455,24 @@ class _FitPageState extends State<FitPage> {
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
           child: Text(
             '训练记录',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textSecondary),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
+            ),
           ),
         ),
         if (groups.isEmpty)
-          const ModuleEmpty(icon: Icons.fitness_center_rounded, title: '还没记过训练', hint: '点右上角「+」记一组')
+          ModuleEmpty(
+            icon: Icons.fitness_center_rounded,
+            title: '还没记过训练',
+            hint: '记一组，当天的训练会归到日期下',
+            action: ModuleActionButton(
+              key: const ValueKey<String>('fit_empty_add_workout'),
+              label: '记第一组训练',
+              onTap: _addWorkout,
+            ),
+          )
         else
           for (final (DateTime day, List<WorkoutRecord> items) in groups)
             Padding(
@@ -378,7 +484,11 @@ class _FitPageState extends State<FitPage> {
                     padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
                     child: Text(
                       '${day.month} 月 ${day.day} 日 ${FitEngine.weekdayLabel(day)}',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textSecondary),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: palette.textSecondary,
+                      ),
                     ),
                   ),
                   ModuleCard(
@@ -420,13 +530,20 @@ class _Stat extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(label, style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: palette.textTertiary),
+          ),
           const SizedBox(height: 2),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: palette.textPrimary,
+            ),
           ),
         ],
       ),
@@ -435,7 +552,11 @@ class _Stat extends StatelessWidget {
 }
 
 class _WeightRow extends StatelessWidget {
-  const _WeightRow({required this.record, required this.previous, required this.onTap});
+  const _WeightRow({
+    required this.record,
+    required this.previous,
+    required this.onTap,
+  });
 
   final WeightRecord record;
   final int previous;
@@ -459,7 +580,11 @@ class _WeightRow extends StatelessWidget {
             Expanded(
               child: Text(
                 '${FitEngine.kgText(record.tenthKg)} kg',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textPrimary,
+                ),
               ),
             ),
             if (previous > 0)
@@ -486,8 +611,10 @@ class _WorkoutRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final List<String> parts = <String>[
-      if (record.sets > 0 && record.reps > 0) '${record.sets} 组 × ${record.reps} 次',
-      if (record.weightTenthKg > 0) '${FitEngine.kgText(record.weightTenthKg)} kg',
+      if (record.sets > 0 && record.reps > 0)
+        '${record.sets} 组 × ${record.reps} 次',
+      if (record.weightTenthKg > 0)
+        '${FitEngine.kgText(record.weightTenthKg)} kg',
       if (record.minutes > 0) '${record.minutes} 分钟',
       if (record.note.isNotEmpty) record.note,
     ];
@@ -504,7 +631,11 @@ class _WorkoutRow extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     record.name,
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
                   ),
                   if (parts.isNotEmpty)
                     Padding(
@@ -513,7 +644,10 @@ class _WorkoutRow extends StatelessWidget {
                         parts.join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: palette.textSecondary),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: palette.textSecondary,
+                        ),
                       ),
                     ),
                 ],
@@ -570,8 +704,14 @@ class _WeightSheetState extends State<_WeightSheet> {
       setState(() => _error = '体重填 10–300 之间的数');
       return;
     }
-    Navigator.of(context)
-        .pop(WeightRecord(id: 'draft', day: _day, tenthKg: (kg * 10).round(), note: _note.text.trim()));
+    Navigator.of(context).pop(
+      WeightRecord(
+        id: 'draft',
+        day: _day,
+        tenthKg: (kg * 10).round(),
+        note: _note.text.trim(),
+      ),
+    );
   }
 
   @override
@@ -580,7 +720,9 @@ class _WeightSheetState extends State<_WeightSheet> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -600,7 +742,11 @@ class _WeightSheetState extends State<_WeightSheet> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '记一次体重',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -618,10 +764,18 @@ class _WeightSheetState extends State<_WeightSheet> {
                   key: const ValueKey<String>('fit_weight_input'),
                   controller: _kg,
                   autofocus: true,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                  ],
                   onChanged: (_) => setState(() => _error = null),
-                  decoration: const InputDecoration(isDense: true, hintText: '例如 60.5', suffixText: 'kg'),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '例如 60.5',
+                    suffixText: 'kg',
+                  ),
                 ),
               ),
               const SheetSection('备注（可选）'),
@@ -630,7 +784,10 @@ class _WeightSheetState extends State<_WeightSheet> {
                 child: TextField(
                   key: const ValueKey<String>('fit_weight_note'),
                   controller: _note,
-                  decoration: const InputDecoration(isDense: true, hintText: '例如 早起空腹'),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '例如 早起空腹',
+                  ),
                 ),
               ),
               if (_error != null)
@@ -638,7 +795,10 @@ class _WeightSheetState extends State<_WeightSheet> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(_error!, style: TextStyle(fontSize: 12, color: palette.danger)),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(fontSize: 12, color: palette.danger),
+                    ),
                   ),
                 ),
               Padding(
@@ -646,7 +806,10 @@ class _WeightSheetState extends State<_WeightSheet> {
                 child: Row(
                   children: <Widget>[
                     const Spacer(),
-                    TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('取消'),
+                    ),
                     const SizedBox(width: 8),
                     FilledButton(
                       key: const ValueKey<String>('fit_weight_save'),
@@ -672,7 +835,14 @@ class _WorkoutSheet extends StatefulWidget {
 }
 
 class _WorkoutSheetState extends State<_WorkoutSheet> {
-  static const List<String> _presets = <String>['深蹲', '卧推', '硬拉', '引体', '跑步', '拉伸'];
+  static const List<String> _presets = <String>[
+    '深蹲',
+    '卧推',
+    '硬拉',
+    '引体',
+    '跑步',
+    '拉伸',
+  ];
 
   DateTime _day = FitEngine.dateOnly(DateTime.now());
   final TextEditingController _nameCtrl = TextEditingController();
@@ -748,7 +918,9 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -768,7 +940,11 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     '记一条训练',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
                   ),
                 ),
               ),
@@ -806,7 +982,10 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                   key: const ValueKey<String>('fit_workout_name'),
                   controller: _nameCtrl,
                   onChanged: (String v) => setState(() => _error = null),
-                  decoration: const InputDecoration(isDense: true, hintText: '例如 深蹲 / 卧推 / 跑步'),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: '例如 深蹲 / 卧推 / 跑步',
+                  ),
                 ),
               ),
               const SheetSection('组数 · 次数（自重动作可只填次数）'),
@@ -819,8 +998,13 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                         key: const ValueKey<String>('fit_workout_sets'),
                         controller: _sets,
                         keyboardType: TextInputType.number,
-                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                        decoration: const InputDecoration(isDense: true, labelText: '组数'),
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: '组数',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -829,8 +1013,13 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                         key: const ValueKey<String>('fit_workout_reps'),
                         controller: _reps,
                         keyboardType: TextInputType.number,
-                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                        decoration: const InputDecoration(isDense: true, labelText: '每组次数'),
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: '每组次数',
+                        ),
                       ),
                     ),
                   ],
@@ -845,9 +1034,16 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                       child: TextField(
                         key: const ValueKey<String>('fit_workout_weight'),
                         controller: _weight,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                        decoration: const InputDecoration(isDense: true, labelText: '重量 kg'),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                        ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: '重量 kg',
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -856,8 +1052,13 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                         key: const ValueKey<String>('fit_workout_minutes'),
                         controller: _minutes,
                         keyboardType: TextInputType.number,
-                        inputFormatters: <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly],
-                        decoration: const InputDecoration(isDense: true, labelText: '时长 分'),
+                        inputFormatters: <TextInputFormatter>[
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          labelText: '时长 分',
+                        ),
                       ),
                     ),
                   ],
@@ -868,7 +1069,10 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(_error!, style: TextStyle(fontSize: 12, color: palette.danger)),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(fontSize: 12, color: palette.danger),
+                    ),
                   ),
                 ),
               Padding(
@@ -876,7 +1080,10 @@ class _WorkoutSheetState extends State<_WorkoutSheet> {
                 child: Row(
                   children: <Widget>[
                     const Spacer(),
-                    TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('取消'),
+                    ),
                     const SizedBox(width: 8),
                     FilledButton(
                       key: const ValueKey<String>('fit_workout_save'),
@@ -908,7 +1115,11 @@ class _WeightSpark extends CustomPainter {
     final Paint gridPaint = Paint()
       ..color = grid
       ..strokeWidth = 1;
-    canvas.drawLine(Offset(0, size.height - 0.5), Offset(size.width, size.height - 0.5), gridPaint);
+    canvas.drawLine(
+      Offset(0, size.height - 0.5),
+      Offset(size.width, size.height - 0.5),
+      gridPaint,
+    );
     int min = points.first;
     int max = points.first;
     for (final int p in points) {
@@ -941,5 +1152,6 @@ class _WeightSpark extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WeightSpark old) => old.points != points || old.line != line;
+  bool shouldRepaint(_WeightSpark old) =>
+      old.points != points || old.line != line;
 }
