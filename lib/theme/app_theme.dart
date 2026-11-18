@@ -38,6 +38,16 @@ class AppPalette {
   /// “用户选的是中性方案”；真正的明暗强调色由 `ColorScheme.fromSeed` 派生。
   static const Color monoSeed = Color(0xFF757575);
 
+  /// 压在某个实心底色上的墨色（勾这类实心前景）。
+  ///
+  /// 勾原来一律用 `Colors.white`：彩色方案下强调色是中深调没问题，但黑白方案里
+  /// 深色的 `brandBlueDark` 是 `#EDEDED`，白勾落在近白圆上等于看不见（用户实拍
+  /// 反馈的正是这个）。按底色亮度反过来取墨色，任何配色下都保证对比。
+  static Color inkOn(Color background) =>
+      ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+      ? Colors.white
+      : const Color(0xFF141414);
+
   /// 种子色 → 整套角色色 → 全站 palette。
   /// Material 3 的 `ColorScheme.fromSeed` 走 HCT，自带文字对比度保证；
   /// 彩色种子保留种子本身作强调色，深浅两档只是同一颗种子的两端（同一色相、换 tone）。

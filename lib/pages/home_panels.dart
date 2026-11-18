@@ -612,12 +612,15 @@ class _CheckDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 勾的墨色跟着底色走：黑白方案深色里 brandBlueDark 是近白，
+    // 固定白勾会变成白底白勾（用户实拍里那条「√ 看不清」就是这个）。
+    final Color fill = checked ? palette.brandBlueDark : Colors.transparent;
     return Container(
       width: 18,
       height: 18,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: checked ? palette.brandBlueDark : Colors.transparent,
+        color: fill,
         border: Border.all(
           color: checked
               ? palette.brandBlueDark
@@ -626,7 +629,11 @@ class _CheckDot extends StatelessWidget {
         ),
       ),
       child: checked
-          ? const Icon(Icons.check_rounded, size: 12, color: Colors.white)
+          ? Icon(
+              Icons.check_rounded,
+              size: 12,
+              color: AppPalette.inkOn(fill),
+            )
           : null,
     );
   }

@@ -2187,6 +2187,29 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 点「选择」→ 标题「已选 0 条」、筛选胶囊变暗、每行出空心圆；勾两条后变「已选 2 条」、两行淡色底。
 - 底部批量条「删除 2 条」在一处占满整行（待办视图才多一个「标为完成」），撤销条浮在它上方，不再压住按钮。
 
+## 1.1.4+13 二十五轮补二：黑白深色下打勾看不见
+
+用户实拍：黑白深色的首页，打卡卡里那条已完成的项前面是一颗浅灰色实心圆，勾根本看不见。
+
+根因不是好看不好看，是对比度。黑白方案的强调色 `brandBlueDark` 在深色取的是 `monoInk = #EDEDED`（近白），而勾一直写死 `Colors.white`。白勾落在近白圆上，亮度比 1.2:1，等于没有。浅色方案没这个问题——那边 `brandBlueDark` 是 `#1A1A1A`，白勾压上去很清楚；彩色方案也没问题，强调色都是中深调。
+
+同一处毛病还有两个地方，一并修了：便签列表行的勾（`_MemoCheck`）、便签多选的点（`MemoSelectDot`）。后者的底色是 `brandBlue ?? palette.brandBlue`，黑白方案下同样是近白。
+
+做法是在 `AppPalette` 加一个静态方法：
+
+```dart
+static Color inkOn(Color background) =>
+    ThemeData.estimateBrightnessForColor(background) == Brightness.dark
+    ? Colors.white
+    : const Color(0xFF141414);
+```
+
+三处勾改成 `AppPalette.inkOn(底色)`，取墨色的依据从「写死白色」变成「压在上面的那个颜色有多亮」。
+
+新增 `test/palette_ink_test.dart` 3 项兜住：黑白深色下近白圆上的勾必须取深墨且对比大于 10:1；黑白浅色下近黑圆上的勾仍为白色；彩色深色下保持白勾。`flutter analyze` 无问题，`flutter test` **545 项通过**（原 542 + 3）。
+
+端上验证（emulator-5554，黑白 + 深色，1080×2400）：打卡项 `study` 已完成后，圆是浅色实心、深色勾，清楚可辨；便签页多选两条，蓝色和紫底的勾都正常。
+
 ## 1.1.4+13 二十五轮：最近记录按类型配图标、全站轻提示改成浮起胶囊
 
 两件都是实机看出来的。

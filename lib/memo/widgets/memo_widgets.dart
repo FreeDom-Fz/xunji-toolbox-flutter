@@ -358,7 +358,11 @@ class _TodoCheck extends StatelessWidget {
             ),
           ),
           child: done
-              ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+              ? Icon(
+                  Icons.check_rounded,
+                  size: 15,
+                  color: AppPalette.inkOn(color),
+                )
               : null,
         ),
       ),
@@ -422,7 +426,11 @@ class MemoSelectDot extends StatelessWidget {
           ),
         ),
         child: selected
-            ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+            ? Icon(
+                Icons.check_rounded,
+                size: 14,
+                color: AppPalette.inkOn(tone),
+              )
             : null,
       ),
     );
