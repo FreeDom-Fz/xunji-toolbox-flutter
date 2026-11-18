@@ -62,6 +62,10 @@ class _MainPageState extends State<MainPage>
   /// 横向快捷栏的滚动偏移；同样要在两套场景之间共享。
   final ValueNotifier<double> _quickOffset = ValueNotifier<double>(0);
 
+  /// 首页左卡的当前页（打卡 / 待办）。第三处必须跨场景共享的 UI 状态：
+  /// 它同样不存在任何 store 里，只活在组件 State 里，不共享就会在扩散时露回第一页。
+  final ValueNotifier<int> _swipePage = ValueNotifier<int>(0);
+
   /// 扩散开始时驱动离屏场景对齐上面两条偏移。
   final ValueNotifier<int> _syncTick = ValueNotifier<int>(0);
 
@@ -121,6 +125,7 @@ class _MainPageState extends State<MainPage>
     SeedStore.instance.seed.removeListener(_onSeedChanged);
     _homeOffset.dispose();
     _quickOffset.dispose();
+    _swipePage.dispose();
     _syncTick.dispose();
     _reveal.dispose();
     super.dispose();
@@ -158,6 +163,7 @@ class _MainPageState extends State<MainPage>
                     HomePage(
                       homeOffset: _homeOffset,
                       quickOffset: _quickOffset,
+                      swipePage: _swipePage,
                       syncTick: _syncTick,
                       reportOffsets: reportOffsets,
                       onOpenRecords: _openRecords,

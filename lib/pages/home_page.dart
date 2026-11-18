@@ -27,6 +27,7 @@ class HomePage extends StatefulWidget {
     super.key,
     this.homeOffset,
     this.quickOffset,
+    this.swipePage,
     this.syncTick,
     this.reportOffsets = true,
     this.onOpenRecords,
@@ -38,6 +39,10 @@ class HomePage extends StatefulWidget {
 
   /// 横向快捷栏同样要跨场景同步；否则滑到末尾换肤时，新场景会先从第一项开始。
   final ValueNotifier<double>? quickOffset;
+
+  /// 左卡当前页（0 打卡 / 1 待办）。同上，属于「两套场景必须共用的 UI 状态」：
+  /// 只存在某一套 State 里，换肤就会先跳回打卡页再跳回来。
+  final ValueNotifier<int>? swipePage;
 
   /// 扩散开始时让离屏场景把位置对齐到当前值。
   final ValueNotifier<int>? syncTick;
@@ -287,14 +292,20 @@ class _HomePageState extends State<HomePage> {
                           Expanded(
                             child: AspectRatio(
                               aspectRatio: 1,
-                              child: HomeSwipeCard(palette: palette),
+                              child: HomeSwipeCard(
+                                palette: palette,
+                                page: widget.swipePage,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: AspectRatio(
                               aspectRatio: 1,
-                              child: HomeTodayCard(palette: palette),
+                              child: HomeTodayCard(
+                                palette: palette,
+                                onOpenToday: widget.onOpenRecords,
+                              ),
                             ),
                           ),
                         ],

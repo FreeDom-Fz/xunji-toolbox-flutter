@@ -119,27 +119,66 @@ class _MemoEntry extends StatelessWidget {
 
 /// 打卡 / 待办两张并排卡（1:1）。左卡横滑两页，页码点在底部。
 class HomeSwipeCard extends StatefulWidget {
-  const HomeSwipeCard({super.key, required this.palette});
+  const HomeSwipeCard({super.key, required this.palette, this.page});
 
   final AppPalette palette;
+
+  /// 当前页（0 = 打卡，1 = 待办）。
+  ///
+  /// 换肤是「两套完整场景叠放」：新旧两份首页各建一个本组件。页码如果只活在某一份
+  /// 的 State 里，扩散时露出的是另一份的初始值（第一页），提交后重建的新场景又停在
+  /// 第一页 ——支付宝式地闪一下再跳回来。所以这个值必须放到两套场景之外，
+  /// 与首页滚动偏移、快捷栏偏移同一性质。传 null 时自建一份（单独使用 / 测试用）。
+  final ValueNotifier<int>? page;
 
   @override
   State<HomeSwipeCard> createState() => _HomeSwipeCardState();
 }
 
 class _HomeSwipeCardState extends State<HomeSwipeCard> {
-  final PageController _controller = PageController();
-  int _page = 0;
+  late final ValueNotifier<int> _page = widget.page ?? ValueNotifier<int>(0);
+  late final bool _ownsPage = widget.page == null;
+
+  /// 新场景创建时直接从共享值起步，首帧就落在正确的页上，不会有「先回第一页」的过程。
+  late final PageController _controller = PageController(
+    initialPage: _page.value,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _page.addListener(_onPageNotifier);
+  }
 
   @override
   void dispose() {
+    _page.removeListener(_onPageNotifier);
+    if (_ownsPage) _page.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// 共享值被另一套场景（或本场景）改动时，让本场景的 PageView 也走到同一页。
+  void _onPageNotifier() {
+    if (!mounted) return;
+    setState(() {});
+    if (!_controller.hasClients) return;
+    final int shown = (_controller.page ?? _page.value.toDouble()).round();
+    if (shown != _page.value) _controller.jumpToPage(_page.value);
+  }
+
+  void _onPageChanged(int index) {
+    if (_page.value != index) {
+      _page.value = index;
+      return;
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = widget.palette;
+    final int page = _page.value;
     final List<CheckInHabit> habits = CheckInStore.instance.habits;
     final List<MemoItem> todos = MemoStore.instance.todos
         .where((MemoItem e) => !e.done)
@@ -153,14 +192,14 @@ class _HomeSwipeCardState extends State<HomeSwipeCard> {
         children: <Widget>[
           _CardHeader(
             palette: palette,
-            title: _page == 0 ? '打卡' : '待办',
-            onTap: () => _openModule(context, _page == 0 ? 'checkin' : 'memo'),
+            title: page == 0 ? '打卡' : '待办',
+            onTap: () => _openModule(context, page == 0 ? 'checkin' : 'memo'),
           ),
           Expanded(
             child: PageView(
               key: const ValueKey<String>('home_swipe_pages'),
               controller: _controller,
-              onPageChanged: (int index) => setState(() => _page = index),
+              onPageChanged: _onPageChanged,
               children: <Widget>[
                 _HabitPage(palette: palette, habits: habits),
                 _TodoPage(palette: palette, todos: todos),
@@ -180,7 +219,7 @@ class _HomeSwipeCardState extends State<HomeSwipeCard> {
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: i == _page
+                      color: i == page
                           ? palette.brandBlueDark
                           : palette.textTertiary.withValues(alpha: 0.32),
                     ),
@@ -370,9 +409,16 @@ class _TodoRow extends StatelessWidget {
 
 /// 今日概要：三项只读汇总 + 一行日记状态
 class HomeTodayCard extends StatelessWidget {
-  const HomeTodayCard({super.key, required this.palette});
+  const HomeTodayCard({super.key, required this.palette, this.onOpenToday});
 
   final AppPalette palette;
+
+  /// 点卡头「今日」。
+  ///
+  /// 首页传的是 MainPage 的「切到记录 Tab」，与「最近记录 → 全部」同一个回调：
+  /// 记录页本身就是那个 Tab，有 Scaffold、有 SafeArea、配色随主题走。
+  /// 传 null 时才自己开一个页（并补上 Scaffold 与安全区，不能裸着 push 内容页）。
+  final VoidCallback? onOpenToday;
 
   @override
   Widget build(BuildContext context) {
@@ -388,7 +434,7 @@ class HomeTodayCard extends StatelessWidget {
           _CardHeader(
             palette: palette,
             title: '今日',
-            onTap: () => _openToday(context),
+            onTap: onOpenToday ?? () => unawaited(_pushTodayPage(context)),
           ),
           Expanded(
             child: Column(
@@ -627,11 +673,23 @@ Future<void> _openModule(BuildContext context, String key) async {
   await module.open(context);
 }
 
-Future<void> _openToday(BuildContext context) async {
+/// 没有主壳回调时的退路：独立开一页今日复盘。
+///
+/// `TodayPage` 是给「记录」Tab 用的内容页，自己不带 Scaffold 和安全区；
+/// 直接 push 出去标题会顶进状态栏、底色也会透出外层，所以这里补齐两层。
+Future<void> _pushTodayPage(BuildContext context) async {
   await Navigator.of(context).push(
     MaterialPageRoute<void>(
       settings: const RouteSettings(name: '/today'),
-      builder: (_) => const TodayPage(showHeader: true, bottomPadding: 16),
+      builder: (BuildContext routeContext) => Scaffold(
+        backgroundColor: paletteOf(routeContext).surface,
+        body: SafeArea(
+          child: TodayPage(
+            showHeader: true,
+            bottomPadding: 16 + MediaQuery.paddingOf(routeContext).bottom,
+          ),
+        ),
+      ),
     ),
   );
 }

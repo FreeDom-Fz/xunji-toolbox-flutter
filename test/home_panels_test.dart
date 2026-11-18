@@ -7,6 +7,7 @@ import 'package:studyapp/memo/data/memo_store.dart';
 import 'package:studyapp/memo/engine/memo_engine.dart';
 import 'package:studyapp/memo/models/memo_models.dart';
 import 'package:studyapp/pages/home_page.dart';
+import 'package:studyapp/pages/home_panels.dart';
 import 'package:studyapp/theme/app_theme.dart';
 
 void main() {
@@ -132,5 +133,100 @@ void main() {
 
     expect(MemoStore.instance.todos.first.done, isTrue);
     expect(find.text('待办都清空了'), findsOneWidget);
+  });
+
+  testWidgets('左卡页码跨场景共享：一套翻页另一套跟着换，重建也不回弹', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final AppPalette palette = AppPalette.fromSeed(
+      const Color(0xFF4A7DFF),
+      Brightness.light,
+    );
+    // 换肤时同时存在新旧两套场景，页码必须由外层同一个值持有
+    final ValueNotifier<int> page = ValueNotifier<int>(0);
+    addTearDown(page.dispose);
+
+    Widget scene(String tag) => SizedBox(
+      key: ValueKey<String>(tag),
+      width: 180,
+      height: 180,
+      child: HomeSwipeCard(palette: palette, page: page),
+    );
+
+    Future<void> pumpBoth() async {
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: Center(
+              child: Row(
+                children: <Widget>[
+                  scene('scene_base'),
+                  const SizedBox(width: 8),
+                  scene('scene_target'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpBoth();
+    expect(page.value, 0);
+    for (final String tag in <String>['scene_base', 'scene_target']) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey<String>(tag)),
+          matching: find.text('打卡'),
+        ),
+        findsOneWidget,
+        reason: '$tag 初始页不是打卡',
+      );
+    }
+
+    // 只滑可见的那一份
+    await tester.drag(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('scene_base')),
+        matching: find.byKey(const ValueKey<String>('home_swipe_pages')),
+      ),
+      const Offset(-200, 0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(page.value, 1);
+    for (final String tag in <String>['scene_base', 'scene_target']) {
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey<String>(tag)),
+          matching: find.text('待办'),
+        ),
+        findsOneWidget,
+        reason: '$tag 没跟上共享页码',
+      );
+    }
+
+    // 扩散铺满后撤掉一层，剩下的一层是全新 State：首帧就得落在待办页
+    await tester.pumpWidget(
+      app(
+        Scaffold(body: Center(child: scene('scene_rebuilt'))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey<String>('scene_rebuilt')),
+        matching: find.text('待办'),
+      ),
+      findsOneWidget,
+      reason: '重建后回弹到打卡页',
+    );
   });
 }
