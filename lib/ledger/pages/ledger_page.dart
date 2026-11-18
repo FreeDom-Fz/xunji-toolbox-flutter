@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/ledger_breakdown.dart';
 import '../data/ledger_export.dart';
 import '../data/ledger_icons.dart';
@@ -118,8 +119,7 @@ class LedgerPageState extends State<LedgerPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
+    AppToast.show(context, SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
   }
 
   (DateTime?, DateTime?) get _bounds {

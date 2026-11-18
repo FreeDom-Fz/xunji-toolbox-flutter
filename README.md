@@ -2187,6 +2187,48 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 点「选择」→ 标题「已选 0 条」、筛选胶囊变暗、每行出空心圆；勾两条后变「已选 2 条」、两行淡色底。
 - 底部批量条「删除 2 条」在一处占满整行（待办视图才多一个「标为完成」），撤销条浮在它上方，不再压住按钮。
 
+## 1.1.4+13 二十五轮：最近记录按类型配图标、全站轻提示改成浮起胶囊
+
+两件都是实机看出来的。
+
+### 一、最近记录：图标从「按模块」改成「按类型」
+
+二十四轮换排版时留了一条边界：图标还是按模块取，随手记和日记同属 memo，两行必然都是同一支笔，参考图里那种「一眼分出类型」没做到。
+
+新增 `_typeIcon(entry)`：`quick` → `edit_note_rounded`（笔加横线）、`diary` → `auto_stories_rounded`（摊开的书）、`note` → `account_tree_rounded`（树形）；其它 tag 回落 `entry.module.icon`。这三个和首页三格里的随手记、日记图标是同一套，来回切页面不会认成两个东西。
+
+### 二、轻提示：从贴底通栏条改成浮起胶囊，并从 Scaffold 搬到 rootOverlay
+
+用户给了三张实拍：图 1 打卡页的「已取消打卡」、图 2 学习专注页的「已发一条测试提醒，下拉通知栏看看」——两条都贴死屏幕底、左右 0 边距、圆角只有上半截看得见；图 3 首页那条「再滑一次退出」是浮起来的胶囊，宽随文字、水平居中、左右内边距相等。后者是用户认的样式。
+
+两个根因：
+
+1. **形态**：`appSnackBarTheme` 从来没设 `behavior`，SnackBar 走默认 fixed：贴底、左右 0 边距、14 的圆角被屏幕边缘裁掉下半。
+2. **层级**：所有提示都走 `ScaffoldMessenger.of(context)`。它是 MaterialApp 级的单例，渲染在底下那页的 Scaffold 里；设置抽屉（`showModalBottomSheet`）和对话框都是叠在上面的另一层，提示直接被盖住。这就是「点了『试一下结束提醒』，以为没反应，把抽屉往下滑才看见」的原因。这不是样式问题，调 `behavior` 和 `margin` 治不了。
+
+做法：新增 `lib/widgets/app_toast.dart`，入口是 `AppToast.show(context, bar)`，**接收整个 SnackBar 对象**。这样 41 个文件的调用点只需要把 `ScaffoldMessenger.of(context).showSnackBar(` 换成 `AppToast.show(context, `，带 `action: SnackBarAction(...)` 的写法原样保留，不用挨个改结构。
+
+- **层级**：插在 `Overlay.of(context, rootOverlay: true)` 上，永远在抽屉、对话框之上。
+- **位置**：距屏幕底 = 有底栏 104 / 无底栏 80，再让开 `padding.bottom`（手势条）和 `viewInsets.bottom`（键盘）。有底栏的判断是 `context.findAncestorStateOfType<ScaffoldState>()?.widget.bottomNavigationBar != null`；抽屉、对话框里拿不到 Scaffold 时沿用上一次的判断。
+- **形态**：`Center` + 左右各留 24 的外边距，胶囊自身 `padding` 18/11，`Row(mainAxisSize: min)`，宽度跟着文字走、最长折行不超过屏宽；圆角、描边、底色、字色、字重全部取自 `Theme.snackBarTheme`，与图 3 那条 `_exitPill` 同源。
+- **时长**：固定 2 秒，不吃 SnackBar 默认的 4 秒；后到顶掉前一条——原来连点两下要排队，第二条得等第一条走完。
+- **穿透**：没有 `action` 时外面包一层 `IgnorePointer`，点击直接穿过去，不挡底下控件。
+- **节奏**：进场 180ms 淡入 + 6dp 上移，与图 3 一致；退场由计时直接收。
+- **计时归谁**：`Timer` 放在 `_ToastView` 的 State 里（`initState` 建、`dispose` 取消）。第一版把 Timer 挂在 `AppToast` 的静态字段上，widget 测试里树 dispose 之后报 `A Timer is still pending`，一次挂掉 27 条测试。
+
+### 已知边界
+
+- 便签页底部那排「随手记 / 待办 / 日记」不是 `Scaffold.bottomNavigationBar`，所以按「无底栏」算 80；它离那排按钮只剩 24dp，比 104 紧一档。
+- 抽屉里沿用进入抽屉之前那页的判断：从主界面打开按 104，从模块页打开按 80。
+- `main_page.dart` 那条「再滑一次退出」仍是自己的 `_exitPill`，常量与 AppToast 各写一份，没并成公共类（位置、内边距、圆角规则同源，将来动位置要两边一起改）。
+- 全站替换是纯机械的：连续提示从「排队」变成「顶替」，`test/memo_test.dart` 里原先断言的「撤销窗口两秒」改成直接验证时间轴（一秒半还在、两秒后收走），不再依赖 `SnackBar.duration`。
+
+### 验证
+
+`flutter analyze` 无问题；`flutter test` **542 项通过**（原 538 + 新增 `test/app_toast_test.dart` 4 项：无底栏距底 80 且宽度小于屏宽并居中、有底栏距底 104、抽屉里触发时胶囊不在任何 Scaffold 之下、后一条顶掉前一条）。`flutter build apk --release` 73.3MB 装机（emulator-5554，1080×2400 / 480dpi 即 360dp 逻辑宽）。
+
+端上实拍：首页最近记录三行图标各不相同（树 / 书 / 笔）；学习专注页设置抽屉里点「试一下结束提醒」，提示浮在抽屉之上、水平居中、宽随文字，正是图 2 那个反例的场景；便签页左滑删除后的「已删除「memoone」 撤销」也是同一个胶囊，落在底部分类栏上方。
+
 ## 1.1.4+13 二十四轮：工具行按格数平分、名片「寻」块加底、最近记录换排版
 
 三件事，都是实机看出来的：新用户下载后工具行默认五个入口却空出一格；「我的」名片在黑白主题下「寻」只剩一个字；最近记录要按参考图改成「类型在上、内容在下」并给「全部」加箭头。前两件是缺陷，第三件是改形态。

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../services/transfer_service.dart';
+import '../widgets/app_toast.dart';
 import 'review_models.dart';
 
 /// 年度回顾卡片页：把一年的汇总压成一张能保存 / 发出去的图。
@@ -28,9 +29,7 @@ class _YearCardPageState extends State<YearCardPage> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+    AppToast.show(context, SnackBar(content: Text(text)));
   }
 
   /// 把卡片渲染成 PNG 字节。pixelRatio 取 3：卡片逻辑宽 340，

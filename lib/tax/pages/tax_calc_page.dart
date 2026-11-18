@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../widgets/app_toast.dart';
 import '../data/calc_defs.dart';
 import '../data/tax_store.dart';
 import '../models/tax_models.dart';
@@ -49,7 +50,7 @@ class _TaxCalcPageState extends State<TaxCalcPage> {
     if (widget.presetNote != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
+        AppToast.show(context,
           SnackBar(
             content: Text(widget.presetNote!),
             behavior: SnackBarBehavior.floating,
@@ -127,7 +128,7 @@ class _TaxCalcPageState extends State<TaxCalcPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

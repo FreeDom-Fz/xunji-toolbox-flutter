@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../data/vault_store.dart';
 import '../models/vault_models.dart';
@@ -76,8 +77,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
+    AppToast.show(context, SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
   }
 
   Future<void> _create() async {
@@ -588,8 +588,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
     if (_password.text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _password.text));
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('密码已复制'), duration: Duration(milliseconds: 1500)));
+      AppToast.show(context, const SnackBar(content: Text('密码已复制'), duration: Duration(milliseconds: 1500)));
     }
   }
 

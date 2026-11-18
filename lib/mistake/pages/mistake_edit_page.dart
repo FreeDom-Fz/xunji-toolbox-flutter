@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/image_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/mistake_store.dart';
@@ -105,7 +106,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     } else {
       raw = await MistakeNative.readClipboardImage();
       if (raw == null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('剪贴板里没有图片')));
+        AppToast.show(context, const SnackBar(content: Text('剪贴板里没有图片')));
       }
     }
     if (!mounted || raw == null) return;
@@ -158,7 +159,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
       final String? path = await MistakeNative.pathOf(current);
       if (!mounted) return;
       if (path == null || !File(path).existsSync()) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('这张图在本地找不到了')));
+        AppToast.show(context, const SnackBar(content: Text('这张图在本地找不到了')));
         return;
       }
       await showDialog<void>(
@@ -283,8 +284,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 2200)));
+    AppToast.show(context, SnackBar(content: Text(text), duration: const Duration(milliseconds: 2200)));
   }
 
   @override

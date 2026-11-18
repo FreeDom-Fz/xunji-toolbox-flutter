@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/spring_reorder_list.dart';
 import '../data/memo_export.dart';
 import '../data/memo_store.dart';
@@ -345,9 +346,7 @@ class _MemoPageState extends State<MemoPage> {
   );
 
   void _toast(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
@@ -395,7 +394,7 @@ class _MemoPageState extends State<MemoPage> {
 
   Future<void> _openTrash() async {
     // 撤销条是全应用级的，跟着进回收站会挡住列表
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    AppToast.hideCurrent();
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const MemoTrashPage()));
   }
@@ -461,36 +460,18 @@ class _MemoPageState extends State<MemoPage> {
     await _store.moveToTrash(item.id);
     if (!mounted) return;
     setState(() => _pendingDelete.remove(item.id));
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar();
-    final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar =
-        messenger.showSnackBar(
-          SnackBar(
-            // 浮起来，别把底下那条新建 / 批量操作条压住
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
-            // 撤销只在刚删完那两秒里有意义，挂太久反而挡着看列表
-            duration: const Duration(seconds: 2),
-            content: Text('已删除「${item.displayTitle}」'),
-            action: SnackBarAction(
-              label: '撤销',
-              onPressed: () => _store.restore(item.id),
-            ),
-          ),
-        );
-    _closeBarLater(bar);
-  }
-
-  /// 带按钮的提示条在无障碍环境里 Material 不会自己计时收起，
-  /// 这里到点主动关一次，保证撤销窗口真的只有两秒。
-  void _closeBarLater(
-    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar,
-  ) {
-    Future<void>.delayed(const Duration(seconds: 2), () {
-      if (!mounted) return;
-      // close 对已经关掉的提示条是空操作，重复调用安全
-      bar.close();
-    });
+    // 浮起的位置、胶囊的形态、两秒的撤销窗口都由 AppToast 统一管，
+    // 这里只负责说什么、以及撤销做什么。
+    AppToast.show(
+      context,
+      SnackBar(
+        content: Text('已删除「${item.displayTitle}」'),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () => _store.restore(item.id),
+        ),
+      ),
+    );
   }
 
   Future<void> _deleteSelected() async {
@@ -506,25 +487,18 @@ class _MemoPageState extends State<MemoPage> {
     setState(() {
       _pendingDelete.removeAll(ids);
     });
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar();
-    final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar =
-        messenger.showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 84),
-            // 同上：撤销窗口收短，别一直挂在列表上方
-            duration: const Duration(seconds: 2),
-            content: Text(
-              '已删除 ${ids.length} 条，${MemoStore.trashKeepDays} 天内可恢复',
-            ),
-            action: SnackBarAction(
-              label: '撤销',
-              onPressed: () => _store.restoreMany(ids),
-            ),
-          ),
-        );
-    _closeBarLater(bar);
+    AppToast.show(
+      context,
+      SnackBar(
+        content: Text(
+          '已删除 ${ids.length} 条，${MemoStore.trashKeepDays} 天内可恢复',
+        ),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () => _store.restoreMany(ids),
+        ),
+      ),
+    );
   }
 
   Future<void> _markSelectedDone() async {

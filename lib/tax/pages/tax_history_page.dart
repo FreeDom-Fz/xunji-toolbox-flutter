@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/share_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/tax_export.dart';
 import '../data/tax_store.dart';
@@ -431,7 +432,7 @@ class _TaxHistoryPageState extends State<TaxHistoryPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../data/mistake_store.dart';
 import '../engine/mistake_engine.dart';
@@ -76,13 +77,12 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
           ? '这道题标为已掌握'
           : '下次复习：${MistakeEngine.dayText(next.nextReviewAt!, DateTime.now())} 09:00';
       if (tip.isNotEmpty) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(tip), duration: const Duration(milliseconds: 1600)));
+        AppToast.show(context, SnackBar(content: Text(tip), duration: const Duration(milliseconds: 1600)));
       }
     } catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('没记上：$error')));
+      AppToast.show(context, SnackBar(content: Text('没记上：$error')));
     }
   }
 

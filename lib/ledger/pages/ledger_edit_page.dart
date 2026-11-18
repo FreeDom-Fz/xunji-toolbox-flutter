@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/amount_calc.dart';
 import '../data/ledger_icons.dart';
 import '../data/ledger_store.dart';
@@ -151,7 +152,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
       _tags.clear();
       _time = DateTime.now();
     });
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(
         content: Text('已记一笔 ${entryTypeLabel(_type)} ${L.money(cents)}'),
         duration: const Duration(milliseconds: 1200),

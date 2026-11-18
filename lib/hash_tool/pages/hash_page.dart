@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../services/transfer_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../engine/hash_engine.dart';
 
@@ -42,8 +43,7 @@ class _HashPageState extends State<HashPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
+    AppToast.show(context, SnackBar(content: Text(text), duration: const Duration(milliseconds: 1600)));
   }
 
   void _selectAlgorithm(HashAlgorithm algorithm) {

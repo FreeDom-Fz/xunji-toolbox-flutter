@@ -15,6 +15,7 @@ import '../tax/data/tax_store.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 import '../vault/data/vault_store.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/module_backup.dart';
 import '../work/data/work_store.dart';
 import 'backup_crypto.dart';
@@ -970,7 +971,7 @@ class _BackupPageState extends State<BackupPage> {
 
   void _snack(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
     );
   }

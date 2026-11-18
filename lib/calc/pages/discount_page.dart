@@ -5,6 +5,7 @@ import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../engine/discount_engine.dart';
 
 /// 折扣与比价：折扣 / 满减 / 第二件半价 / 多件折扣，以及不同规格的单位价对比
@@ -92,7 +93,7 @@ class _DiscountPageState extends State<DiscountPage> {
 
   void _copy(String text, String toast) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(toast), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

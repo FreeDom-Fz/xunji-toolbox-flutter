@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/ledger_breakdown.dart';
 import '../data/ledger_fixed.dart';
 import '../data/ledger_icons.dart';
@@ -1375,8 +1376,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                         if (mounted) setState(() {});
                         final bool granted = await _syncFixedReminders(ask: true);
                         if (!granted && v && mounted) {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(const SnackBar(content: Text('通知权限没给，提醒暂时不会弹；可在系统设置里打开')));
+                          AppToast.show(context, const SnackBar(content: Text('通知权限没给，提醒暂时不会弹；可在系统设置里打开')));
                         }
                         if (mounted) setState(() {});
                       },
@@ -1476,8 +1476,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                               body: '这条是记账自检通知，15 秒后弹出；能收到就说明提醒链路是通的',
                             );
                             if (!mounted) return;
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(SnackBar(content: Text(ok ? '15 秒后弹测试通知，注意看通知栏' : '排不上测试通知，先检查通知权限')));
+                            AppToast.show(context, SnackBar(content: Text(ok ? '15 秒后弹测试通知，注意看通知栏' : '排不上测试通知，先检查通知权限')));
                           },
                           child: Text('试一条通知', style: TextStyle(fontSize: 12, color: p.brandBlue)),
                         ),

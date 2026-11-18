@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../data/note_doc.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/note_export_card.dart';
 
 /// 「以图片形式分享」的预览页：把便签渲染成一张长图，用户确认后再交给系统分享面板。
@@ -62,9 +63,7 @@ class _NoteSharePreviewPageState extends State<NoteSharePreviewPage> {
     if (!mounted) {
       return;
     }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,

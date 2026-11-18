@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/mind_map_view.dart';
 import '../widgets/name_dialog.dart';
 import '../widgets/node_actions.dart';
@@ -58,9 +59,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,

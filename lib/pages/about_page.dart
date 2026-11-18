@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app_info.dart';
 import '../services/link_service.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/module_ui.dart';
 
 /// 「关于我们」：App 身份 + 协议/备案占位 + 支持渠道。
@@ -37,9 +38,7 @@ class AboutPage extends StatelessWidget {
   }
 
   void _toast(BuildContext context, String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(text),
           behavior: SnackBarBehavior.floating,

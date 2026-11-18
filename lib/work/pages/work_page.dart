@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../ledger/data/ledger_store.dart';
 import '../../ledger/models/ledger_models.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/work_store.dart';
@@ -51,7 +52,7 @@ class _WorkPageState extends State<WorkPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(
         content: Text(text),
         duration: const Duration(milliseconds: 1800),

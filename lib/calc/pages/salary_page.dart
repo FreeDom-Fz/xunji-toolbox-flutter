@@ -5,6 +5,7 @@ import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../engine/salary_engine.dart';
 
 /// 工资到手：税前月薪 → 五险一金 → 个税 → 到手，外加年终奖两种计税对比
@@ -98,7 +99,7 @@ class _SalaryPageState extends State<SalaryPage> {
 
   void _copy(String text, String toast) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(toast), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

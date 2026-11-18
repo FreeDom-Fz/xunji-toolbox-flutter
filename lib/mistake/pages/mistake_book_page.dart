@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/transfer_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/mistake_store.dart';
@@ -113,7 +114,7 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
                   final bool ok = await MistakeNative.requestNotificationPermission();
                   if (!mounted) return;
                   setState(() => _notifGranted = ok);
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? '通知权限已开启' : '权限没给，去系统设置里打开')));
+                  AppToast.show(context, SnackBar(content: Text(ok ? '通知权限已开启' : '权限没给，去系统设置里打开')));
                 },
         ),
         SheetGap(),
@@ -123,7 +124,7 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
           onTap: () async {
             await MistakeNative.testAlarm(title: '寻烬工具箱 · 错题复习测试', body: '这是一条自检通知：看到它说明复习提醒能响。');
             if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('15 秒后应该会弹一条通知')));
+            AppToast.show(context, const SnackBar(content: Text('15 秒后应该会弹一条通知')));
           },
         ),
         SheetGap(),
@@ -158,8 +159,7 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
       if (!mounted) return;
       await _refreshStorage();
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(removed == 0 ? '没有需要清理的图片' : '清掉了 $removed 张没用的图')));
+      AppToast.show(context, SnackBar(content: Text(removed == 0 ? '没有需要清理的图片' : '清掉了 $removed 张没用的图')));
     }
   }
 
@@ -179,12 +179,12 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
     );
     if (!mounted) return;
     if (path == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('打包失败，稍后再试')));
+      AppToast.show(context, const SnackBar(content: Text('打包失败，稍后再试')));
       return;
     }
     final bool ok = await TransferService.shareFile(path: path, mime: 'application/zip', title: fileName);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(ok ? '备份已生成，选个应用存下来' : '文件生成了，但分享面板没打开')));
+    AppToast.show(context, SnackBar(content: Text(ok ? '备份已生成，选个应用存下来' : '文件生成了，但分享面板没打开')));
   }
 
   Future<void> _import() async {
@@ -192,7 +192,7 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
     if (!mounted || picked == null) return;
     final String json = picked['json'] ?? '';
     if (json.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('这个包里没有错题数据')));
+      AppToast.show(context, const SnackBar(content: Text('这个包里没有错题数据')));
       return;
     }
     final bool? ok = await showDialog<bool>(
@@ -216,10 +216,10 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
       MistakeReminder.sync(MistakeStore.instance, force: true);
       await _refreshStorage();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('已恢复 $count 道题')));
+      AppToast.show(context, SnackBar(content: Text('已恢复 $count 道题')));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('恢复失败：$error')));
+      AppToast.show(context, SnackBar(content: Text('恢复失败：$error')));
     }
   }
 

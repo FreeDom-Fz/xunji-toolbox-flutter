@@ -546,7 +546,7 @@ class _RecentRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
-                entry.module.icon,
+                _typeIcon(entry),
                 size: 19,
                 color: palette.textSecondary,
               ),
@@ -613,6 +613,22 @@ class _RecentRow extends StatelessWidget {
         return '笔记';
       default:
         return entry.module.label;
+    }
+  }
+
+  /// 图标跟着类型走，不跟着模块走：随手记和日记同属 memo 这一个模块，
+  /// 按模块取就会两行都是同一支笔。note 用树形，和首页三格里那支笔、
+  /// 那本书区分开。
+  IconData _typeIcon(TodayEntry entry) {
+    switch (entry.tag) {
+      case 'quick':
+        return Icons.edit_note_rounded;
+      case 'diary':
+        return Icons.auto_stories_rounded;
+      case 'note':
+        return Icons.account_tree_rounded;
+      default:
+        return entry.module.icon;
     }
   }
 

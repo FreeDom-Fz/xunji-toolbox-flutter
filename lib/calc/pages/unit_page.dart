@@ -5,6 +5,7 @@ import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../engine/unit_engine.dart';
 
 /// 单位换算：长度 / 面积 / 重量 / 体积 / 温度 / 速度 / 存储
@@ -56,7 +57,7 @@ class _UnitPageState extends State<UnitPage> {
 
   void _copy(String text) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

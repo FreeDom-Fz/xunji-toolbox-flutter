@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../checkin_router.dart';
 import '../data/checkin_store.dart';
@@ -81,9 +82,7 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(text),
           duration: const Duration(milliseconds: 1400),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/focus_run_store.dart';
@@ -268,7 +269,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(
         content: Text(text),
         duration: const Duration(milliseconds: 1800),
@@ -1034,8 +1035,7 @@ class _FocusSettingsSheetState extends State<_FocusSettingsSheet> {
         await FocusNative.requestNotificationPermission();
     if (!granted) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('通知没打开，先允许「寻烬工具箱」的通知')));
+        AppToast.show(context, const SnackBar(content: Text('通知没打开，先允许「寻烬工具箱」的通知')));
       }
       await FocusNative.openNotificationSettings();
       return;
@@ -1046,7 +1046,7 @@ class _FocusSettingsSheetState extends State<_FocusSettingsSheet> {
       vibrateOnly: _vibrateOnly,
     );
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppToast.show(context,
         SnackBar(content: Text(sent ? '已发一条测试提醒，下拉通知栏看看' : '测试提醒没发出去，检查通知权限')),
       );
     }

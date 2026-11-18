@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/simple_sheet.dart';
 import '../../widgets/spring_reorder_list.dart';
 import '../data/countdown_export.dart';
@@ -494,12 +495,11 @@ class _CountdownPageState extends State<CountdownPage> {
   }
 
   Future<void> _export(String kind) async {
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final String? path = kind == 'csv'
         ? await CountdownExport.shareCsv(_store)
         : await CountdownExport.shareBackup(_store);
     if (!mounted) return;
-    messenger.showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(path == null ? '导出没成功，稍后再试' : '已生成文件，选择保存位置或分享'), behavior: SnackBarBehavior.floating),
     );
   }

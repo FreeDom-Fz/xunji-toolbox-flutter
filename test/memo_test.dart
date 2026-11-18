@@ -543,12 +543,11 @@ void main() {
       expect(find.text('留下这条'), findsOneWidget);
       expect(find.textContaining('已删除'), findsOneWidget);
 
-      // 撤销窗口只留两秒，挂太久会一直挡着列表
-      final SnackBar bar = tester.widget<SnackBar>(find.byType(SnackBar));
-      expect(bar.duration, const Duration(seconds: 2));
+      // 撤销窗口只留两秒，挂太久会一直挡着列表：一秒半时还在，两秒后就收走
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(find.textContaining('已删除'), findsOneWidget);
 
-      // 页面自己会在两秒后主动收起，把这段时钟走完，别留下悬挂的定时器
-      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 800));
       await tester.pumpAndSettle();
       expect(find.textContaining('已删除'), findsNothing);
     });

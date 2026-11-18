@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/countdown_export.dart';
 import '../data/countdown_lunar.dart';
 import '../data/countdown_store.dart';
@@ -220,10 +221,9 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_fix_autostart'),
                                   onPressed: () async {
-                                    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
                                     final bool ok = await CountdownNative.openAutoStartSettings();
-                                    if (!ok) {
-                                      messenger.showSnackBar(
+                                    if (!ok && context.mounted) {
+                                      AppToast.show(context,
                                         const SnackBar(
                                           content: Text('没找到这机型的自启动页面，已打开应用详情，可在「自启动」或「电池」里设置'),
                                           duration: Duration(seconds: 4),
@@ -250,12 +250,12 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_test'),
                                   onPressed: () async {
-                                    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
                                     final bool ok = await CountdownNative.testAlarm(
                                       title: '寻烬工具箱 · 测试提醒',
                                       body: '看到这条说明通知链路是通的，15 秒后自动弹出',
                                     );
-                                    messenger.showSnackBar(
+                                    if (!context.mounted) return;
+                                    AppToast.show(context,
                                       SnackBar(
                                         content: Text(ok ? '已挂上一条测试提醒，约 15 秒后弹出（可先退到桌面看通知栏）' : '测试提醒没排上：当前环境没有原生闹钟能力'),
                                         duration: const Duration(seconds: 4),

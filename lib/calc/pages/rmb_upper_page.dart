@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../engine/rmb_upper.dart';
 
 /// 人民币大写：数字 ⇄ 大写，填单、开票、写收据时互相核对
@@ -85,7 +86,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
   void _copy(String text, String toast) {
     if (text.isEmpty) return;
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(toast), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

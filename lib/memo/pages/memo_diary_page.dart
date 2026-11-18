@@ -11,6 +11,7 @@ import '../../pages/note_share_preview_page.dart';
 import '../../services/image_service.dart';
 import '../../services/share_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
@@ -206,9 +207,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
   // ---- 分享 ----
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,

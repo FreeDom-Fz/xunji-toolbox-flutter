@@ -13,6 +13,7 @@ import '../services/image_service.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import '../util/note_meta.dart';
+import '../widgets/app_toast.dart';
 import 'note_share_preview_page.dart';
 
 /// 便签详情：置顶栏 → 所属文件夹 chip → 标题 → 上次编辑时间 / 字数 → 正文。
@@ -316,9 +317,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
   }
 
   void _snack(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,

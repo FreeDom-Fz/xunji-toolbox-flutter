@@ -5,6 +5,7 @@ import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../engine/interest_engine.dart';
 
 /// 存款 / 理财利息：一次性存入，单利或按年/月/日复利，算到期本息
@@ -60,7 +61,7 @@ class _InterestPageState extends State<InterestPage> {
 
   void _copy(String text) {
     Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
+    AppToast.show(context,
       SnackBar(content: Text(text), behavior: SnackBarBehavior.floating, duration: const Duration(seconds: 2)),
     );
   }

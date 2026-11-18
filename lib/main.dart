@@ -16,6 +16,7 @@ import 'pages/quick_access_store.dart';
 import 'theme/app_theme.dart';
 import 'theme/seed_store.dart';
 import 'theme/theme_store.dart';
+import 'widgets/app_toast.dart';
 
 /// 全局导航键：桌面快捷方式（记收入 / 记支出 / 本月账单）要把对应页面直接压上来
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -60,13 +61,12 @@ Future<void> main() async {
   });
 }
 
-/// 提示条挂在全应用级的 ScaffoldMessenger 上，翻页后会跟着飘到新页面。
-/// iOS 里提示只属于当前那一页，所以进出页面时统一收掉。
+/// 提示属于它出现的那一页，翻页就收掉，不做「跟着飘到新页面」。
+/// 提示现在挂在 rootOverlay 上（AppToast），不归某个 Scaffold 管，
+/// 所以出口换成 AppToast.hideCurrent()。
 class SnackBarScopeObserver extends NavigatorObserver {
   void _clear() {
-    final BuildContext? ctx = navigator?.context;
-    if (ctx == null) return;
-    ScaffoldMessenger.maybeOf(ctx)?.hideCurrentSnackBar();
+    AppToast.hideCurrent();
   }
 
   @override

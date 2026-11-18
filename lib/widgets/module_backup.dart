@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/transfer_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import 'simple_sheet.dart';
 
 /// 新模块（工时 / 专注 / 健身）共用的备份与恢复入口
@@ -197,7 +198,7 @@ Future<void> showModuleBackupSheet({
 }
 
 void _toast(BuildContext context, String text) {
-  ScaffoldMessenger.of(context).showSnackBar(
+  AppToast.show(context,
     SnackBar(content: Text(text), duration: const Duration(milliseconds: 1800)),
   );
 }

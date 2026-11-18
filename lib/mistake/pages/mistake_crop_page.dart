@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../services/mistake_native.dart';
 
 /// 裁剪页：拖动四角/整体，只用框内的部分
@@ -141,14 +142,14 @@ class _MistakeCropPageState extends State<MistakeCropPage> {
       if (!mounted) return;
       if (name == null) {
         setState(() => _busy = false);
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('这张图没能存下来，换一张试试')));
+        AppToast.show(context, const SnackBar(content: Text('这张图没能存下来，换一张试试')));
         return;
       }
       Navigator.of(context).pop(name);
     } catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$error')));
+      AppToast.show(context, SnackBar(content: Text('$error')));
     }
   }
 

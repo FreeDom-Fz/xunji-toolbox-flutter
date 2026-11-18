@@ -6,6 +6,7 @@ import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import 'name_dialog.dart';
 import 'simple_sheet.dart';
 
@@ -163,9 +164,7 @@ Future<void> _deleteNode(
 }
 
 void _snack(BuildContext context, String message) {
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
+  AppToast.show(context,
       SnackBar(
         content: Text(message),
         behavior: SnackBarBehavior.floating,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../../widgets/simple_sheet.dart';
 import '../data/countdown_lunar.dart';
 import '../data/countdown_store.dart';
@@ -761,7 +762,7 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
   Future<void> _save() async {
     final String title = _titleCtrl.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppToast.show(context,
         const SnackBar(
           content: Text('先给条目起个名字'),
           behavior: SnackBarBehavior.floating,
@@ -771,7 +772,7 @@ class _CountdownEditPageState extends State<CountdownEditPage> {
     }
     final int beforeDays = int.tryParse(_daysCtrl.text.trim()) ?? 3;
     if (_remindBefore && (beforeDays < 0 || beforeDays > 365)) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      AppToast.show(context,
         const SnackBar(
           content: Text('提前天数写 0–365 之间'),
           behavior: SnackBarBehavior.floating,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/transfer_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_toast.dart';
 import '../data/amount_calc.dart';
 import '../data/ledger_export.dart';
 import '../data/ledger_icons.dart';
@@ -31,8 +32,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
   }
 
   void _toast(String text) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(text), duration: const Duration(milliseconds: 1800)));
+    AppToast.show(context, SnackBar(content: Text(text), duration: const Duration(milliseconds: 1800)));
   }
 
   @override
@@ -1532,7 +1532,7 @@ class _RuleDialogState extends State<_RuleDialog> {
           onPressed: () async {
             final int? cents = AmountExpr.centsOf(_amount.text);
             if (cents == null || cents <= 0 || _categoryId.isEmpty || _accountId.isEmpty) {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('金额、分类、账户都要填')));
+              AppToast.show(context, const SnackBar(content: Text('金额、分类、账户都要填')));
               return;
             }
             final RecurringRule rule = RecurringRule(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/module_ui.dart';
 import 'data_export_service.dart';
 
@@ -45,10 +46,7 @@ class _DataExportPageState extends State<DataExportPage> {
       _busyKind = null;
       _busyFormat = null;
     });
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+    AppToast.show(context,
         SnackBar(
           content: Text(
             path == null
