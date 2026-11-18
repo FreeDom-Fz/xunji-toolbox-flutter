@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -147,6 +147,9 @@ class _MainPageState extends State<MainPage>
 
   DateTime? _exitArmedAt;
 
+  bool _exitHint = false;
+  Timer? _exitHintTimer;
+
   /// 首页很轻，误滑一下就关掉会丢正在看的这一屏：第一次返回只提示，第二次才走。
   void _onBackRequested() {
     final DateTime now = DateTime.now();
@@ -156,29 +159,64 @@ class _MainPageState extends State<MainPage>
       return;
     }
     _exitArmedAt = now;
-    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
-    // 这条只有六个字，按满宽铺开会留一大片空白：收成居中的短胶囊，
-    // 左右按屏宽算，窄屏也不会把字挤断；底边离底栏留出呼吸位，不贴着导航。
-    const double pillWidth = 168;
-    final double side = math.max(
-      16,
-      (MediaQuery.sizeOf(context).width - pillWidth) / 2,
-    );
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('再滑一次退出'),
-          duration: _exitWindow,
-          behavior: SnackBarBehavior.floating,
-          margin: EdgeInsets.fromLTRB(side, 0, side, 104),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+    _showExitHint();
+  }
+
+  /// 提示条自己画，不走 SnackBar：SnackBar 只能定宽，六个字塞进去是左对齐，
+  /// 宽度多余的部分全堆在右边，左右内边距就不等了。这里宽度跟着文字走，
+  /// 左右各留 18，怎么换字体都是等宽的。
+  void _showExitHint() {
+    _exitHintTimer?.cancel();
+    if (!_exitHint) {
+      setState(() => _exitHint = true);
+    }
+    // 和「两次返回」的窗口同一时段：窗口过去，提示跟着收掉。
+    _exitHintTimer = Timer(_exitWindow, () {
+      if (!mounted) return;
+      setState(() => _exitHint = false);
+    });
+  }
+
+  Widget _exitPill(BuildContext context) {
+    final SnackBarThemeData snack = Theme.of(context).snackBarTheme;
+    final ShapeBorder? shape = snack.shape;
+    final BorderRadius radius = shape is RoundedRectangleBorder
+        ? shape.borderRadius as BorderRadius? ?? BorderRadius.circular(14)
+        : BorderRadius.circular(14);
+    final BorderSide side = shape is RoundedRectangleBorder
+        ? shape.side
+        : BorderSide.none;
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+        decoration: BoxDecoration(
+          color: snack.backgroundColor ?? const Color(0xFF24272E),
+          borderRadius: radius,
+          border: side.width > 0 ? Border.fromBorderSide(side) : null,
+          boxShadow: (snack.elevation ?? 0) > 0
+              ? const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 14,
+                    offset: Offset(0, 5),
+                  ),
+                ]
+              : null,
         ),
-      );
+        child: Text(
+          '再滑一次退出',
+          style: (snack.contentTextStyle ?? const TextStyle(fontSize: 13.5))
+              .copyWith(decoration: TextDecoration.none),
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
+    _exitHintTimer?.cancel();
     SeedStore.instance.seed.removeListener(_onSeedChanged);
     ThemeStore.instance.mode.removeListener(_onModeChanged);
     _homeOffset.dispose();
@@ -386,6 +424,28 @@ class _MainPageState extends State<MainPage>
                         onTap: _toggleTheme,
                       );
                     },
+                  ),
+                ),
+
+              // 底部居中的短胶囊，浮在底栏上方；宽度跟着文字走，左右内边距相等
+              if (_exitHint)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 104,
+                  child: IgnorePointer(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 180),
+                      child: Center(child: _exitPill(context)),
+                      builder: (context, t, child) => Opacity(
+                        opacity: t,
+                        child: Transform.translate(
+                          offset: Offset(0, (1 - t) * 10),
+                          child: child,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
             ],

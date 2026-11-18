@@ -84,4 +84,19 @@ void main() {
     expect(exited(), isFalse);
     expect(find.text('再滑一次退出'), findsOneWidget);
   });
+
+  testWidgets('提示在 2.5 秒窗口过后自己收起', (WidgetTester tester) async {
+    await mockPlatformChannel(tester);
+
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    await sendBack(tester);
+    await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    expect(find.text('再滑一次退出'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2600));
+    await tester.pumpAndSettle();
+    expect(find.text('再滑一次退出'), findsNothing, reason: '窗口过了，提示该收掉，不该一直挂着');
+  });
 }
