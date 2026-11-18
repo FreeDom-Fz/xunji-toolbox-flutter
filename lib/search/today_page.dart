@@ -890,12 +890,13 @@ class _SummaryMetric extends StatelessWidget {
 }
 
 enum _TimelineFilter {
-  // 顺序即从左到右：账单最常用放在最左，「全部」永远压最右当复位键。
-  ledger("账单", Icons.receipt_long_rounded),
-  focus("专注", Icons.timer_rounded),
-  todo("待办", Icons.checklist_rounded),
+  // 顺序即从左到右：全部压在头一个当总览，后面按常用程度往右排：
+  // 记录 → 待办 → 专注 → 账单。
+  all("全部", Icons.apps_rounded),
   note("记录", Icons.edit_note_rounded),
-  all("全部", Icons.apps_rounded);
+  todo("待办", Icons.checklist_rounded),
+  focus("专注", Icons.timer_rounded),
+  ledger("账单", Icons.receipt_long_rounded);
 
   const _TimelineFilter(this.label, this.icon);
 
