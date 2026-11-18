@@ -2187,6 +2187,74 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 点「选择」→ 标题「已选 0 条」、筛选胶囊变暗、每行出空心圆；勾两条后变「已选 2 条」、两行淡色底。
 - 底部批量条「删除 2 条」在一处占满整行（待办视图才多一个「标为完成」），撤销条浮在它上方，不再压住按钮。
 
+## 1.1.4+13 二十一轮：返回双击退出、最近记录收口、认知树可见、换肤不闪、记录倒序
+
+这一轮是六条实机反馈一起改的，其中四条是行为口径、两条是肉眼可见的闪。
+
+### 返回改成「滑两次才退」
+
+原来在首页滑一次边缘就直接退出应用，误触代价太大。现在 `MainPage` 外面包了一层 `PopScope(canPop: false)`，把系统的返回手势先接住，自己判：
+
+- 第一次：只弹一条 floating 提示「再滑一次退出」，不退出。
+- 2.5 秒内再滑一次：`SystemNavigator.pop()`，正常退出。
+- 超过 2.5 秒：重新计时，还只是提示。
+
+窗口用 `_exitWindow = 2500ms`，时间戳记在 `_exitArmedAt`。提示条走全局 `snackBarTheme`（深灰底白字，和删除撤销那条同一套皮肤），`margin` 底部留 84，浮在底栏上方不压导航。
+
+### 「最近记录」只收写下来的东西
+
+首页这块原来直接取 `SearchService.today().entries` 的前三条，于是打卡、账目、待办完成、专注都会混进来，实质变成第二份「记录页」。
+
+问题在于 `today()` 被今日页、日回放、周/月复盘共用，不能在里面过滤。做法是给 `TodayEntry` 加一个机器可读的 `tag`（`'note'` / `'quick'` / `'diary'` / `'todo'` / 各模块名），另开一个只给首页用的入口：
+
+```dart
+SearchService.recentEntries({DateTime? day, int take = 3})
+```
+
+内部按 `{'quick', 'diary', 'note'}` 过滤，再 `.reversed.take(3)`。`meta` 是给人看的文案、随时会改，判类型只读 `tag`。
+
+### 删掉认知树笔记，首页不再留着那条
+
+根因不在首页，在数据层：`TreeRepository` 不是 `ChangeNotifier`，一个通知都不发，首页 `_data` 里也没有它，所以认知树的增删改对首页完全不可见——只有杀掉重进才会变。
+
+给仓库加了一个变更信号：
+
+- `final ValueNotifier<int> revision = ValueNotifier<int>(0)`；
+- 所有写操作最终都落到 `_persist()`，在那里 `revision.value++`，等于一处自增覆盖增/删/改/移动全部路径；
+- 首页 `_data` 的合并列表末尾接上 `TreeRepository.instance.revision`。
+
+### 换肤那一下不再闪
+
+`MainPage` 换肤是「两套场景叠放 + 圆形裁剪扩散」：扩散铺满那一帧撤掉上层、提交主题。问题出在提交与 `MaterialApp` 重建之间有一帧空档——上层已经撤了，底层还在用旧配色，整屏就闪回一次旧色。次要因素在底栏：`_TabItem` 的 `AnimatedContainer` 有 180ms 过渡，换肤时它会自己再补间一遍颜色。
+
+- 提交帧改成：`ThemeStore.setDark(target)` → `setState(_revealing = false; _iconDarkOverride = null; _visualDark = target)` → `_reveal.reset()` → `_syncTick.value++`，再用 `addPostFrameCallback` 清掉 `_visualDark`。空档帧里 `_isDark` 仍然是目标值，不再退回旧值。
+- 底栏 `AnimatedContainer` 的 key 改成 `'tab_disc_${dark}_${palette.brandBlue.toARGB32()}'` ——**故意不含 selected**。配色一变就换 key 重建，补齐直接落在目标色；选中态切换仍保留 180ms 过渡。
+- 另外注册了 `ThemeStore.instance.mode` 的监听：非动画期间（比如在「我的」直接改档位）清掉 `_visualDark`，避免残留。
+
+### 太阳图标态下改浅色，按钮背景回到自己的颜色
+
+`_iconDarkOverride` 原本在动画完成时被写成 `target` 并永久留着。「我的」页的外观三档是直接 `ThemeStore.setMode(...)`，不走首页那个按钮，override 就再也不更新——按钮拿旧值决定底色，和实际主题脱节。
+
+现在 `_iconDarkOverride` 的语义收窄成「只在动画那 900ms 里作数」，动画一结束立刻置空，按钮回到 `committedDark = _isDark`。
+
+### 「记录」页时间线改成倒序
+
+`_PeriodTimeline` / `_Timeline` 本身不做内部排序，直接按传入顺序分组渲染，所以只改 `today_page` 的 `shownEntries`：先按类型筛，再整体 `.reversed.toList()`。日期从新到旧，同一天里晚的在上；全天条目（打卡这类没有具体时刻的）自然落到当天组的末尾。
+
+### 验证
+
+- `dart format` + `flutter analyze` 干净，全量 **534 项通过**（上一轮基线 529，本轮新增 5）。
+- 新增 `test/exit_confirm_test.dart`：mock `SystemChannels.platform` 捕获 `SystemNavigator.pop`，从 `SystemChannels.navigation` 发 `popRoute` 模拟系统返回。①第一次只提示、窗口内第二次退出；②超过窗口只重新提示。窗口按真实时钟算，`tester.pump` 推不动它，第二条用例用 `tester.runAsync` 真等 3 秒。
+- 新增 `test/theme_no_flicker_test.dart`：①铺满那一帧底栏容器色就等于新 `surfaceContainer`、选中底片等于深色口径的 0.18，再等一轮也不动；②从 `ThemeStore.setMode` 改档位后，首页主题按钮的 `dark`、图标与底色都跟着变。
+- `test/search_test.dart` 加一条：首页最近记录每条 `tag ∈ {quick, diary, note}`，不含打卡/账目/专注，不含 `todo`，长度 ≤ 3、时间递减。
+- release 73.3MB，`adb install -r` 装机（emulator-5554）后逐条验收：最近记录只剩「Today · 日记」，打卡 rrr 不再出现；新建「treenote」后首页多一条「笔记 · 认知树」且排在最前，长按删除并确认后回首页该条已消失、记录条数 3 → 2；记录页 Today（07:56）排在 rrr（全天）之前；第一次返回弹「再滑一次退出」、连按两次退出到桌面；深色态进「我的」点「浅色」回首页，主题按钮回到白底月亮。
+
+### 已知边界
+
+- 认知树的删除保留了二次确认弹窗（「『treenote』会被删除，无法恢复」）。之前定的「删除不弹二次确认」只针对便签列表左滑那一套，这里没动。
+- 记录页倒序后，没有具体时刻的条目（`time == null`）会从末尾跑到最前，落到「未标日期」组；现有数据里没有这类条目，先按结构正常处理。
+- 换肤不闪是结构修复加测试断言，连拍 8 帧仍抓不到异常帧——真机肉眼复核仍是最可靠的验收方式。
+
 ## 1.1.4+13 二十轮：日记编辑页排版向「大标题 + 元信息」对齐
 
 实机反馈的原话：「便签里面的日记，整体看起来有点小气……标题、时间、内容的排版，看起来就很舒服，我希望便签里面的笔记的文字排版可以跟图一里面一样，文字大小显示间距都要一致」。附图是一个空白编辑器：大号灰标题占位「标题」，紧跟一行「11月18日 下午3:28 ｜ 0字」，下面才是正文。
