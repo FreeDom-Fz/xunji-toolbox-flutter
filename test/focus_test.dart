@@ -154,6 +154,8 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
       expect(find.text('25:00'), findsWidgets);
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
       expect(find.text('15:00'), findsWidgets);
@@ -175,6 +177,8 @@ void main() {
       useFakeClock(tester);
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_start')));
@@ -194,6 +198,8 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_subject_english')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
@@ -283,6 +289,8 @@ void main() {
 
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_start')));
@@ -362,6 +370,8 @@ void main() {
 
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_start')));
@@ -391,6 +401,8 @@ void main() {
       useFakeClock(tester);
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_start')));
@@ -410,6 +422,8 @@ void main() {
       useFakeClock(tester);
       await store.updateSettings(const FocusSettings(autoBreak: false));
       await tester.pumpWidget(const MaterialApp(home: FocusPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_plan_pill')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey<String>('focus_preset_15')));
       await tester.pumpAndSettle();

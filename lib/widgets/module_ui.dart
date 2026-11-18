@@ -271,10 +271,11 @@ class ModuleActionButton extends StatelessWidget {
             ),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Colors.white,
+                // 黑白深色下渐变全是近白，白字会糊在底上，按底色亮度反取墨色
+                color: AppPalette.inkOn(palette.brandBlue),
               ),
             ),
           ),

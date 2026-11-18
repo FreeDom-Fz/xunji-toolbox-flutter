@@ -11,6 +11,7 @@ import '../data/focus_store.dart';
 import '../engine/focus_engine.dart';
 import '../models/focus_models.dart';
 import '../services/focus_native.dart';
+import 'focus_settings_page.dart';
 
 /// 学习专注：番茄计时 + 今日 / 本周统计 + 最近记录
 class FocusPage extends StatefulWidget {
@@ -426,15 +427,56 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     }
   }
 
+  /// 这一轮多长：收起成顶部一颗胶囊，点开才是可选的几档。
+  ///
+  /// 原来四颗时长芯片常驻在盘下面，跟科目芯片堆在一起，一屏里两排胶囊分不清
+  /// 谁是「这一轮」谁是「做什么」；时长是低频改动，收进胶囊更省地方。
+  Future<void> _openPlan() async {
+    if (_running || _breaking) return;
+    final int current = _plannedMinutes;
+    await showAppSheet<void>(
+      context,
+      title: '这一轮多长',
+      children: <Widget>[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final int m in <int>[15, 25, 45, 60])
+                ModuleChip(
+                  key: ValueKey<String>('focus_preset_$m'),
+                  label: '$m 分钟',
+                  selected: current == m,
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    _selectMinutes(m);
+                  },
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Text(
+            '这里只改这一轮；默认时长和休息时长在设置里改',
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.45,
+              color: paletteOf(context).textTertiary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Future<void> _openSettings() async {
-    await showModalBottomSheet<FocusSettings>(
-      context: context,
-      backgroundColor: paletteOf(context).sheetBg,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => FocusSettingsPage(initial: _store.settings),
       ),
-      builder: (_) => _FocusSettingsSheet(initial: _store.settings),
     );
     if (!mounted) return;
     if (!_running && !_breaking) {
@@ -530,7 +572,9 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                         running: _running,
                         breaking: _breaking,
                         subject: _subject,
-                        onSelectMinutes: _selectMinutes,
+                        breakMinutes: _store.settings.breakMinutes,
+                        autoBreak: _store.settings.autoBreak,
+                        onOpenPlan: _openPlan,
                         onSelectSubject: _selectSubject,
                         onStart: _start,
                         onPause: _pause,
@@ -620,7 +664,9 @@ class _TimerCard extends StatelessWidget {
     required this.running,
     required this.breaking,
     required this.subject,
-    required this.onSelectMinutes,
+    required this.breakMinutes,
+    required this.autoBreak,
+    required this.onOpenPlan,
     required this.onSelectSubject,
     required this.onStart,
     required this.onPause,
@@ -633,7 +679,9 @@ class _TimerCard extends StatelessWidget {
   final bool running;
   final bool breaking;
   final FocusSubject subject;
-  final ValueChanged<int> onSelectMinutes;
+  final int breakMinutes;
+  final bool autoBreak;
+  final VoidCallback onOpenPlan;
   final ValueChanged<FocusSubject> onSelectSubject;
   final VoidCallback onStart;
   final VoidCallback onPause;
@@ -646,16 +694,25 @@ class _TimerCard extends StatelessWidget {
     final int total = plannedMinutes * 60;
     final double progress = total <= 0 ? 0 : (total - remainingSeconds) / total;
     final bool started = running || (!breaking && remainingSeconds < total);
+    final Color accent = breaking
+        ? const Color(0xFF25A26B)
+        : palette.brandBlue;
     final String statusText = breaking
         ? '休息中 · 不计入统计'
-        : (running
-              ? '专注中 · ${focusSubjectLabel(subject)}'
-              : '$plannedMinutes 分钟一轮');
+        : (running ? '专注中 · ${focusSubjectLabel(subject)}' : '还没开始');
 
     return ModuleCard(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       child: Column(
         children: <Widget>[
+          _PlanPill(
+            breaking: breaking,
+            plannedMinutes: plannedMinutes,
+            breakMinutes: breakMinutes,
+            autoBreak: autoBreak,
+            onTap: breaking ? null : onOpenPlan,
+          ),
+          const SizedBox(height: 10),
           SizedBox(
             width: 196,
             height: 196,
@@ -669,9 +726,7 @@ class _TimerCard extends StatelessWidget {
                     value: progress.clamp(0.0, 1.0),
                     strokeWidth: 7,
                     backgroundColor: palette.surfaceContainer,
-                    valueColor: AlwaysStoppedAnimation<Color>(
-                      breaking ? const Color(0xFF25A26B) : palette.brandBlue,
-                    ),
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
                   ),
                 ),
                 Column(
@@ -691,7 +746,7 @@ class _TimerCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       statusText,
                       key: const ValueKey<String>('focus_status'),
@@ -699,6 +754,12 @@ class _TimerCard extends StatelessWidget {
                         fontSize: 12,
                         color: palette.textSecondary,
                       ),
+                    ),
+                    const SizedBox(height: 9),
+                    _DialTicks(
+                      progress: progress.clamp(0.0, 1.0),
+                      accent: accent,
+                      track: palette.textTertiary,
                     ),
                   ],
                 ),
@@ -721,22 +782,7 @@ class _TimerCard extends StatelessWidget {
               child: const Text('跳过休息'),
             ),
           ] else ...<Widget>[
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: <Widget>[
-                for (final int m in <int>[15, 25, 45, 60])
-                  ModuleChip(
-                    key: ValueKey<String>('focus_preset_$m'),
-                    label: '$m 分钟',
-                    selected: plannedMinutes == m,
-                    onTap: () => onSelectMinutes(m),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -794,6 +840,153 @@ class _TimerCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 表盘上方那颗「这一轮多长」的胶囊：点开换档，跑着的时候不让换
+class _PlanPill extends StatelessWidget {
+  const _PlanPill({
+    required this.breaking,
+    required this.plannedMinutes,
+    required this.breakMinutes,
+    required this.autoBreak,
+    required this.onTap,
+  });
+
+  final bool breaking;
+  final int plannedMinutes;
+  final int breakMinutes;
+  final bool autoBreak;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    final String main = breaking
+        ? '休息 $plannedMinutes 分钟'
+        : '$plannedMinutes 分钟一轮';
+    final String? extra =
+        breaking || !autoBreak || breakMinutes <= 0 ? null : '休 $breakMinutes 分钟';
+    return Material(
+      color: palette.surfaceContainer,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: const ValueKey<String>('focus_plan_pill'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: EdgeInsets.fromLTRB(14, 7, onTap == null ? 14 : 9, 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: palette.cardStroke),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                main,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textPrimary,
+                ),
+              ),
+              if (extra != null) ...<Widget>[
+                Text(
+                  ' · ',
+                  style: TextStyle(fontSize: 12.5, color: palette.textTertiary),
+                ),
+                Text(
+                  extra,
+                  style: TextStyle(fontSize: 12.5, color: palette.textSecondary),
+                ),
+              ],
+              if (onTap != null) ...<Widget>[
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 15,
+                  color: palette.textTertiary,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 表盘里那条线刻度：已走的部分压一条亮线，末端一根游标
+class _DialTicks extends StatelessWidget {
+  const _DialTicks({
+    required this.progress,
+    required this.accent,
+    required this.track,
+  });
+
+  final double progress;
+  final Color accent;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 116,
+      height: 24,
+      child: CustomPaint(
+        painter: _DialTicksPainter(
+          progress: progress,
+          accent: accent,
+          track: track,
+        ),
+      ),
+    );
+  }
+}
+
+class _DialTicksPainter extends CustomPainter {
+  const _DialTicksPainter({
+    required this.progress,
+    required this.accent,
+    required this.track,
+  });
+
+  final double progress;
+  final Color accent;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double baseY = size.height - 4;
+    canvas.drawRect(
+      Rect.fromLTRB(0, baseY - 0.5, size.width, baseY + 0.5),
+      Paint()..color = track.withValues(alpha: 0.30),
+    );
+    // 刻度：两端与中点是长刻度，其余短一截
+    for (int i = 0; i <= 10; i++) {
+      final double x = size.width * i / 10;
+      final bool major = i % 5 == 0;
+      final double h = major ? 10 : 6;
+      canvas.drawRect(
+        Rect.fromLTRB(x - 0.5, baseY - h, x + 0.5, baseY),
+        Paint()..color = track.withValues(alpha: major ? 0.75 : 0.45),
+      );
+    }
+    final double wx = (size.width * progress).clamp(1.5, size.width - 1.5);
+    if (progress > 0) {
+      canvas.drawRect(
+        Rect.fromLTRB(0, baseY - 1.4, wx, baseY),
+        Paint()..color = accent.withValues(alpha: 0.9),
+      );
+    }
+    final Paint knob = Paint()..color = accent;
+    canvas.drawRect(Rect.fromLTRB(wx - 1.2, 0, wx + 1.2, baseY), knob);
+    canvas.drawCircle(Offset(wx, 3), 3, knob);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DialTicksPainter old) =>
+      old.progress != progress || old.accent != accent || old.track != track;
 }
 
 class _Stat extends StatelessWidget {
@@ -984,258 +1177,6 @@ class _SessionRow extends StatelessWidget {
             Icon(Icons.close, size: 15, color: palette.textTertiary),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _FocusSettingsSheet extends StatefulWidget {
-  const _FocusSettingsSheet({required this.initial});
-
-  final FocusSettings initial;
-
-  @override
-  State<_FocusSettingsSheet> createState() => _FocusSettingsSheetState();
-}
-
-class _FocusSettingsSheetState extends State<_FocusSettingsSheet> {
-  late int _minutes;
-  late int _break;
-  late int _goal;
-  late bool _autoBreak;
-  late bool _vibrateOnly;
-
-  @override
-  void initState() {
-    super.initState();
-    _minutes = widget.initial.defaultMinutes;
-    _break = widget.initial.breakMinutes;
-    _goal = widget.initial.dailyGoalMinutes;
-    _autoBreak = widget.initial.autoBreak;
-    _vibrateOnly = widget.initial.vibrateOnly;
-  }
-
-  Future<void> _save() async {
-    await FocusStore.instance.updateSettings(
-      FocusSettings(
-        defaultMinutes: _minutes,
-        breakMinutes: _break,
-        dailyGoalMinutes: _goal,
-        autoBreak: _autoBreak,
-        vibrateOnly: _vibrateOnly,
-      ),
-    );
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  /// 自检：立刻发一条和「到点」时一模一样的通知，用来确认渠道与权限真的通了
-  Future<void> _testReminder() async {
-    final bool granted =
-        await FocusNative.hasNotificationPermission() ||
-        await FocusNative.requestNotificationPermission();
-    if (!granted) {
-      if (mounted) {
-        AppToast.show(context, const SnackBar(content: Text('通知没打开，先允许「寻烬工具箱」的通知')));
-      }
-      await FocusNative.openNotificationSettings();
-      return;
-    }
-    final bool sent = await FocusNativeBridge.testReminder(
-      title: '这一轮专注到点了',
-      body: '编程 · $_minutes 分钟已经跑完，回来把它记下（这是测试提醒，不是真到点）',
-      vibrateOnly: _vibrateOnly,
-    );
-    if (mounted) {
-      AppToast.show(context,
-        SnackBar(content: Text(sent ? '已发一条测试提醒，下拉通知栏看看' : '测试提醒没发出去，检查通知权限')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              margin: const EdgeInsets.only(top: 10),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: palette.textTertiary.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '专注设置',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: palette.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            const SheetSection('默认一轮多久'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  for (final int m in <int>[15, 25, 45, 60])
-                    ModuleChip(
-                      key: ValueKey<String>('focus_set_minutes_$m'),
-                      label: '$m 分钟',
-                      selected: _minutes == m,
-                      onTap: () => setState(() => _minutes = m),
-                    ),
-                ],
-              ),
-            ),
-            const SheetSection('休息多久'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  for (final int b in <int>[5, 10, 15])
-                    ModuleChip(
-                      key: ValueKey<String>('focus_set_break_$b'),
-                      label: '$b 分钟',
-                      selected: _break == b,
-                      onTap: () => setState(() => _break = b),
-                    ),
-                ],
-              ),
-            ),
-            const SheetSection('每天目标'),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  for (final int g in <int>[60, 120, 180, 240])
-                    ModuleChip(
-                      key: ValueKey<String>('focus_set_goal_$g'),
-                      label: FocusEngine.durationText(g),
-                      selected: _goal == g,
-                      onTap: () => setState(() => _goal = g),
-                    ),
-                ],
-              ),
-            ),
-            const SheetSection('提醒与休息'),
-            _ToggleRow(
-              switchKey: 'focus_set_auto_break',
-              title: '跑完自动进入休息',
-              subtitle: '跑满一整轮就切到休息倒计时；提前「结束并记下」不进入',
-              value: _autoBreak,
-              onChanged: (bool v) => setState(() => _autoBreak = v),
-            ),
-            SheetGap(),
-            _ToggleRow(
-              switchKey: 'focus_set_vibrate_only',
-              title: '提醒只震动、不响铃',
-              subtitle: '到点通知换用静默渠道，锁屏也照常有震动提示',
-              value: _vibrateOnly,
-              onChanged: (bool v) => setState(() => _vibrateOnly = v),
-            ),
-            const SheetSection('结束提醒'),
-            SheetRow(
-              key: const ValueKey<String>('focus_test_notify'),
-              title: '试一下结束提醒',
-              subtitle: '一轮到点时就是这样一条通知，切后台或锁屏也照常响',
-              onTap: _testReminder,
-            ),
-            SheetGap(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-              child: Row(
-                children: <Widget>[
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('取消'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    key: const ValueKey<String>('focus_set_save'),
-                    onPressed: _save,
-                    child: const Text('保存'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 设置弹层里的一行开关：左边标题 + 说明，右边 Switch
-class _ToggleRow extends StatelessWidget {
-  const _ToggleRow({
-    required this.switchKey,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String switchKey;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Switch(
-            key: ValueKey<String>(switchKey),
-            value: value,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }
