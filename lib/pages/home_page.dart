@@ -19,27 +19,23 @@ import 'module_catalog.dart';
 import 'more_page.dart';
 import 'quick_access_store.dart';
 
-/// 主页：顶部标题栏（右侧留给浮动的主题按钮）+ 横向快捷栏 + 最近记录
+/// 主页：顶部标题栏（右侧留给浮动的主题按钮）+ 平分工具行 + 最近记录
 ///
-/// 快捷栏默认五个模块，末尾「更多」固定在右侧；工具不再占首页一行，
-/// 全部收进「更多」。认知树只是普通快捷入口，不再做唯一主卡。
+/// 工具行默认五个模块加末尾「更多」，整行按格数平分；其余模块都收在「更多」里。
+/// 认知树只是普通快捷入口，不再做唯一主卡。
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     this.homeOffset,
-    this.quickOffset,
     this.swipePage,
     this.syncTick,
     this.reportOffsets = true,
     this.onOpenRecords,
   });
 
-  /// 换肤时旧场景与新场景各有一份首页。两条滚动位置通过同一个 notifier 同步，
-  /// 否则扩散层会从顶部起跳，主题提交后再跳回原来的底部位置。
+  /// 首页整体滚动位置。换肤时旧场景与新场景各有一份首页，滚动位置通过同一个
+  /// notifier 同步，否则扩散层会从顶部起跳，主题提交后再跳回原来的底部位置。
   final ValueNotifier<double>? homeOffset;
-
-  /// 横向快捷栏同样要跨场景同步；否则滑到末尾换肤时，新场景会先从第一项开始。
-  final ValueNotifier<double>? quickOffset;
 
   /// 左卡当前页（0 打卡 / 1 待办）。同上，属于「两套场景必须共用的 UI 状态」：
   /// 只存在某一套 State 里，换肤就会先跳回打卡页再跳回来。
@@ -65,10 +61,6 @@ class _HomePageState extends State<HomePage> {
     initialScrollOffset: widget.homeOffset?.value ?? 0,
   );
 
-  late final ScrollController _quickScroll = ScrollController(
-    initialScrollOffset: widget.quickOffset?.value ?? 0,
-  );
-
   late final Listenable _data = Listenable.merge(<Listenable>[
     MemoStore.instance,
     LedgerStore.instance,
@@ -84,22 +76,18 @@ class _HomePageState extends State<HomePage> {
   ]);
 
   bool _applyingExternal = false;
-  bool _applyingQuickExternal = false;
 
   @override
   void initState() {
     super.initState();
     widget.homeOffset?.addListener(_applyExternalOffset);
-    widget.quickOffset?.addListener(_applyExternalQuickOffset);
     widget.syncTick?.addListener(_syncFromExternal);
     _scroll.addListener(_reportOffset);
-    _quickScroll.addListener(_reportQuickOffset);
     _data.addListener(_onDataChanged);
     _ensureLoaded();
     // 新场景可能在离屏时还没有可用的滚动尺寸；首帧结束后再对齐一次。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _applyExternalOffset();
-      _applyExternalQuickOffset();
     });
   }
 
@@ -119,11 +107,6 @@ class _HomePageState extends State<HomePage> {
       oldWidget.homeOffset?.removeListener(_applyExternalOffset);
       widget.homeOffset?.addListener(_applyExternalOffset);
     }
-    if (oldWidget.quickOffset != widget.quickOffset) {
-      oldWidget.quickOffset?.removeListener(_applyExternalQuickOffset);
-      widget.quickOffset?.addListener(_applyExternalQuickOffset);
-      _applyExternalQuickOffset();
-    }
     if (oldWidget.syncTick != widget.syncTick) {
       oldWidget.syncTick?.removeListener(_syncFromExternal);
       widget.syncTick?.addListener(_syncFromExternal);
@@ -139,23 +122,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _reportQuickOffset() {
-    if (!widget.reportOffsets) return;
-    if (_applyingQuickExternal || widget.quickOffset == null) return;
-    final double value = _quickScroll.offset;
-    if ((widget.quickOffset!.value - value).abs() > 0.5) {
-      widget.quickOffset!.value = value;
-    }
-  }
-
   void _syncFromExternal() {
     // 扩散开始那一帧离屏场景才真正拿到布局尺寸；本帧对齐不到时，下一帧再补一次。
     _applyExternalOffset();
-    _applyExternalQuickOffset();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _applyExternalOffset();
-      _applyExternalQuickOffset();
     });
   }
 
@@ -173,30 +145,13 @@ class _HomePageState extends State<HomePage> {
     _applyingExternal = false;
   }
 
-  void _applyExternalQuickOffset() {
-    final ValueNotifier<double>? source = widget.quickOffset;
-    if (source == null || !mounted || !_quickScroll.hasClients) return;
-    final ScrollPosition position = _quickScroll.position;
-    if (!position.hasContentDimensions) return;
-    final double target = source.value
-        .clamp(position.minScrollExtent, position.maxScrollExtent)
-        .toDouble();
-    if ((position.pixels - target).abs() < 0.5) return;
-    _applyingQuickExternal = true;
-    _quickScroll.jumpTo(target);
-    _applyingQuickExternal = false;
-  }
-
   @override
   void dispose() {
     widget.homeOffset?.removeListener(_applyExternalOffset);
-    widget.quickOffset?.removeListener(_applyExternalQuickOffset);
     widget.syncTick?.removeListener(_syncFromExternal);
     _scroll.removeListener(_reportOffset);
-    _quickScroll.removeListener(_reportQuickOffset);
     _data.removeListener(_onDataChanged);
     _scroll.dispose();
-    _quickScroll.dispose();
     super.dispose();
   }
 
@@ -268,13 +223,12 @@ class _HomePageState extends State<HomePage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 0, 0),
+                      padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                       child: ListenableBuilder(
                         listenable: quick,
                         builder: (BuildContext context, _) => _QuickRail(
                           palette: palette,
                           quick: quick,
-                          controller: _quickScroll,
                           onOpenMore: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               settings: const RouteSettings(name: '/more'),
@@ -340,9 +294,19 @@ class _HomePageState extends State<HomePage> {
                               minimumSize: const Size(0, 32),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: const Text(
-                              '全部',
-                              style: TextStyle(fontSize: 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                const Text(
+                                  '全部',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 15,
+                                  color: palette.textSecondary,
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -386,23 +350,27 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+/// 一行工具入口：按实际格数把整行平分。
+///
+/// 上一版是「固定 52dp 的横向列表 + 右端钉住的『更多』」。那套尺寸只在
+/// 360dp 逻辑宽上刚好铺满，换成常见的 393/411dp 机身右端就空出半格，
+/// 看起来像少放了一个入口；补到第 6 项时，第 6 格还会被右侧预留裁掉。
+/// 现在格宽由「快捷入口数 + 1（更多）」平分得出：五个入口是 6 格、
+/// 六个入口是 7 格，任何屏宽都不留空档。「更多」也不再单独描边、盖渐变，
+/// 与其它格同款，整行读成一条连续的工具行。
 class _QuickRail extends StatelessWidget {
   const _QuickRail({
     required this.palette,
     required this.quick,
-    required this.controller,
     required this.onOpenMore,
   });
 
   final AppPalette palette;
   final QuickAccessStore quick;
-  final ScrollController controller;
   final VoidCallback onOpenMore;
 
-  static const double _itemWidth = 52;
+  /// 格与格的缝。平分之后这一档只负责呼吸，不参与定位。
   static const double _gap = 2;
-  static const double _moreWidth = 52;
-  static const double _moreRight = 12;
 
   @override
   Widget build(BuildContext context) {
@@ -412,76 +380,30 @@ class _QuickRail extends StatelessWidget {
     ];
 
     return SizedBox(
+      key: const ValueKey<String>('home_quick_rail'),
       height: 84,
-      child: Stack(
+      child: Row(
         children: <Widget>[
-          Positioned.fill(
-            child: ListView.separated(
-              key: const ValueKey<String>('home_quick_rail'),
-              scrollDirection: Axis.horizontal,
-              controller: controller,
-              padding: const EdgeInsets.only(
-                right: _moreWidth + _moreRight + 8,
-              ),
-              itemCount: modules.length,
-              separatorBuilder: (_, _) => const SizedBox(width: _gap),
-              itemBuilder: (BuildContext context, int index) {
-                final AppModule module = modules[index];
-                return _QuickItem(
-                  key: ValueKey<String>('home_quick_${module.keyName}'),
-                  palette: palette,
-                  icon: module.icon,
-                  label: module.shortLabel,
-                  width: _itemWidth,
-                  onTap: () => module.open(context),
-                );
-              },
-            ),
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            bottom: 0,
-            width: _moreWidth + _moreRight,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: <Color>[
-                      palette.surface.withValues(alpha: 0),
-                      palette.surface.withValues(alpha: 0.82),
-                      palette.surface,
-                    ],
-                    stops: const <double>[0, 0.45, 1],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 0,
-            right: _moreRight,
-            bottom: 0,
-            width: _moreWidth,
-            child: Container(
-              decoration: BoxDecoration(
-                color: palette.surface,
-                border: Border(
-                  left: BorderSide(
-                    color: palette.cardStroke.withValues(alpha: 0.6),
-                  ),
-                ),
-              ),
+          for (int i = 0; i < modules.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: _gap),
+            Expanded(
               child: _QuickItem(
-                key: const ValueKey<String>('home_more'),
+                key: ValueKey<String>('home_quick_${modules[i].keyName}'),
                 palette: palette,
-                icon: Icons.apps_rounded,
-                label: '更多',
-                width: _moreWidth,
-                onTap: onOpenMore,
+                icon: modules[i].icon,
+                label: modules[i].shortLabel,
+                onTap: () => modules[i].open(context),
               ),
+            ),
+          ],
+          if (modules.isNotEmpty) const SizedBox(width: _gap),
+          Expanded(
+            child: _QuickItem(
+              key: const ValueKey<String>('home_more'),
+              palette: palette,
+              icon: Icons.apps_rounded,
+              label: '更多',
+              onTap: onOpenMore,
             ),
           ),
         ],
@@ -496,14 +418,12 @@ class _QuickItem extends StatelessWidget {
     required this.palette,
     required this.icon,
     required this.label,
-    required this.width,
     required this.onTap,
   });
 
   final AppPalette palette;
   final IconData icon;
   final String label;
-  final double width;
   final VoidCallback onTap;
 
   @override
@@ -513,8 +433,9 @@ class _QuickItem extends StatelessWidget {
       radius: 26,
       containedInkWell: true,
       highlightShape: BoxShape.rectangle,
-      child: SizedBox(
-        width: width,
+      // 宽度由外面的 Expanded 平分；整格上下撑满，点击区覆盖整条 84 高，
+      // 不再是只贴着图标和文字那一小段。
+      child: SizedBox.expand(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
@@ -607,6 +528,7 @@ class _RecentRow extends StatelessWidget {
     final String right = entry.amountText.trim().isNotEmpty
         ? entry.amountText
         : _timeText(entry.time);
+    final String body = entry.text.trim();
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -615,15 +537,17 @@ class _RecentRow extends StatelessWidget {
         child: Row(
           children: <Widget>[
             Container(
-              width: 38,
-              height: 38,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: palette.surfaceContainer,
+                // 图标块用调色板里固定的「图标底」，比卡面亮一档，
+                // 黑白配色下也不会和底色糊在一起。
+                color: palette.iconTileBg,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 entry.module.icon,
-                size: 20,
+                size: 19,
                 color: palette.textSecondary,
               ),
             ),
@@ -632,8 +556,10 @@ class _RecentRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  // 类型在上、内容在下：主行是「日记 / 随手记 / 笔记」，
+                  // 副行才是写了什么。左卡与时间线仍是标题打头，这里只改首页。
                   Text(
-                    entry.text,
+                    _typeLabel(entry),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -642,10 +568,10 @@ class _RecentRow extends StatelessWidget {
                       color: palette.textPrimary,
                     ),
                   ),
-                  if (entry.meta.trim().isNotEmpty) ...<Widget>[
+                  if (body.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 3),
                     Text(
-                      entry.meta,
+                      body,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -661,16 +587,33 @@ class _RecentRow extends StatelessWidget {
             Text(
               right,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 12,
                 color: entry.good
                     ? palette.brandBlueDark
-                    : palette.textTertiary,
+                    : palette.textSecondary,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// 最近记录的「类型」名。首页这一块只收随手记、日记、认知树笔记三类，
+  /// 按 [TodayEntry.tag] 落定；模块长名（如「极简便签」）留给记录页，
+  /// 放在主行既长也不具体。认知树笔记叫「笔记」而不是「认知树」，
+  /// 免得和工具行里那个同名入口撞成两处同样的字。
+  String _typeLabel(TodayEntry entry) {
+    switch (entry.tag) {
+      case 'quick':
+        return '随手记';
+      case 'diary':
+        return '日记';
+      case 'note':
+        return '笔记';
+      default:
+        return entry.module.label;
+    }
   }
 
   String _timeText(DateTime? time) {

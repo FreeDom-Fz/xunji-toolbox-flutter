@@ -133,8 +133,8 @@ void main() {
     await tester.pumpWidget(app(const MorePage()));
     await tester.pumpAndSettle();
 
-    final double screenWidth = tester.view.physicalSize.width /
-        tester.view.devicePixelRatio;
+    final double screenWidth =
+        tester.view.physicalSize.width / tester.view.devicePixelRatio;
     for (final String key in <String>[
       'cognition',
       'ledger',
@@ -159,43 +159,44 @@ void main() {
     expect(delegate.crossAxisCount, 3);
   });
 
-  testWidgets('两份首页共用快捷栏滚动位置', (WidgetTester tester) async {
+  testWidgets('快捷栏按格数平分，六个入口加更多都落在行内', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 3;
+    tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await QuickAccessStore.instance.add('work');
-    final ValueNotifier<double> quickOffset = ValueNotifier<double>(0);
-    addTearDown(quickOffset.dispose);
+    addTearDown(() => QuickAccessStore.instance.reset());
 
-    await tester.pumpWidget(
-      app(
-        Scaffold(
-          body: Column(
-            children: <Widget>[
-              Expanded(child: HomePage(quickOffset: quickOffset)),
-              Expanded(child: HomePage(quickOffset: quickOffset)),
-            ],
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(app(const Scaffold(body: HomePage())));
     await tester.pumpAndSettle();
 
-    final Finder rails = find.byKey(
-      const ValueKey<String>('home_quick_rail'),
-    );
-    expect(rails, findsNWidgets(2));
+    final Finder rail = find.byKey(const ValueKey<String>('home_quick_rail'));
+    final Rect railRect = tester.getRect(rail);
 
-    await tester.drag(rails.first, const Offset(-120, 0));
-    await tester.pump();
+    // 1080 / 2.625 = 411dp。上一版固定 52dp 的排法在这种机身上会空出半格，
+    // 第 6 格还会被右侧预留裁掉；平分之后七格都必须完整落在行内。
+    for (final String key in <String>[
+      'home_quick_cognition',
+      'home_quick_ledger',
+      'home_quick_checkin',
+      'home_quick_focus',
+      'home_quick_memo',
+      'home_quick_work',
+      'home_more',
+    ]) {
+      final Rect rect = tester.getRect(find.byKey(ValueKey<String>(key)));
+      expect(rect.left, greaterThanOrEqualTo(railRect.left - 0.5));
+      expect(rect.right, lessThanOrEqualTo(railRect.right + 0.5));
+      expect(rect.width, greaterThan(0));
+      expect(rect.height, railRect.height);
+    }
 
-    final ScrollableState second = tester.state<ScrollableState>(
-      find.descendant(of: rails.at(1), matching: find.byType(Scrollable)),
+    expect(
+      find.descendant(of: rail, matching: find.byType(Scrollable)),
+      findsNothing,
+      reason: '平分之后不再需要横向滚动',
     );
-    expect(quickOffset.value, greaterThan(0));
-    expect(second.position.pixels, greaterThan(0));
   });
 
   test('快捷栏默认五项，最多六项', () {

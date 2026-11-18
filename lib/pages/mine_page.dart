@@ -604,13 +604,22 @@ class _AppMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    // 底色和字色都取调色板里的角色色，不再用 `primaryContainer`：
+    // 黑白配色是灰色种子派生的，浅色下 primaryContainer 与卡片底
+    // （surfaceContainer）几乎同色，方块整个消失，只剩一个孤零零的「寻」。
+    // 黑白下再深一档用 `cardStroke`（浅 #E6E6E6 / 深 #2E2E2E）：
+    // `iconTileBg` 在黑白浅色下是 #ECECEC，对卡底 #F2F2F2 只差 6 级，
+    // 实机上仍像“没有底”；换成描边色后浅色差 12 级、深色差 20 级，
+    // 与全站卡片的描边同一层级，54 的方块足够立住。
+    // 彩色主题下 `iconTileBg` 是种子色薄化的方块，本来就分得开，保持不动。
+    final AppPalette palette = paletteOf(context);
+    final Color tile = palette.mono ? palette.cardStroke : palette.iconTileBg;
     return Container(
       width: 54,
       height: 54,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer,
+        color: tile,
         borderRadius: BorderRadius.circular(17),
       ),
       child: Text(
@@ -618,7 +627,7 @@ class _AppMark extends StatelessWidget {
         style: TextStyle(
           fontSize: 21,
           fontWeight: FontWeight.w800,
-          color: scheme.onPrimaryContainer,
+          color: palette.textPrimary,
         ),
       ),
     );

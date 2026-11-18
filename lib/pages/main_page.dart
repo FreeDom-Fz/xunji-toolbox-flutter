@@ -59,11 +59,8 @@ class _MainPageState extends State<MainPage>
   /// 「我的」在 `_items` 里的位置。卡片翻面后要能复位，这一页得知道自己在不在前台。
   static const int _mineIndex = 2;
 
-  /// 首页模块列表的滚动偏移。换肤时新旧两套场景共用这个值，避免扩散层从顶部起跳。
+  /// 首页整体滚动偏移。换肤时新旧两套场景共用这个值，避免扩散层从顶部起跳。
   final ValueNotifier<double> _homeOffset = ValueNotifier<double>(0);
-
-  /// 横向快捷栏的滚动偏移；同样要在两套场景之间共享。
-  final ValueNotifier<double> _quickOffset = ValueNotifier<double>(0);
 
   /// 首页左卡的当前页（打卡 / 待办）。第三处必须跨场景共享的 UI 状态：
   /// 它同样不存在任何 store 里，只活在组件 State 里，不共享就会在扩散时露回第一页。
@@ -220,7 +217,6 @@ class _MainPageState extends State<MainPage>
     SeedStore.instance.seed.removeListener(_onSeedChanged);
     ThemeStore.instance.mode.removeListener(_onModeChanged);
     _homeOffset.dispose();
-    _quickOffset.dispose();
     _swipePage.dispose();
     _syncTick.dispose();
     _reveal.dispose();
@@ -265,7 +261,6 @@ class _MainPageState extends State<MainPage>
                   children: [
                     HomePage(
                       homeOffset: _homeOffset,
-                      quickOffset: _quickOffset,
                       swipePage: _swipePage,
                       syncTick: _syncTick,
                       reportOffsets: reportOffsets,
