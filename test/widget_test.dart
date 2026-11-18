@@ -7,6 +7,7 @@ import 'package:studyapp/focus/data/focus_store.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/theme/circle_reveal.dart';
 import 'package:studyapp/theme/theme_store.dart';
+import 'package:studyapp/widgets/app_tab_bar.dart';
 import 'package:studyapp/widgets/theme_button.dart';
 
 void main() {
@@ -31,9 +32,17 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('寻烬工具箱'), findsOneWidget);
     expect(find.text('认知树'), findsOneWidget);
-    expect(find.text('主页'), findsOneWidget);
-    expect(find.text('记录'), findsOneWidget);
-    expect(find.text('我的'), findsOneWidget);
+    // 底栏三格：卡片里也有「记录」等字，所以限定在底栏内查找
+    for (final String label in <String>['主页', '记录', '我的']) {
+      expect(
+        find.descendant(
+          of: find.byType(AppTabBar),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+        reason: '底栏缺少 $label',
+      );
+    }
     // 静止态只有一份场景、一个按钮
     expect(find.byType(ThemeButton), findsOneWidget);
   });

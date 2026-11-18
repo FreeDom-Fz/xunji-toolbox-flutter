@@ -13,6 +13,7 @@ import '../search/search_service.dart';
 import '../search/today_page.dart';
 import '../theme/app_theme.dart';
 import '../work/data/work_store.dart';
+import 'home_panels.dart';
 import 'module_catalog.dart';
 import 'more_page.dart';
 import 'quick_access_store.dart';
@@ -272,6 +273,31 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                         ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: HomeMemoEntries(palette: palette),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: HomeSwipeCard(palette: palette),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: AspectRatio(
+                              aspectRatio: 1,
+                              child: HomeTodayCard(palette: palette),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     Padding(
