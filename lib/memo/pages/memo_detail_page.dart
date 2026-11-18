@@ -169,24 +169,24 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             if (item.kind == MemoKind.diary &&
                                 item.title.trim().isNotEmpty)
                               Padding(
-                                padding: const EdgeInsets.only(top: 10),
+                                padding: const EdgeInsets.only(top: 12),
                                 child: Text(
                                   item.title.trim(),
                                   style: TextStyle(
-                                    fontSize: 19,
-                                    height: 1.35,
+                                    fontSize: 26,
+                                    height: 1.25,
                                     fontWeight: FontWeight.w700,
                                     color: palette.textPrimary,
                                   ),
                                 ),
                               ),
                             Padding(
-                              padding: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.only(top: 12),
                               child: SelectableText(
                                 item.body.isEmpty ? '（空）' : item.body,
                                 style: TextStyle(
-                                  fontSize: 15,
-                                  height: 1.7,
+                                  fontSize: 16,
+                                  height: 1.65,
                                   color: item.done
                                       ? palette.textTertiary
                                       : palette.textPrimary,
