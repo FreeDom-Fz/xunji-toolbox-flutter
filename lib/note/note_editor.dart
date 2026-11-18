@@ -18,7 +18,13 @@ import 'note_styles.dart';
 /// 这个 widget 只管「把 Quill 组装起来 + 图片/链接的界面动作」，
 /// 编辑逻辑和状态都在 [NoteEditorController] 里，页面不需要 GlobalKey 去反查。
 class NoteEditor extends StatefulWidget {
-  const NoteEditor({super.key, required this.controller, required this.onRequestImage, this.scrollController});
+  const NoteEditor({
+    super.key,
+    required this.controller,
+    required this.onRequestImage,
+    this.scrollController,
+    this.contentPadding = 18,
+  });
 
   final NoteEditorController controller;
 
@@ -28,6 +34,9 @@ class NoteEditor extends StatefulWidget {
   /// 页面本身的滚动控制器。交给 Quill 后，它会把光标滚进可视区
   /// （包括键盘弹起后可视区变矮的情况）。
   final ScrollController? scrollController;
+
+  /// 页面正文区的左右内边距。插入图片按它算宽度，图才能和文字左右对齐。
+  final double contentPadding;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -74,7 +83,9 @@ class _NoteEditorState extends State<NoteEditor> {
               child: InteractiveViewer(
                 minScale: 0.8,
                 maxScale: 4,
-                child: Center(child: Image.file(File(path), fit: BoxFit.contain)),
+                child: Center(
+                  child: Image.file(File(path), fit: BoxFit.contain),
+                ),
               ),
             ),
             Positioned(
@@ -105,9 +116,16 @@ class _NoteEditorState extends State<NoteEditor> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
       builder: (sheetContext) {
-        Widget row(String label, IconData icon, VoidCallback onTap, {bool danger = false}) {
+        Widget row(
+          String label,
+          IconData icon,
+          VoidCallback onTap, {
+          bool danger = false,
+        }) {
           return InkWell(
             onTap: onTap,
             child: SizedBox(
@@ -115,9 +133,19 @@ class _NoteEditorState extends State<NoteEditor> {
               child: Row(
                 children: [
                   const SizedBox(width: 20),
-                  Icon(icon, size: 20, color: danger ? palette.danger : palette.textPrimary),
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: danger ? palette.danger : palette.textPrimary,
+                  ),
                   const SizedBox(width: 14),
-                  Text(label, style: TextStyle(fontSize: 15, color: danger ? palette.danger : palette.textPrimary)),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: danger ? palette.danger : palette.textPrimary,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -151,12 +179,18 @@ class _NoteEditorState extends State<NoteEditor> {
   /// 长按链接时的动作层（接管 flutter_quill 默认的英文底部弹层）。
   /// 返回 launch 会走 onLaunchUrl（那是空实现），所以这里统一返回 none，
   /// 真要跳浏览器是自己调 LinkService。
-  Future<q.LinkMenuAction> _pickLinkAction(BuildContext context, String link, q.Node node) async {
+  Future<q.LinkMenuAction> _pickLinkAction(
+    BuildContext context,
+    String link,
+    q.Node node,
+  ) async {
     final palette = paletteOf(context);
     final result = await showModalBottomSheet<q.LinkMenuAction>(
       context: context,
       backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
       builder: (sheetContext) {
         Widget row(String label, IconData icon, VoidCallback onTap) {
           return InkWell(
@@ -168,7 +202,10 @@ class _NoteEditorState extends State<NoteEditor> {
                   const SizedBox(width: 20),
                   Icon(icon, size: 20, color: palette.textPrimary),
                   const SizedBox(width: 14),
-                  Text(label, style: TextStyle(fontSize: 15, color: palette.textPrimary)),
+                  Text(
+                    label,
+                    style: TextStyle(fontSize: 15, color: palette.textPrimary),
+                  ),
                 ],
               ),
             ),
@@ -208,7 +245,8 @@ class _NoteEditorState extends State<NoteEditor> {
   @override
   Widget build(BuildContext context) {
     final palette = _palette;
-    final width = MediaQuery.sizeOf(context).width - 36 - 4;
+    final width =
+        MediaQuery.sizeOf(context).width - widget.contentPadding * 2 - 4;
 
     return q.QuillEditor(
       controller: widget.controller.controller,
@@ -241,8 +279,12 @@ class _NoteEditorState extends State<NoteEditor> {
         // 列表符号自己画：默认的「•」是字体字形，贴行盒上沿、离正文还远。
         // textScaler 传进去，系统字体调大时符号和正文也一起放大、一起对基线
         // ignore: experimental_member_use
-        customLeadingBlockBuilder: (node, config) =>
-            buildNoteListLeading(node, config, palette, textScaler: MediaQuery.textScalerOf(context)),
+        customLeadingBlockBuilder: (node, config) => buildNoteListLeading(
+          node,
+          config,
+          palette,
+          textScaler: MediaQuery.textScalerOf(context),
+        ),
         // 链接不自动跳浏览器：只有选区菜单的「跳转浏览器」或长按链接的动作层才跳
         onLaunchUrl: (url) {},
         linkActionPickerDelegate: _pickLinkAction,

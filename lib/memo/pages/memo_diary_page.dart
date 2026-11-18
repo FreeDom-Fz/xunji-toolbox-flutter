@@ -331,8 +331,14 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final DateTime? created = _createdAt;
+    // 元信息行固定用创建时间：编辑时不会跟着打字跳，和「这篇是什么时候写的」对得上
+    final DateTime stamp = _createdAt ?? DateTime.now();
     final int chars = _doc.charCount();
+    final TextStyle metaStyle = TextStyle(
+      fontSize: 12,
+      height: 1.4,
+      color: palette.textTertiary,
+    );
 
     return PopScope(
       canPop: false,
@@ -346,9 +352,6 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
             children: <Widget>[
               MemoTopBar(
                 title: '日记',
-                // 一律显示日期：新日记第一笔自动保存后 created 才有值，
-                // 若这时从「今天」切成日期，顶栏会莫名跳一下。
-                subtitle: MemoEngine.dateText(created ?? DateTime.now()),
                 onBack: _close,
                 actions: <Widget>[
                   Center(
@@ -403,7 +406,13 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 6, 18, 40),
+                              // 22 的左右内边距配 26 号大标题：标题、时间、正文三条线都从这一条左边缘起
+                              padding: const EdgeInsets.fromLTRB(
+                                22,
+                                22,
+                                22,
+                                40,
+                              ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: <Widget>[
@@ -417,26 +426,47 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                     // 标题敲完回车直接进正文，少一次点击
                                     onSubmitted: (_) => _editor.focusAtEnd(),
                                     style: TextStyle(
-                                      fontSize: 18,
+                                      fontSize: 28,
+                                      height: 1.2,
                                       fontWeight: FontWeight.w700,
                                       color: palette.textPrimary,
                                     ),
                                     decoration: InputDecoration(
-                                      hintText: '标题（可以不写）',
+                                      hintText: '标题',
                                       hintStyle: TextStyle(
-                                        fontSize: 18,
+                                        fontSize: 28,
+                                        height: 1.2,
                                         fontWeight: FontWeight.w700,
-                                        color: palette.textTertiary,
+                                        color: palette.textTertiary.withValues(
+                                          alpha: 0.6,
+                                        ),
                                       ),
                                       border: InputBorder.none,
                                       isCollapsed: true,
                                     ),
                                   ),
                                   Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Divider(
-                                      height: 1,
-                                      color: palette.cardStroke,
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Row(
+                                      children: <Widget>[
+                                        Text(
+                                          MemoEngine.diaryStampText(stamp),
+                                          style: metaStyle,
+                                        ),
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                          ),
+                                          child: Text(
+                                            '|',
+                                            style: metaStyle.copyWith(
+                                              color: palette.textTertiary
+                                                  .withValues(alpha: 0.45),
+                                            ),
+                                          ),
+                                        ),
+                                        Text('$chars字', style: metaStyle),
+                                      ],
                                     ),
                                   ),
                                   const SizedBox(height: 10),
@@ -444,6 +474,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                     controller: _editor,
                                     scrollController: _scroll,
                                     onRequestImage: _requestImage,
+                                    contentPadding: 22,
                                   ),
                                 ],
                               ),
@@ -453,29 +484,6 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                       ),
                     );
                   },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        '同一天可以写多篇，按日期归档',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: palette.textTertiary,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '$chars 字',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: palette.textTertiary,
-                      ),
-                    ),
-                  ],
                 ),
               ),
               if (keyboardOpen)

@@ -31,6 +31,14 @@ class MemoEngine {
 
   static String weekdayLabel(DateTime t) => '周${'一二三四五六日'[t.weekday - 1]}';
 
+  /// 日记编辑页标题下那行元信息：「11月18日 下午3:28」
+  /// 12 小时制不补零，和系统时钟显示习惯一致。
+  static String diaryStampText(DateTime t) {
+    final int hour12 = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final String period = t.hour < 12 ? '上午' : '下午';
+    return '${t.month}月${t.day}日 $period$hour12:${_pad(t.minute)}';
+  }
+
   /// 分组头部的主文案：今天 / 昨天 / 11月13日
   static String dayHeadline(DateTime day) {
     final DateTime today = dateOnly(DateTime.now());
