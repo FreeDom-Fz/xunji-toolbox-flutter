@@ -218,7 +218,6 @@ class _TodayPageState extends State<TodayPage> {
     final DateTime start = _rangeStart;
     final DateTime end = _rangeEnd;
     final TodaySnapshot snap = SearchService.today(day: start, end: end);
-    final bool hasSummary = _hasSummary(snap);
 
     // 只按「筛选档位」筛时间线，概览仍是整段区间的口径：概览回答「这段时间有多少」，
     // 筛选回答「其中哪一类长什么样」，两者混算会让结余、待办这些指标失去意义。
@@ -280,18 +279,16 @@ class _TodayPageState extends State<TodayPage> {
                 widget.bottomPadding,
               ),
               children: <Widget>[
-                if (hasSummary) ...<Widget>[
-                  _SummaryCard(
-                    snap: snap,
-                    // 四格各自是一扇门：点哪一格就进对应的模块。
-                    // 「条目」不跳页，只把筛选复位到「全部」——它本来就指整段时间线。
-                    onRecordsTap: () => setState(() => _filter = null),
-                    onFocusTap: () => FocusRouter.open(context),
-                    onTodoTap: () => MemoRouter.open(context),
-                    onBalanceTap: () => LedgerRouter.open(context),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                _SummaryCard(
+                  snap: snap,
+                  // 四格各自是一扇门：点哪一格就进对应的模块。
+                  // 「条目」不跳页，只把筛选复位到「全部」——它本来就指整段时间线。
+                  onRecordsTap: () => setState(() => _filter = null),
+                  onFocusTap: () => FocusRouter.open(context),
+                  onTodoTap: () => MemoRouter.open(context),
+                  onBalanceTap: () => LedgerRouter.open(context),
+                ),
+                const SizedBox(height: 24),
                 _SectionHead(
                   // 有记录才给筛选图标：空区间上放着五个按钮没有意义。
                   showFilter: snap.entries.isNotEmpty,
@@ -353,19 +350,6 @@ bool _sameGroupDay(DateTime? a, DateTime? b) {
   if (a == null || b == null) return a == null && b == null;
   return _sameDay(a, b);
 }
-
-/// 区间里只要有一条记录就给概览；完全没有数据时把首屏让给空态。
-bool _hasSummary(TodaySnapshot snap) =>
-    snap.entries.isNotEmpty ||
-    snap.focusMinutes > 0 ||
-    snap.expenseCents > 0 ||
-    snap.incomeCents > 0 ||
-    snap.workMinutes > 0 ||
-    snap.workoutSets > 0 ||
-    snap.todoDone > 0 ||
-    snap.mistakeAdded > 0 ||
-    snap.mistakeReviewed > 0 ||
-    snap.weightText.isNotEmpty;
 
 /// 有记录的日期数：周/月复盘里用来判断“这个区间真正写了几天”。
 int _activeDayCount(List<TodayEntry> entries) {
@@ -616,10 +600,14 @@ class _SummaryCard extends StatelessWidget {
                     key: const ValueKey<String>('today_summary_records'),
                     icon: Icons.notes_rounded,
                     tone: palette.brandBlueDark,
-                    valueColor: palette.textPrimary,
+                    // 一条都没有时数值降一档：四格里只有真正有数的指标该抢眼。
+                    valueColor: snap.entries.isNotEmpty
+                        ? palette.textPrimary
+                        : palette.textTertiary,
                     label: '条目',
                     value: '${snap.entries.length} 条',
-                    detail: '$activeDays 天有记录',
+                    // 零条时「0 天有记录」读起来像坏数据，直接说没有。
+                    detail: activeDays > 0 ? '$activeDays 天有记录' : '还没有记录',
                     onTap: onRecordsTap,
                   ),
                 ),
@@ -657,7 +645,10 @@ class _SummaryCard extends StatelessWidget {
                         : palette.textTertiary,
                     label: '待办完成',
                     value: '${snap.todoDone} 项',
+                    // 「待处理」是这一格里唯一天天有数的一项，有待办就压深一级；
+                    // 点亮的是待处理，不是那个恒为 0 的「完成」。
                     detail: '待处理 ${snap.todoOpen} 项',
+                    detailColor: snap.todoOpen > 0 ? palette.textPrimary : null,
                     onTap: onTodoTap,
                   ),
                 ),
@@ -747,6 +738,7 @@ class _SummaryMetric extends StatelessWidget {
     required this.value,
     this.valueColor,
     this.detail = '',
+    this.detailColor,
     this.detailWidget,
     this.onTap,
   });
@@ -760,6 +752,10 @@ class _SummaryMetric extends StatelessWidget {
   /// 避免四个彩色数字同时抢注意力。
   final Color? valueColor;
   final String detail;
+
+  /// 详情行的颜色。默认二级文字；「待处理 N 项」这类可行动的信息可以压深一级，
+  /// 让零数据的四格里仍有东西值得看。
+  final Color? detailColor;
   final Widget? detailWidget;
 
   /// 点这一格进对应模块；为空则整格不可点。
@@ -852,7 +848,7 @@ class _SummaryMetric extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.25,
-                              color: palette.textSecondary,
+                              color: detailColor ?? palette.textSecondary,
                             ),
                           ),
                   ),
