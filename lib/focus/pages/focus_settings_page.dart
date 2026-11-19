@@ -120,15 +120,13 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '专注设置', subtitle: '时长选择后需确认，开关即时生效'),
+            const ModuleTopBar(title: '专注设置'),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                child: Column(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),                child: Column(
                   children: <Widget>[
                   _SettingGroup(
                     title: '默认值',
-                    hint: '点开始按当前设置',
                     child: Column(
                       children: <Widget>[
                         _ValueRow(
@@ -149,7 +147,6 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                   ),
                   _SettingGroup(
                     title: '每日目标',
-                    hint: '首页今日进度按此计算',
                     child: _ValueRow(
                       rowKey: 'focus_set_goal_row',
                       title: '专注目标',
@@ -164,7 +161,6 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                         _SwitchRow(
                           switchKey: 'focus_set_auto_break',
                           title: '专注结束后自动进入休息',
-                          subtitle: '专注时长结束后自动开始休息倒计时；提前结束则不进入',
                           value: _settings.autoBreak,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(autoBreak: v)),
@@ -173,7 +169,6 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                         _SwitchRow(
                           switchKey: 'focus_set_vibrate_only',
                           title: '提醒只震动、不响铃',
-                          subtitle: '到点通知使用静默渠道，锁屏仍有震动提示',
                           value: _settings.vibrateOnly,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(vibrateOnly: v)),
@@ -183,34 +178,10 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                   ),
                   _SettingGroup(
                     title: '结束提醒',
-                    child: Column(
-                      children: <Widget>[
-                        _ActionRow(
-                          rowKey: 'focus_test_notify',
-                          title: '试一下结束提醒',
-                          subtitle: '到点时会收到这样的通知，后台或锁屏同样生效',
-                          onTap: _testReminder,
-                        ),
-                        _GroupDivider(palette: palette),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 10, 0, 2),
-                          child: Text(
-                            '若收不到通知，先确认通知权限：点上方一行可跳转系统设置',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.45,
-                              color: palette.textTertiary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Center(
-                    child: Text(
-                      '更换设备或恢复备份时，这些设置会一并迁移',
-                      style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+                    child: _ActionRow(
+                      rowKey: 'focus_test_notify',
+                      title: '试一下结束提醒',
+                      onTap: _testReminder,
                     ),
                   ),
                   ],
@@ -356,10 +327,9 @@ Future<int?> _showNumberPicker(
 
 /// 一组设置：小标题 + 一张卡，卡里再分段
 class _SettingGroup extends StatelessWidget {
-  const _SettingGroup({required this.title, this.hint, required this.child});
+  const _SettingGroup({required this.title, required this.child});
 
   final String title;
-  final String? hint;
   final Widget child;
 
   @override
@@ -370,30 +340,13 @@ class _SettingGroup extends StatelessWidget {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-          child: Row(
-            children: <Widget>[
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.textSecondary,
-                ),
-              ),
-              if (hint != null) ...<Widget>[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    hint!,
-                    textAlign: TextAlign.right,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: palette.textTertiary),
-                  ),
-                ),
-              ] else
-                const Spacer(),
-            ],
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: palette.textSecondary,
+            ),
           ),
         ),
         ModuleCard(
@@ -472,19 +425,17 @@ class _ValueRow extends StatelessWidget {
   }
 }
 
-/// 一行开关：左边标题 + 说明，右边 Switch
+/// 一行开关：左边标题，右边 Switch
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
     required this.switchKey,
     required this.title,
-    required this.subtitle,
     required this.value,
     required this.onChanged,
   });
 
   final String switchKey;
   final String title;
-  final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -492,34 +443,15 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: palette.textPrimary,
             ),
           ),
         ),
@@ -539,13 +471,11 @@ class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.rowKey,
     required this.title,
-    required this.subtitle,
     required this.onTap,
   });
 
   final String rowKey;
   final String title;
-  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -558,29 +488,13 @@ class _ActionRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: palette.textSecondary,
-                    ),
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: palette.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
