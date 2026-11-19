@@ -89,6 +89,22 @@ lib/
     └── file_detail_page.dart     # 便签详情：chip / 标题 / 元信息 / 正文，点哪落哪 + 800ms 自动保存
 ```
 
+## iOS 化：转场 / 回弹 / 触觉 / 大标题
+
+这四项改的是「手感」，不是配色，所以不动已经验收过的皮肤。
+
+**页面转场**在 `lib/theme/app_theme.dart` 的 `pageTransitionsTheme` 里，六个平台全部映射到 `CupertinoPageTransitionsBuilder`：二级页从右侧压进来、旧页按 1/3 速度左移并压暗，是 iOS 的 push，而不是 Material 的纵向抬起 + 淡入。注意这个类在 `package:flutter/cupertino.dart` 里（`src/cupertino/route.dart`），material 不导出，必须 `import ... show CupertinoPageTransitionsBuilder` 才能用。
+
+**滚动回弹**在 `lib/theme/app_scroll_behavior.dart`：`AppScrollBehavior extends MaterialScrollBehavior`，比默认实现多做两件事——`getScrollPhysics` 返回 `BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics())`，滚到边界还能拽出一段再弹回；`buildOverscrollIndicator` 直接返回 child，把 Android 那道蓝色辉光（Material 3 的边缘拉伸）关掉，iOS 语汇里没有这个东西。挂在 `MaterialApp.scrollBehavior` 上，全站一次生效。`AlwaysScrollable` 是有意的：iOS 里内容不满一屏的列表也能拉出橡皮筋。
+
+**底栏吸附触觉**在 `app_tab_bar.dart` 的 `onHorizontalDragEnd`：松手落位那一刻给一次 `HapticFeedback.lightImpact()`。它比视觉更早告诉用户「这一格接住了」。
+
+**大标题收缩**见下一节。
+
+这三条都是纯配置，截图判断不了（模拟器的合成手势抓不到 700ms 内的中间帧），所以 `test/ios_feel_test.dart` 直接断言配置本身：转场 builder 是 `CupertinoPageTransitionsBuilder`、`ScrollConfiguration.of` 拿到的是 `AppScrollBehavior`、physics 是 `BouncingScrollPhysics` 且 parent 是 `AlwaysScrollableScrollPhysics`、首页最后一个纵向 `Scrollable` 用的确实是这套 physics。
+
+等宽数字不用再补：`FontFeature.tabularFigures()` 已经在 `today_page`、`mine_page`、`home_panels`、`focus_page`、`year_card_page`、`loan_page` 六处用过（数一下得用全小写 `tabularFigures` 去搜，写 `TabularFigures` 会一条都搜不到）。
+
 ## 三个 Tab 与底栏
 
 `MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 19、32 圆角（等于条高一半，即胶囊），不画外投影——`ClipRRect` 本身会把外阴影裁掉，且液态玻璃靠自身细线与亮度差和内容分离，加投影反而显脏。`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
@@ -103,7 +119,9 @@ lib/
 
 ## 主页标题栏与圆形扩散换肤
 
-主页顶部 52dp 标题栏不参与滚动：左边「寻烬工具箱」19sp 加粗，右边 44dp 圆形主题按钮。
+主页顶部 52dp 标题栏不参与滚动：左边「寻烬工具箱」静止时 26sp 加粗，滚过 60dp 收到 19sp，右边 44dp 圆形主题按钮。
+
+26 这个数是从 iOS Large Title 折出来的：34pt 标题配 52pt 栏高，按同比例落到 52dp 栏就是 26sp。栏高刻意不动——顶栏在 `Column` 里、内容在 `Expanded` 里，改高度会把上面已经排好的卡片整体往下推一截，滚动时能看见内容跳一下，所以收缩只落在字号上（`AnimatedBuilder` 监听首页那个已有的 `_scroll`，`t = offset/60` clamp 到 0…1，字号 `26 - 7t`、字距 `-0.2 - 0.2t` 一起收）。滚回顶部会平滑长回去，不是二段式切换。
 
 按钮参数（按 Mobile UI Studio 那版规格）：
 

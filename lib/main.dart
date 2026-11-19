@@ -13,6 +13,7 @@ import 'mistake/services/mistake_native.dart';
 import 'mistake/services/mistake_reminder.dart';
 import 'pages/main_page.dart';
 import 'pages/quick_access_store.dart';
+import 'theme/app_scroll_behavior.dart';
 import 'theme/app_theme.dart';
 import 'theme/seed_store.dart';
 import 'theme/theme_store.dart';
@@ -122,6 +123,9 @@ class XunjiApp extends StatelessWidget {
           // 换肤本身由 MainPage 的圆形裁剪完成；这里禁用主题自带的渐变，
           // 保证提交那一刻配色是瞬间切换的，扩散铺满后不会再多一段 200ms 的补渐变
           themeAnimationDuration: Duration.zero,
+          // 滚动全部走 iOS 的橡皮筋：滚到边界还能拽出一段再弹回。Android 默认
+          // 是 Clamping，到头直接停住，第一次滑动就能感觉出不是 iOS
+          scrollBehavior: const AppScrollBehavior(),
           navigatorKey: appNavigatorKey,
           navigatorObservers: <NavigatorObserver>[SnackBarScopeObserver()],
           home: const MainPage(),

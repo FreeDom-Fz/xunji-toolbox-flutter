@@ -174,14 +174,29 @@ class _HomePageState extends State<HomePage> {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text(
-                        '寻烬工具箱',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
-                          color: palette.textPrimary,
-                        ),
+                      // 大标题随滚动收缩：静止时 26sp（iOS 的 Large Title 比例，
+                      // 34pt 对应 52pt 栏高，折算到 52dp 栏就是 26sp），滚过 60dp
+                      // 收到 19sp。栏高不变是刻意的——顶栏在 Column 里、内容在
+                      // Expanded 里，改高度会把内容整体往下推，滚动时会跳一下
+                      child: AnimatedBuilder(
+                        animation: _scroll,
+                        builder: (BuildContext context, Widget? child) {
+                          final double t = _scroll.hasClients
+                              ? (_scroll.offset / 60).clamp(0.0, 1.0)
+                              : 0.0;
+                          return Text(
+                            '寻烬工具箱',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 26 - 7 * t,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2 - 0.2 * t,
+                              height: 1.15,
+                              color: palette.textPrimary,
+                            ),
+                          );
+                        },
                       ),
                     ),
                     IconButton(

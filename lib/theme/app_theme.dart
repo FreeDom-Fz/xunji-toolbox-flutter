@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 /// 全站配色：与原生版 values / values-night 一一对应
@@ -328,6 +329,19 @@ ThemeData buildAppTheme(AppPalette p, Brightness brightness) {
     ),
     splashColor: Colors.transparent,
     highlightColor: Colors.transparent,
+    // 二级页转场改成 iOS 的横向 push：新页从右滑入，旧页往左退一小段并压暗。
+    // Material 默认是纵向抬起 + 淡入，两种手感差得很远，用户在进第一个详情页时
+    // 就能分辨。原样保留 iOS/macOS 平台的 builder，避免在别的平台上反向覆盖。
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: <TargetPlatform, PageTransitionsBuilder>{
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     snackBarTheme: appSnackBarTheme(p, brightness),
   );
 }

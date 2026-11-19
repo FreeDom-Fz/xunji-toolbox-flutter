@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 import 'glass_surface.dart';
@@ -349,7 +350,10 @@ class _AppTabBarState extends State<AppTabBar>
               onHorizontalDragEnd: (DragEndDetails d) {
                 if (!_dragging) return;
                 _dragging = false;
-                // 拖动：胶囊先落，落定那一刻才切页面
+                // 拖动：胶囊先落，落定那一刻才切页面。
+                // 松手这一下给一次轻触觉：iOS 标签栏在吸附落位时就有这一下，
+                // 它比视觉更早告诉用户「这一格接住了」
+                HapticFeedback.lightImpact();
                 _pendingSelect = true;
                 _animateTo(
                   _nearest(_pos),
