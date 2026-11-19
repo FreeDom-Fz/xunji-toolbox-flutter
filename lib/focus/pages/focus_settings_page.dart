@@ -178,26 +178,10 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                   ),
                   _SettingGroup(
                     title: '结束提醒',
-                    child: Column(
-                      children: <Widget>[
-                        _ActionRow(
-                          rowKey: 'focus_test_notify',
-                          title: '试一下结束提醒',
-                          onTap: _testReminder,
-                        ),
-                        _GroupDivider(palette: palette),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 10, 0, 2),
-                          child: Text(
-                            '若收不到通知，请先确认通知权限',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              height: 1.45,
-                              color: palette.textTertiary,
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: _ActionRow(
+                      rowKey: 'focus_test_notify',
+                      title: '试一下结束提醒',
+                      onTap: _testReminder,
                     ),
                   ),
                   ],
