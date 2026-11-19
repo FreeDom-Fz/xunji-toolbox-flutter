@@ -460,7 +460,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Text(
-            '这里只改这一轮；默认时长和休息时长在设置里改',
+            '当前这一轮 $current 分钟；这里只改这一轮，默认值在设置里改',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,

@@ -3,16 +3,21 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
+import '../../widgets/simple_sheet.dart';
 import '../data/focus_store.dart';
 import '../engine/focus_engine.dart';
 import '../models/focus_models.dart';
 import '../services/focus_native.dart';
 
-/// 专注设置：整页分组，改哪一项就存哪一项
+/// 专注设置：整页分组，时长类点开滚轮选、开关类即时生效
 ///
 /// 原来是底部抽屉，五项设置一股脑塞进去，要往下滚才看得到「试一下结束提醒」；
 /// 而且抽屉盖住了提示条，点完像没反应（那一处已在二十五轮修好）。整页分组之后
-/// 每项都露在明面上，也不再需要「取消 / 保存」——随手改随手就生效。
+/// 每项都露在明面上。
+///
+/// 二十七轮之后又改了一版：时长不再摆一排胶囊，改成「名字 + 当前值 + 箭头」的行，
+/// 点开是滚轮选择器（取消 / 确定）。理由是胶囊只能摆四档，一眼看不出当前到底选的哪个，
+/// 而滚轮能放开到任意分钟，也不会因为四档换行把末项挤到单独一行。
 class FocusSettingsPage extends StatefulWidget {
   const FocusSettingsPage({super.key, required this.initial});
 
@@ -23,14 +28,62 @@ class FocusSettingsPage extends StatefulWidget {
 }
 
 class _FocusSettingsPageState extends State<FocusSettingsPage> {
-  /// 每天目标四档，排成 2×2
-  static const List<int> _goalSteps = <int>[60, 120, 180, 240];
-
   late FocusSettings _settings = widget.initial;
 
   Future<void> _apply(FocusSettings next) async {
     setState(() => _settings = next);
     await FocusStore.instance.updateSettings(next);
+  }
+
+  /// 默认一轮时长：5–180 分钟，按 1 分钟走
+  Future<void> _pickMinutes() async {
+    final int? picked = await _showNumberPicker(
+      context,
+      title: '默认专注时长',
+      min: 5,
+      max: 180,
+      step: 1,
+      initial: _settings.defaultMinutes,
+      resetTo: 25,
+      format: (int v) => '$v 分钟',
+    );
+    if (picked != null && mounted) {
+      await _apply(_settings.copyWith(defaultMinutes: picked));
+    }
+  }
+
+  /// 默认休息时长：1–60 分钟，按 1 分钟走
+  Future<void> _pickBreak() async {
+    final int? picked = await _showNumberPicker(
+      context,
+      title: '默认休息时长',
+      min: 1,
+      max: 60,
+      step: 1,
+      initial: _settings.breakMinutes,
+      resetTo: 5,
+      format: (int v) => '$v 分钟',
+    );
+    if (picked != null && mounted) {
+      await _apply(_settings.copyWith(breakMinutes: picked));
+    }
+  }
+
+  /// 每天目标：30–600 分钟，按半小时走
+  Future<void> _pickGoal() async {
+    final int? picked = await _showNumberPicker(
+      context,
+      title: '每天目标',
+      min: 30,
+      max: 600,
+      step: 30,
+      initial: _settings.dailyGoalMinutes,
+      resetTo: 120,
+      format: FocusEngine.durationText,
+    );
+    if (picked != null && mounted) {
+      await _apply(_settings.copyWith(dailyGoalMinutes: picked));
+    }
   }
 
   /// 自检：立刻发一条和「到点」时一模一样的通知，用来确认渠道与权限真的通了
@@ -67,7 +120,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '专注设置', subtitle: '改了就生效，不用点保存'),
+            const ModuleTopBar(title: '专注设置', subtitle: '时长选完点确定，开关即时生效'),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
@@ -78,91 +131,18 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                     hint: '点开始默认用这套',
                     child: Column(
                       children: <Widget>[
-                        _FieldBlock(
-                          label: '一轮多长',
-                          child: Column(
-                            children: <Widget>[
-                              Row(
-                                children: <Widget>[
-                                  _ChipCell(
-                                    child: ModuleChip(
-                                      key: const ValueKey<String>(
-                                        'focus_set_minutes_15',
-                                      ),
-                                      label: '15 分钟',
-                                      selected: _settings.defaultMinutes == 15,
-                                      onTap: () => _apply(
-                                        _settings.copyWith(defaultMinutes: 15),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _ChipCell(
-                                    child: ModuleChip(
-                                      key: const ValueKey<String>(
-                                        'focus_set_minutes_25',
-                                      ),
-                                      label: '25 分钟',
-                                      selected: _settings.defaultMinutes == 25,
-                                      onTap: () => _apply(
-                                        _settings.copyWith(defaultMinutes: 25),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: <Widget>[
-                                  _ChipCell(
-                                    child: ModuleChip(
-                                      key: const ValueKey<String>(
-                                        'focus_set_minutes_45',
-                                      ),
-                                      label: '45 分钟',
-                                      selected: _settings.defaultMinutes == 45,
-                                      onTap: () => _apply(
-                                        _settings.copyWith(defaultMinutes: 45),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _ChipCell(
-                                    child: ModuleChip(
-                                      key: const ValueKey<String>(
-                                        'focus_set_minutes_60',
-                                      ),
-                                      label: '60 分钟',
-                                      selected: _settings.defaultMinutes == 60,
-                                      onTap: () => _apply(
-                                        _settings.copyWith(defaultMinutes: 60),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                        _ValueRow(
+                          rowKey: 'focus_set_minutes_row',
+                          title: '默认专注时长',
+                          value: '${_settings.defaultMinutes} 分钟',
+                          onTap: _pickMinutes,
                         ),
                         _GroupDivider(palette: palette),
-                        _FieldBlock(
-                          label: '休息多久',
-                          note: '只在一轮跑满后自动进入',
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: <Widget>[
-                              for (final int b in <int>[5, 10, 15])
-                                ModuleChip(
-                                  key: ValueKey<String>('focus_set_break_$b'),
-                                  label: '$b 分钟',
-                                  selected: _settings.breakMinutes == b,
-                                  onTap: () => _apply(
-                                    _settings.copyWith(breakMinutes: b),
-                                  ),
-                                ),
-                            ],
-                          ),
+                        _ValueRow(
+                          rowKey: 'focus_set_break_row',
+                          title: '默认休息时长',
+                          value: '${_settings.breakMinutes} 分钟',
+                          onTap: _pickBreak,
                         ),
                       ],
                     ),
@@ -170,56 +150,11 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                   _SettingGroup(
                     title: '每天目标',
                     hint: '首页今日进度按它算',
-                    child: _FieldBlock(
-                      label: '一天想专注多久',
-                      child: Column(
-                        children: <Widget>[
-                          for (int i = 0; i < 4; i += 2) ...<Widget>[
-                            if (i > 0) const SizedBox(height: 8),
-                            Row(
-                              children: <Widget>[
-                                _ChipCell(
-                                  child: ModuleChip(
-                                    key: ValueKey<String>(
-                                      'focus_set_goal_${_goalSteps[i]}',
-                                    ),
-                                    label: FocusEngine.durationText(
-                                      _goalSteps[i],
-                                    ),
-                                    selected:
-                                        _settings.dailyGoalMinutes ==
-                                        _goalSteps[i],
-                                    onTap: () => _apply(
-                                      _settings.copyWith(
-                                        dailyGoalMinutes: _goalSteps[i],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _ChipCell(
-                                  child: ModuleChip(
-                                    key: ValueKey<String>(
-                                      'focus_set_goal_${_goalSteps[i + 1]}',
-                                    ),
-                                    label: FocusEngine.durationText(
-                                      _goalSteps[i + 1],
-                                    ),
-                                    selected:
-                                        _settings.dailyGoalMinutes ==
-                                        _goalSteps[i + 1],
-                                    onTap: () => _apply(
-                                      _settings.copyWith(
-                                        dailyGoalMinutes: _goalSteps[i + 1],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ],
-                      ),
+                    child: _ValueRow(
+                      rowKey: 'focus_set_goal_row',
+                      title: '一天想专注多久',
+                      value: FocusEngine.durationText(_settings.dailyGoalMinutes),
+                      onTap: _pickGoal,
                     ),
                   ),
                   _SettingGroup(
@@ -289,6 +224,136 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
   }
 }
 
+/// 数字滚轮：标题 + 恢复默认 + 滚轮 + 取消 / 确定，返回 null 表示没改
+Future<int?> _showNumberPicker(
+  BuildContext context, {
+  required String title,
+  required int min,
+  required int max,
+  required int step,
+  required int initial,
+  required int resetTo,
+  required String Function(int) format,
+}) {
+  final AppPalette palette = paletteOf(context);
+  final int count = (max - min) ~/ step + 1;
+  int indexOf(int v) => ((v - min) / step).round().clamp(0, count - 1);
+
+  int selected = indexOf(initial);
+  final FixedExtentScrollController controller =
+      FixedExtentScrollController(initialItem: selected);
+
+  return showAppSheet<int>(
+    context,
+    children: <Widget>[
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 12, 2),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: palette.textPrimary,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => controller.animateToItem(
+                indexOf(resetTo),
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+              ),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                '恢复默认',
+                style: TextStyle(fontSize: 12, color: palette.textSecondary),
+              ),
+            ),
+          ],
+        ),
+      ),
+      SizedBox(
+        height: 176,
+        child: StatefulBuilder(
+          builder: (BuildContext _, StateSetter setSheet) {
+            return ListWheelScrollView.useDelegate(
+              key: const ValueKey<String>('focus_picker_wheel'),
+              controller: controller,
+              itemExtent: 44,
+              perspective: 0.0032,
+              diameterRatio: 1.45,
+              physics: const FixedExtentScrollPhysics(),
+              onSelectedItemChanged: (int i) =>
+                  setSheet(() => selected = i),
+              childDelegate: ListWheelChildBuilderDelegate(
+                childCount: count,
+                builder: (BuildContext _, int i) {
+                  final int v = min + i * step;
+                  final bool on = i == selected;
+                  return Center(
+                    child: Text(
+                      format(v),
+                      style: TextStyle(
+                        fontSize: on ? 20 : 15,
+                        fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                        color: on ? palette.textPrimary : palette.textTertiary,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ),
+      Container(height: 1, color: palette.cardStroke),
+      SizedBox(
+        height: 52,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: InkWell(
+                key: const ValueKey<String>('focus_picker_cancel'),
+                onTap: () => Navigator.of(context).pop(),
+                child: Center(
+                  child: Text(
+                    '取消',
+                    style: TextStyle(fontSize: 15, color: palette.textSecondary),
+                  ),
+                ),
+              ),
+            ),
+            Container(width: 1, color: palette.cardStroke),
+            Expanded(
+              child: InkWell(
+                key: const ValueKey<String>('focus_picker_ok'),
+                onTap: () => Navigator.of(context).pop(min + selected * step),
+                child: Center(
+                  child: Text(
+                    '确定',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 /// 一组设置：小标题 + 一张卡，卡里再分段
 class _SettingGroup extends StatelessWidget {
   const _SettingGroup({required this.title, this.hint, required this.child});
@@ -340,55 +405,6 @@ class _SettingGroup extends StatelessWidget {
   }
 }
 
-/// 两列网格里的一格，胶囊靠左摆，四档排成 2×2 不落单
-class _ChipCell extends StatelessWidget {
-  const _ChipCell({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 108,
-    child: Align(alignment: Alignment.centerLeft, child: child),
-  );
-}
-
-/// 卡里的一段：小标签 + 内容
-class _FieldBlock extends StatelessWidget {
-  const _FieldBlock({required this.label, this.note, required this.child});
-
-  final String label;
-  final String? note;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Text(
-              label,
-              style: TextStyle(fontSize: 13, color: palette.textSecondary),
-            ),
-            if (note != null) ...<Widget>[
-              const SizedBox(width: 6),
-              Text(
-                note!,
-                style: TextStyle(fontSize: 11, color: palette.textTertiary),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 10),
-        child,
-      ],
-    );
-  }
-}
-
 class _GroupDivider extends StatelessWidget {
   const _GroupDivider({required this.palette});
 
@@ -398,8 +414,60 @@ class _GroupDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 1,
-      margin: const EdgeInsets.symmetric(vertical: 14),
+      margin: const EdgeInsets.symmetric(vertical: 12),
       color: palette.cardStroke,
+    );
+  }
+}
+
+/// 一行值：左边名字，右边当前值 + 箭头，点开滚轮
+class _ValueRow extends StatelessWidget {
+  const _ValueRow({
+    required this.rowKey,
+    required this.title,
+    required this.value,
+    required this.onTap,
+  });
+
+  final String rowKey;
+  final String title;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
+    return InkWell(
+      key: ValueKey<String>(rowKey),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: palette.textPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              value,
+              style: TextStyle(fontSize: 13, color: palette.textSecondary),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: palette.textTertiary,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

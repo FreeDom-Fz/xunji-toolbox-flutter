@@ -524,5 +524,47 @@ void main() {
       expect(tested, isTrue);
       expect(find.textContaining('已发一条测试提醒'), findsOneWidget);
     });
+
+    testWidgets('设置里改成行式，默认时长走滚轮：确定才落盘，取消不落盘', (WidgetTester tester) async {
+      await tester.pumpWidget(const MaterialApp(home: FocusPage()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_settings')));
+      await tester.pumpAndSettle();
+
+      final Finder minutesRow = find.byKey(const ValueKey<String>('focus_set_minutes_row'));
+      await tester.ensureVisible(minutesRow);
+      await tester.pumpAndSettle();
+      expect(find.text('25 分钟'), findsWidgets);
+      await tester.tap(minutesRow);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey<String>('focus_picker_wheel')), findsOneWidget);
+
+      final ListWheelScrollView wheel = tester.widget(
+        find.byKey(const ValueKey<String>('focus_picker_wheel')),
+      );
+      // 25 分钟对应第 20 格（5 起步、步长 1），往下拨两格到 27
+      (wheel.controller! as FixedExtentScrollController).jumpToItem(22);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_picker_ok')));
+      await tester.pumpAndSettle();
+
+      expect(store.settings.defaultMinutes, 27);
+      expect(find.text('27 分钟'), findsWidgets);
+
+      // 再来一次，这次点取消，值应该退回去不动
+      await tester.tap(minutesRow);
+      await tester.pumpAndSettle();
+      final ListWheelScrollView wheel2 = tester.widget(
+        find.byKey(const ValueKey<String>('focus_picker_wheel')),
+      );
+      (wheel2.controller! as FixedExtentScrollController).jumpToItem(25);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('focus_picker_cancel')));
+      await tester.pumpAndSettle();
+
+      expect(store.settings.defaultMinutes, 27, reason: '取消不落盘');
+      expect(find.text('27 分钟'), findsWidgets);
+    });
   });
 }

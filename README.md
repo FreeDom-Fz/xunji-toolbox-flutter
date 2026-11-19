@@ -2193,7 +2193,7 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 ### 一、顶部「当前计划」胶囊
 
-原先把「这一轮多长」的四颗时长芯片横在表盘下面，而轮次默认值又藏在设置抽屉里，两处说的是同一件事。改成盘上方一颗胶囊：`25 分钟一轮 · 休 5 分钟`（末尾 `expand_more_rounded`），点它弹「这一轮多长」面板（`showAppSheet` + 四颗 `ModuleChip`，key 仍是 `focus_preset_$m`），面板底下一行「这里只改这一轮；默认时长和休息时长在设置里改」。盘下只留科目芯片与主按钮。
+原先把「这一轮多长」的四颗时长芯片横在表盘下面，而轮次默认值又藏在设置抽屉里，两处说的是同一件事。改成盘上方一颗胶囊：`25 分钟一轮 · 休 5 分钟`（末尾 `expand_more_rounded`），点它弹「这一轮多长」面板（`showAppSheet` + 四颗 `ModuleChip`，key 仍是 `focus_preset_$m`），面板底下一行「当前这一轮 N 分钟；这里只改这一轮，默认值在设置里改」——把当前值写进说明，是因为四档固定胶囊和设置里能选的 5–180 分钟对不上，选过非四档的值时四颗都不亮，得有个地方能看出这一轮到底多长。盘下只留科目芯片与主按钮。
 
 - 休息段里胶囊文案换成 `休息 5 分钟`，`onTap = null`：休息时长只能在设置里改，点它没有意义。
 - 未开始时状态行从「$plannedMinutes 分钟一轮」改成「还没开始」，避免与胶囊重复。
@@ -2205,9 +2205,9 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 
 ### 三、设置从底部抽屉升为整页
 
-新建 `lib/focus/pages/focus_settings_page.dart`：`ModuleTopBar(title: '专注设置', subtitle: '改了就生效，不用点保存')` + 四个分组（『这一轮』『每天目标』『跑完怎么走』『结束提醒』），每组一张 `ModuleCard`，组名右侧配一句口径提示。改值即落盘（`_apply` 先 `setState` 再 `FocusStore.updateSettings`），不再有「取消 / 保存」两颗按钮 —— 抽屉形态里最容易点错、也最容易让人以为不点保存就不生效。
+新建 `lib/focus/pages/focus_settings_page.dart`：`ModuleTopBar(title: '专注设置', subtitle: '时长选完点确定，开关即时生效')` + 四个分组（『这一轮』『每天目标』『跑完怎么走』『结束提醒』），每组一张 `ModuleCard`，组名右侧配一句口径提示。改值即落盘（`_apply` 先 `setState` 再 `FocusStore.updateSettings`），不再有「取消 / 保存」两颗按钮 —— 抽屉形态里最容易点错、也最容易让人以为不点保存就不生效。
 
-- 「一轮多长」「每天目标」各四档，改成 2×2 两列网格（`_ChipCell` 固定 108 宽、逐格左对齐），三档的「休息多久」仍排一行：四档在 296dp 可用宽度下换行必成「3 + 1」，末项落单。
+- 时长类三行（默认专注时长、默认休息时长、一天想专注多久）已从芯片改成行式 + 滚轮，见下一节；三档的「休息多久」原排一行。
 - 从设置返回、且当前没在跑，把这轮时长重置为设置里的默认值，并清掉残留现场。
 - 页面用 `SingleChildScrollView + Column` 而不是 `ListView`：`ListView` 懒加载会让 `ensureVisible` 在「试一下结束提醒」尚未构建时找不到目标（抛 `Iterable.single`）。
 - 原来的 `_FocusSettingsSheet` / `_ToggleRow` 已从 `focus_page.dart` 删掉。
@@ -2219,6 +2219,36 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 ### 测试与验收
 
 `flutter analyze` 无问题；`flutter test` 545 项全过（`test/focus_test.dart` 25 项）。装机逐屏截图：胶囊与刻度轴、计划面板、设置整页两屏；实跑一分钟，像素采样游标 x 384..401、轴左端 x 370，确认游标随进度右移。
+
+
+## 1.1.4+13 二十七轮补：设置里的时长改成行式 + 滚轮
+
+用户不喜欢设置页那排时长胶囊，给了参照图：另一款专注 App 的「专注设置」整页，以及它底部弹出的「专注时长」滚轮。
+
+借的三样：时长类设置改成「名字 + 当前值 + 箭头」的行、点行弹滚轮；滚轮上方一颗「恢复默认」、下方「取消 / 确定」；滚轮只改值，点确定才落盘。没借的：米白网格纸、黄色开关、宋体标题，以及那页顶上「优化设置 / 前往」那一行——那是原 App 的自启动白名单引导，本项目走「落盘 + 到点闹钟 + 回页面补记」，不需要这个入口。
+
+一处必须处理的冲突：滚轮要点确定才生效，而页面副标原先写着「改了就生效，不用点保存」。副标改成「时长选完点确定，开关即时生效」，把两类控件的口径分开写。
+
+范围（用户把这三个数交给这里定，按「不易设错又能覆盖真实用法」取）：
+
+- 默认专注时长 5–180 分钟、步长 1、恢复默认 25。
+- 默认休息时长 1–60 分钟、步长 1、恢复默认 5。
+- 一天想专注多久 30–600 分钟、步长 30、恢复默认 120；滚轮项按 `FocusEngine.durationText` 显示成「1 小时 30 分 / 2 小时」。
+
+一轮没按 5 分钟一档：番茄式的 25 上下浮动本来就是一分钟一分钟调（22、28 这类），按 5 走只能选 20/25/30，用户得迁就档位；176 格在 44dp 一格、176dp 视窗下滚起来不费劲，快滑带惯性，够用。
+
+实现（`lib/focus/pages/focus_settings_page.dart`）：
+
+- `_ValueRow`（key `focus_set_minutes_row`、`focus_set_break_row`、`focus_set_goal_row`）：15sp w600 名字 + 13sp 值 + `chevron_right_rounded`，整行可点。
+- `_showNumberPicker`：`showAppSheet<int>` + `ListWheelScrollView.useDelegate`（key `focus_picker_wheel`），itemExtent 44、perspective 0.0032、diameterRatio 1.45、`FixedExtentScrollPhysics`；选中项 20sp w700 取 `textPrimary`，其余 15sp `textTertiary`；标题行右侧「恢复默认」用 `controller.animateToItem` 滚回默认值；底部 52 高「取消 / 确定」（key `focus_picker_cancel`、`focus_picker_ok`），取消 pop 空值，确定 pop `min + index * step`。
+- `_pickMinutes` / `_pickBreak` / `_pickGoal` 各自 await 结果，非 null 才 `_apply` 落盘，值随即回写到行上。
+- 删掉 `_FieldBlock`、`_ChipCell`、`_goalSteps`，设置页不再有胶囊。
+
+计划面板仍是四颗固定胶囊（用户明确不换滚轮）。四档之外的当前值（比如设置里设成 30 分钟）会让四颗都不亮，所以面板底部那行补上当前值：`当前这一轮 N 分钟；这里只改这一轮，默认值在设置里改`。
+
+测试：`test/focus_test.dart` 新增 1 项——点「默认专注时长」行，取 `ListWheelScrollView` 的 controller 直接 `jumpToItem`（不用 drag 猜位移），确定后 `defaultMinutes == 27` 且行上显示「27 分钟」；再开一次、滑到 30 后点取消，断言仍是 27，取消不落盘。全量 546 项通过（原 545）。
+
+验收（模拟器 1080×2400 / 360dp）：设置页三行值 + 箭头；点行弹滚轮（25 居中加粗，上下各露两项半）；滑一次到 27；「恢复默认」滚回 25；确定后行上变 30、返回专注页胶囊与表盘同步成「30 分钟一轮 · 休 5 分钟」与 30:00；目标滚轮项为「1 小时 30 分 / 2 小时 / 2 小时 30 分」，取消不落盘；再进设置按「恢复默认」+ 确定退回 25，胶囊与表盘同步回 25:00。
 
 
 ## 1.1.4+13 二十五轮补二：黑白深色下打勾看不见
