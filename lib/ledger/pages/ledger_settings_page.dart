@@ -67,7 +67,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
           ]),
           _section(palette, '账本', <Widget>[
             for (final LedgerBook b in _store.books) _bookRow(palette, b),
-            _row(palette, icon: Icons.add_rounded, title: '新建账本', subtitle: '各账本的流水、账户、预算互相独立；分类仍是一套', onTap: _newBook),
+            _row(palette, icon: Icons.add_rounded, title: '新建账本', onTap: _newBook),
           ]),
           _section(palette, '分类', <Widget>[
             for (final EntryType t in <EntryType>[EntryType.expense, EntryType.income])
@@ -75,17 +75,12 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                 palette,
                 icon: t == EntryType.expense ? Icons.remove_circle_outline_rounded : Icons.add_circle_outline_rounded,
                 title: t == EntryType.expense ? '支出分类' : '收入分类',
-                subtitle:
-                    '本账本 ${_store.categoriesOf(t).length} 个在用 · 全局共 ${_store.categories.where((LedgerCategory c) => c.type == t).length} 个',
                 onTap: () => _openCategoryManager(t),
               ),
             _row(
               palette,
               icon: Icons.auto_fix_high_rounded,
               title: '分类规则记忆',
-              subtitle: _store.categoryRules.isEmpty
-                  ? '还没记过规则 · 在流水里改一次分类，同一商户下次自动套用'
-                  : '已记住 ${_store.categoryRules.length} 家商户，导入账单时优先按它分',
               onTap: _openCategoryRules,
             ),
           ]),
@@ -137,37 +132,30 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
               palette,
               icon: Icons.receipt_long_rounded,
               title: '导入账单',
-              subtitle: '微信支付账单（.xlsx）直接导进来，按交易单号去重、与账单汇总对账',
               onTap: _openImport,
             ),
             _row(
               palette,
               icon: Icons.table_chart_outlined,
               title: '导出 CSV',
-              subtitle: '全部账本共 ${_store.totalEntryCount} 笔，带「账本」列，Excel / WPS 可直接打开',
               onTap: _exportCsv,
             ),
             _row(
               palette,
               icon: Icons.backup_outlined,
               title: '备份到文件',
-              subtitle: _store.lastBackupAt == null
-                  ? '全量 JSON（账本、流水、分类、账户、预算、规则），还没备份过'
-                  : '全量 JSON（账本、流水、分类、账户、预算、规则），上次 ${_store.daysSinceBackup ?? 0} 天前',
               onTap: _exportBackup,
             ),
             _row(
               palette,
               icon: Icons.restore_rounded,
               title: '从备份恢复',
-              subtitle: '选择之前导出的 backup.json，会整体替换全部账本；旧版单账本备份也能导入',
               onTap: _restoreBackup,
             ),
             _row(
               palette,
               icon: Icons.delete_sweep_outlined,
               title: '清空本账本流水',
-              subtitle: '只清「${_store.bookNameOf(_store.activeBookId)}」的 ${_store.activeEntryCount} 笔，其他账本不动',
               danger: true,
               onTap: _clearEntries,
             ),
@@ -212,7 +200,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     AppPalette palette, {
     required IconData icon,
     required String title,
-    required String subtitle,
+    String? subtitle,
     required VoidCallback onTap,
     bool danger = false,
   }) {
@@ -236,8 +224,10 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                       color: danger ? palette.danger : palette.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                  ],
                 ],
               ),
             ),
@@ -284,11 +274,6 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
 
   Widget _bookRow(AppPalette palette, LedgerBook b) {
     final bool active = b.id == _store.activeBookId;
-    int count = 0;
-    for (final LedgerEntry e in _store.allEntries) {
-      if (e.bookId == b.id) count++;
-    }
-    final String state = active ? '当前账本' : (b.hidden ? '已隐藏' : '可切换');
     return InkWell(
       key: ValueKey<String>('ledger_book_row_${b.id}'),
       onTap: () => _openBookSheet(b),
@@ -299,20 +284,13 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
             Icon(Icons.menu_book_rounded, size: 18, color: active ? palette.brandBlue : palette.textSecondary),
             const SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    b.name,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: active ? palette.brandBlue : palette.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text('$count 笔流水 · $state', style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
-                ],
+              child: Text(
+                b.name,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: active ? palette.brandBlue : palette.textPrimary,
+                ),
               ),
             ),
             Icon(Icons.chevron_right_rounded, size: 18, color: palette.textTertiary),

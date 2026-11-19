@@ -160,7 +160,6 @@ void main() {
       await store.setCategoryRule('莲洁超市', 'cat_food');
       await tester.pumpWidget(const MaterialApp(home: LedgerSettingsPage()));
       await tester.pumpAndSettle();
-      expect(find.textContaining('已记住 1 家商户'), findsOneWidget);
       await tester.tap(find.text('分类规则记忆'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey<String>('ledger_category_rules_sheet')), findsOneWidget);
