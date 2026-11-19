@@ -136,6 +136,7 @@ class _AppTabBarState extends State<AppTabBar>
         _cell > 0) {
       _pos = _targetOf(widget.selected);
       _raw = _pos;
+      _to = _pos;
     }
   }
 
@@ -160,6 +161,7 @@ class _AppTabBarState extends State<AppTabBar>
   }) {
     final double target = _targetOf(index);
     _animIndex = index;
+    _to = target;
     if ((target - _pos).abs() < 0.5) {
       _pos = target;
       _raw = target;
@@ -167,7 +169,6 @@ class _AppTabBarState extends State<AppTabBar>
       return;
     }
     _from = _pos;
-    _to = target;
     _sim = SpringSimulation(spring, _from, _to, velocity);
     _ticker.stop();
     _ticker.start();
@@ -227,12 +228,14 @@ class _AppTabBarState extends State<AppTabBar>
             // 首帧：安放到当前选中项，不做动画
             _pos = AppTabBar.itemInset + widget.selected * cell;
             _raw = _pos;
+            _to = _pos;
           } else {
             _pos = _pos.clamp(
               AppTabBar.itemInset,
               AppTabBar.itemInset + (widget.items.length - 1) * cell,
             );
             _raw = _pos;
+            _to = _pos;
           }
         }
 
@@ -303,10 +306,11 @@ class _AppTabBarState extends State<AppTabBar>
                 if (_dragging) return;
                 final int i = _indexAt(d.localPosition.dx);
                 if (i < 0) return;
-                // 点按：页面立刻切，胶囊随后滑过去，两件事同时发生
+                // 点按：页面立刻切，胶囊随后滑过去。先起动画再通知外部，
+                // 这样父组件若在同一帧重建，didUpdateWidget 已经能读到 _animIndex
                 _pendingSelect = false;
-                if (i != widget.selected) widget.onSelect(i);
                 _animateTo(i, AppTabBar.tapSpring);
+                if (i != widget.selected) widget.onSelect(i);
               },
               onHorizontalDragStart: (DragStartDetails d) {
                 _dragging = true;
@@ -366,10 +370,17 @@ class _AppTabBarState extends State<AppTabBar>
     );
   }
 
-  /// 胶囊与第 i 格的横向重叠是否为正。有重叠就亮，因此压在分界线上时两格同亮
+  /// 胶囊与第 i 格的横向重叠是否为正。有重叠就亮，因此压在分界线上时两格同亮。
+  ///
+  /// 判定用的位置不是胶囊的瞬时坐标：拖动时跟手指，其余时候用动画目标。
+  /// 弹簧的过冲会让胶囊滑到位后往外探出约 9dp（tapSpring 的 ζ=0.62 对应
+  /// 8.4% 过冲），若按瞬时坐标判定，探出那一下会压进隔壁一格，让第三个
+  /// 标签闪一下 —— 过冲只该是胶囊自己的质感，不该顺手点亮别人。
   bool _overlaps(int i, double cell) {
-    final double capsuleLeft = _pos;
-    final double capsuleRight = _pos + math.max(cell - AppTabBar.itemInset * 2, 0);
+    final double anchor = _dragging ? _pos : _to;
+    final double capsuleLeft = anchor;
+    final double capsuleRight =
+        anchor + math.max(cell - AppTabBar.itemInset * 2, 0);
     final double cellLeft = i * cell;
     final double cellRight = (i + 1) * cell;
     final double overlap =
@@ -422,6 +433,9 @@ class _TabItem extends StatelessWidget {
                     highlighted ? item.activeIcon : item.icon,
                     size: 23,
                     color: color,
+                    // 测试靠这个 key 取「某一格这一刻的实际颜色」，
+                    // 用来验证过冲不会把隔壁点亮
+                    key: ValueKey<String>('tab_icon_${item.label}'),
                   ),
                   const SizedBox(height: 2),
                   // 字号 10、字重统一 Medium：iOS 标签栏就是这个口径，
