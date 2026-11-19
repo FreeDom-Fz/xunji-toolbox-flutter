@@ -263,6 +263,17 @@ class _AppTabBarState extends State<AppTabBar>
                             : AppTabBar.selectedWhiteAlphaLight,
                       ),
                       borderRadius: BorderRadius.circular(28),
+                      // 浅色下胶囊本身就是白 0.85、已经顶到亮度上限，想让它从
+                      // 同样接近白的栏体里立起来，只能靠边缘定义而不是继续加白。
+                      // 这道 0.8px 的极淡暗边是 iOS 26 选中胶囊的做法：不改变
+                      // 胶囊亮度，只给它一条轮廓线，滚到纯白内容上也不会消失。
+                      // 深色下胶囊是 0.14 白、与栏体本来就有暗度差，加边反而发脏
+                      border: dark
+                          ? null
+                          : Border.all(
+                              color: const Color(0x14000000),
+                              width: 0.8,
+                            ),
                     ),
                   ),
                 ),
