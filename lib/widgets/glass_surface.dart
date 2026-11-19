@@ -80,10 +80,9 @@ class GlassSurface extends StatefulWidget {
   /// 虚拟光源，左上 45°
   static const double lightAngle = -0.785398;
 
-  /// 残余磨砂：σ18 会把背景糊成均值、折射彻底看不见；σ5 又薄到能认出图标
-  /// 和文字的轮廓，透过玻璃是一块块灰斑。取 8 —— 形状够模糊、只剩明暗起伏，
-  /// 折射仍作用在这层起伏上。
-  static const double blurSigma = 8;
+  /// 残余磨砂：清透型取向，σ3 把文字的笔画化开、留下方块和行的位置感。
+  /// σ2 时笔画还完整，透上来会跟标签抢注意力；σ8 以上就只剩均值，没有内容感
+  static const double blurSigma = 3;
 
   /// 光学参数按 `min(设备像素比, 2)` 换算：3 倍屏不封顶会明显加重 GPU 负担
   static const double pixelRatioCap = 2;

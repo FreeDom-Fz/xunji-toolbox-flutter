@@ -45,9 +45,10 @@ class AppTabBar extends StatelessWidget {
   /// 选中胶囊相对条边的留白：选中底不贴边，四周各缩 4
   static const double itemInset = 4;
 
-  /// 选中胶囊的白色抬高浓度：浅色抬到接近不透明白，深色只提亮一层
-  static const double selectedWhiteAlphaLight = 0.70;
-  static const double selectedWhiteAlphaDark = 0.12;
+  /// 选中胶囊的白色抬高浓度：清透档下背景会明显透上来，选中项必须最实，
+  /// 否则文字要跟透过来的内容抢注意力；深色只能提一层，给高了会像贴纸
+  static const double selectedWhiteAlphaLight = 0.85;
+  static const double selectedWhiteAlphaDark = 0.14;
 
   /// 玻璃体染色浓度：深色模式靠它补「体亮度」（纯黑背景下乘法提亮无效，
   /// 必须做加法项），浅色模式只当降级分支的半透明底
