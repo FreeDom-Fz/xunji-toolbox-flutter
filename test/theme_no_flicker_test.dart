@@ -36,15 +36,19 @@ void main() {
     return null;
   }
 
-  /// 选中态那 34×34 的图标底片颜色（浅色口径 0.12、深色口径 0.18）。
+  /// 选中态整项胶囊的颜色（浅色白 0.70、深色白 0.12）。
+  /// 底栏三个 item 的 AnimatedContainer 都铺满项目、圆角统一 28，
+  /// 未选中那两颗是透明，取到有色的那颗就是当前选中项。
   Color? discColor(WidgetTester tester) {
+    final Finder capsules = find.descendant(
+      of: find.byType(AppTabBar).first,
+      matching: find.byType(AnimatedContainer),
+    );
     for (final AnimatedContainer c in tester.widgetList<AnimatedContainer>(
-      find.byType(AnimatedContainer).first,
+      capsules,
     )) {
-      if (c.constraints?.maxWidth == 34) {
-        final Decoration? d = c.decoration;
-        if (d is BoxDecoration) return d.color;
-      }
+      final Decoration? d = c.decoration;
+      if (d is BoxDecoration && d.color != Colors.transparent) return d.color;
     }
     return null;
   }
@@ -58,7 +62,10 @@ void main() {
       barColor(tester),
       Colors.white.withValues(alpha: AppTabBar.lightFillAlpha),
     );
-    expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
+    expect(
+      discColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.selectedWhiteAlphaLight),
+    );
 
     await tester.tap(find.byType(ThemeButton));
     await tester.pump();
@@ -70,7 +77,10 @@ void main() {
       barColor(tester),
       Colors.white.withValues(alpha: AppTabBar.lightFillAlpha),
     );
-    expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
+    expect(
+      discColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.selectedWhiteAlphaLight),
+    );
 
     // 880ms：还差一点，主题仍未提交，底栏也还该是浅色
     await tester.pump(const Duration(milliseconds: 480));
@@ -87,7 +97,10 @@ void main() {
       barColor(tester),
       darkPalette.surfaceContainer.withValues(alpha: AppTabBar.darkFillAlpha),
     );
-    expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
+    expect(
+      discColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.selectedWhiteAlphaDark),
+    );
 
     // 再等一轮：颜色必须原地不动，不能自己再淡一遍
     await tester.pump(const Duration(milliseconds: 250));
@@ -95,7 +108,10 @@ void main() {
       barColor(tester),
       darkPalette.surfaceContainer.withValues(alpha: AppTabBar.darkFillAlpha),
     );
-    expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
+    expect(
+      discColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.selectedWhiteAlphaDark),
+    );
 
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
