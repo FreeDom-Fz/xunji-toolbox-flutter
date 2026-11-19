@@ -2163,6 +2163,22 @@ flutter build apk --debug     # 165 MB，含三套 ABI 的调试引擎，仅调�
 - 1:1 在 393dp 宽屏上每卡约 182dp，行内文字可用宽度只剩约 122dp，打卡名与待办内容超过 7–8 个汉字会被单行省略截断。
 - 打卡与待办都是「点一下就切换」，没有长按菜单，误触只能再点一次撤回。
 - 「待办」那一格点开是新建，不是进清单；要看全部待办仍走工具行的「便签」入口。
+
+## 1.1.4+13 二十九轮：记录页点一条消息，直达那一条
+
+用户实拍：记录页点时间线里的消息会弹底部抽屉，抽屉本身要留着，但底下那颗按钮原来只进模块首页——记录一多，进去还得自己翻。这一轮抽屉一个像素没动，只改按钮去哪。
+
+- **按钮文案按类型写清**：`showHitSheet` 新增 `onOpen` / `openLabel`，文案不再一律「打开XX」——日记「打开日记」、打卡「打开打卡」、认知树笔记「打开笔记」、专注「打开学习专注」、体重与训练「打开体重与训练」、倒计时「打开倒计时」、错题「打开错题本」；随手记 / 待办 / 账单统一「打开这一条」（`entryId` 有值就是这一条，没有才退回「打开XX」）。
+- **分派入口 `lib/search/timeline_router.dart`**：`openTimelineEntry` 按 module 分派。时间线原来构造 `SearchDoc` 时不带 id，所以永远落 `openModule` 的空 id 分支；现在 `TodayEntry` 补了 `entryId / parentId / entryKind`，`today()` 每个构建点都把真实 id 写进去（记账 `e.id`、打卡 `habit.id`、便签 `item.id`、认知树 `node.id + tree.id`、体重 `w.id`、训练 `t.id`、错题 `log.itemId`）。
+- **随手记 / 待办 / 账单：进模块并滚到屏幕中间 + 亮 1.5 秒**。`MemoPage(focusId:)` 与 `LedgerPage(focusEntryId:)` 各带一个 `_focusOn`：逐帧取目标 `GlobalKey` 的 context，命中就 `Scrollable.ensureVisible(alignment: 0.5, 320ms, easeOutCubic)`，再 `setState` 上高亮、等 1500ms 撤掉；没命中就按 0.75 屏 `jumpTo` 往下推，最多 16 帧（异步加载完列表的场合）。记账页原来 `initialEntryId` 是搜索直达语义（`_bootstrap` 里弹详情），这里另设 `focusEntryId`，锁页 `LedgerLockPage` 透传，解锁后仍定位。
+- **高亮必须叠在卡片上面**。`MemoCard` 是 `Material(color: palette.surface)` 的不透明白底 + 1px 描边，第一版把色垫在卡片下面，端上完全看不见（照 ts9 留证）。改成 `Stack(fit: StackFit.passthrough)` + `Positioned.fill(IgnorePointer(DecoratedBox))` 压在上层：淡底 + 品牌色 55% 描边，圆角同 16，只铺色不改尺寸，亮灭两态不顶列表高度。账单行本身是透明的 `InkWell`，色可以直接落在行壳上（`Container(key: _focusKey, decoration: …)`）。
+- **日记 / 打卡 / 认知树文件要「两层栈」**：直接从记录页 push 详情，返回会落回记录页而不是模块首页。`_pushStacked` 先压模块首页再压详情，于是返回一次到模块首页、再返回回 App 主界面（记录 Tab）。日记走新增的 `MemoRouter.openDiaryFromList`（先 `MemoPage()` 再 `MemoDetailPage(id:)`，第一个 push 不 await）；认知树仍是「首页 → 文件夹 → 文件」按 `parentId` 逐层。
+- **专注只跳首页不带内容**（不传 id）；体重 / 训练同样只进首页。
+- **工时条目从时间线彻底剔除**：`today()` 里那块 `entries.add(...)` 整块删掉，只保留 `workMinutes / workPay` 累加给概览四格用，时间线不再出现「工时」行（筛选行的「专注」档仍在，专注记录照旧显示）。
+- 踩坑三条：`dart:async` 的 `unawaited` 要显式 import；`GlobalKey.currentContext` 取到的 context 需要 `target.mounted` 守卫，否则 `use_build_context_synchronously` 报错；`_pushStacked` 的 detail 是 `WidgetBuilder`，得写 `(_) =>`。
+- 验证：`flutter analyze` 干净；新增 `test/timeline_route_test.dart` 2 项（便签页把目标滚到屏幕中间、抽屉按钮按类型写清且点完收起），全量 549 项通过；APK 73.4MB。端上逐条走完：账单「打开这一条」→ 记账页该行灰底高亮、1.5 秒后恢复；随手记 → 便签页 memoone 高亮再熄灭；日记 → 日记详情，返回落便签首页；打卡「打开打卡」→ 打卡详情（连续 2 天 / 里程碑 / 11 月日历），返回落打卡首页；认知树笔记 → 文件编辑页，返回一次到认知树首页、再一次回 App 记录页；专注「打开学习专注」→ 专注首页 25:00 未开始、科目留在「编程」，不带那一条记录。
+- 已知限制：模块里只有一两条时列表撑不满一屏，`ensureVisible` 没得滚，目标就停在原位（不是没生效）；账单同理，一笔账目只能靠高亮认。
+
 ## 1.1.4+13 十八轮：便签删除改成左滑 / 多选 / 回收站兜底
 
 实机反馈的原话：「便签里面的删除功能也太那啥了吧。如果说我要删除多的记录，还要一个一个点去删」。根因是列表页根本没有删除入口——`MemoCard` 只接了 `onTap` 与 `onToggle`，删除按钮只长在详情页顶栏，于是删一条的动线是「点进详情 → 点垃圾桶 → 确认 → 返回」，删 N 条要进出 N 次。底层其实齐备（`moveToTrash` 进回收站、`deletedAt` 记时间、加载时清超期、回收站页可恢复），缺的只是列表层的手势与批量入口。

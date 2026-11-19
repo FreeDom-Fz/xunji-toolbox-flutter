@@ -9,12 +9,15 @@ import 'ledger_page.dart';
 
 /// 账本锁：进记账前先过指纹/面容，失败就停在锁屏，不把账单露在外面
 class LedgerLockPage extends StatefulWidget {
-  const LedgerLockPage({super.key, this.initialType, this.initialEntryId = ''});
+  const LedgerLockPage({super.key, this.initialType, this.initialEntryId = '', this.focusEntryId = ''});
 
   final EntryType? initialType;
 
   /// 搜索直达时，解锁后直接展开这一笔
   final String initialEntryId;
+
+  /// 记录页时间线进来时，解锁后定位到这一笔并亮一下
+  final String focusEntryId;
 
   @override
   State<LedgerLockPage> createState() => _LedgerLockPageState();
@@ -65,7 +68,7 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => widget.initialType == null
-            ? LedgerPage(initialEntryId: widget.initialEntryId)
+            ? LedgerPage(initialEntryId: widget.initialEntryId, focusEntryId: widget.focusEntryId)
             : LedgerEditPage(initialType: widget.initialType!, fromShortcut: true),
       ),
     );

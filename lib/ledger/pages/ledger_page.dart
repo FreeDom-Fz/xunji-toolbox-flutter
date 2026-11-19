@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -28,6 +30,7 @@ class LedgerPage extends StatefulWidget {
     this.initialCategoryId = '',
     this.initialMerchant = '',
     this.initialEntryId = '',
+    this.focusEntryId = '',
   });
 
   final DateTime? initialFrom;
@@ -38,6 +41,10 @@ class LedgerPage extends StatefulWidget {
 
   /// 全局搜索直达：进页面后直接展开这一笔的详情
   final String initialEntryId;
+
+  /// 记录页时间线进来时要定位的那一笔：滚到屏幕中间并亮一下，
+  /// 不弹详情面板（用户点是「看这条记在哪」，不是「看它内容」）
+  final String focusEntryId;
 
   @override
   State<LedgerPage> createState() => LedgerPageState();
@@ -62,6 +69,12 @@ class LedgerPageState extends State<LedgerPage> {
   final Set<String> _selected = <String>{};
 
   bool _inited = false;
+
+  /// 定位目标用的滚动控制器与锚点（记录页时间线进来时用）
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _focusKey = GlobalKey();
+  String? _highlightId;
+  bool _focusStarted = false;
 
   /// 本次进页面把「该备份了」的提示关掉了（下次进来还会再提，直到真的备份一次）
   bool _backupHintHidden = false;
@@ -88,6 +101,10 @@ class LedgerPageState extends State<LedgerPage> {
     if (widget.initialEntryId.isNotEmpty) {
       _range = _Range.all;
     }
+    // 时间线点进来要定位的那一笔同理：它多半不在本月
+    if (widget.focusEntryId.isNotEmpty) {
+      _range = _Range.all;
+    }
     // 设置页改分类、清空流水、预算与周期规则都会落到同一个 Store 上，主页需要跟着刷新
     _store.addListener(_onStoreChanged);
     _bootstrap();
@@ -96,6 +113,7 @@ class LedgerPageState extends State<LedgerPage> {
   @override
   void dispose() {
     _store.removeListener(_onStoreChanged);
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -115,6 +133,49 @@ class LedgerPageState extends State<LedgerPage> {
           if (mounted) _showEntry(entry);
         });
       }
+    }
+    if (widget.focusEntryId.isNotEmpty) {
+      _startFocus();
+    }
+  }
+
+  // ---------- 定位到某一条 ----------
+
+  void _startFocus() {
+    if (_focusStarted || widget.focusEntryId.isEmpty || !mounted) return;
+    _focusStarted = true;
+    unawaited(_focusOn(widget.focusEntryId));
+  }
+
+  /// 目标行滚到视口中间再亮 1.5 秒。
+  ///
+  /// 流水按日分组、外层是懒加载 ListView，目标在屏幕外时那一行还没构建，
+  /// 先整屏步进推到它进了构建范围，再用 ensureVisible 精确对到中间。
+  Future<void> _focusOn(String id) async {
+    for (int i = 0; i < 16; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final BuildContext? target = _focusKey.currentContext;
+      if (target != null) {
+        if (!target.mounted) return;
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        );
+        if (!mounted) return;
+        setState(() => _highlightId = id);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        if (!mounted) return;
+        setState(() => _highlightId = null);
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final double max = _scroll.position.maxScrollExtent;
+      final double next = (_scroll.offset + _scroll.position.viewportDimension * 0.75).clamp(0.0, max);
+      if (next <= _scroll.offset + 1) return;
+      _scroll.jumpTo(next);
     }
   }
 
@@ -773,6 +834,7 @@ class LedgerPageState extends State<LedgerPage> {
     }
 
     return ListView.builder(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: dayKeys.length,
       itemBuilder: (BuildContext context, int index) {
@@ -836,7 +898,7 @@ class LedgerPageState extends State<LedgerPage> {
       ...e.tags.where((String t) => !(e.refunded && t == '已退款')),
     ].join(' · ');
 
-    return InkWell(
+    Widget row = InkWell(
       key: ValueKey<String>('ledger_row_${e.id}'),
       onTap: () {
         if (_selecting) {
@@ -928,6 +990,21 @@ class LedgerPageState extends State<LedgerPage> {
         ),
       ),
     );
+    // 定位锚点与高亮：壳只负责底色，行本身尺寸不动，亮灭不会把流水顶跳
+    if (widget.focusEntryId == e.id) {
+      final bool dark = Theme.of(context).brightness == Brightness.dark;
+      row = Container(
+        key: _focusKey,
+        decoration: _highlightId == e.id
+            ? BoxDecoration(
+                color: palette.brandBlue.withValues(alpha: dark ? 0.20 : 0.13),
+                borderRadius: BorderRadius.circular(14),
+              )
+            : null,
+        child: row,
+      );
+    }
+    return row;
   }
 
   void _showEntry(LedgerEntry e) {

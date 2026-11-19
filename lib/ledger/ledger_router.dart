@@ -35,6 +35,19 @@ class LedgerRouter {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LedgerPage(initialEntryId: entryId)));
   }
 
+  /// 记录页时间线：进账单页并定位到某一笔，滚到中间亮一下
+  static Future<void> openFocus(BuildContext context, String entryId) async {
+    final LedgerStore store = LedgerStore.instance;
+    if (!store.loaded) await store.load();
+    if (!context.mounted) return;
+    if (store.lockEnabled) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => LedgerLockPage(focusEntryId: entryId)));
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LedgerPage(focusEntryId: entryId)));
+  }
+
   /// 桌面快捷方式：month=看本月账单，expense/income=直接记一笔
   ///
   /// 快捷方式从桌面进来时，用户意图是「直接到目标页」，所以先把栈退回首页再压目标页，

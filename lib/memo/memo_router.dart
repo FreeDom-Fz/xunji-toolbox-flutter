@@ -16,7 +16,7 @@ import 'services/memo_reminder.dart';
 class MemoRouter {
   MemoRouter._();
 
-  static Future<void> open(BuildContext context) async {
+  static Future<void> open(BuildContext context, {String focusId = ''}) async {
     final MemoStore store = MemoStore.instance;
     if (!store.loaded) await store.load();
     unawaited(MemoReminder.sync(store, force: true));
@@ -24,7 +24,7 @@ class MemoRouter {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/memo'),
-        builder: (_) => const MemoPage(),
+        builder: (_) => MemoPage(focusId: focusId),
       ),
     );
   }
@@ -36,6 +36,23 @@ class MemoRouter {
     if (!context.mounted) return;
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: id)));
+  }
+
+  /// 记录页时间线里的日记：先进便签首页，再把日记详情压上去，
+  /// 这样返回一次落回便签首页，而不是直接弹回记录页
+  static Future<void> openDiaryFromList(BuildContext context, String id) async {
+    final MemoStore store = MemoStore.instance;
+    if (!store.loaded) await store.load();
+    unawaited(MemoReminder.sync(store, force: true));
+    if (!context.mounted) return;
+    final NavigatorState nav = Navigator.of(context);
+    nav.push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/memo'),
+        builder: (_) => const MemoPage(),
+      ),
+    );
+    nav.push(MaterialPageRoute<void>(builder: (_) => MemoDetailPage(id: id)));
   }
 
   /// 直达速记页（以后接桌面小组件 / 悬浮窗时用）

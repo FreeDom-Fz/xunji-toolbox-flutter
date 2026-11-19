@@ -535,30 +535,18 @@ class SearchService {
               : (e.type == EntryType.expense
                     ? Icons.receipt_long_rounded
                     : Icons.swap_horiz_rounded),
+          entryId: e.id,
         ),
       );
     }
 
-    // 工时
+    // 工时：只在汇总里算时长与工资，不进时间线（用户要求时间线不显示工时）
     int workMinutes = 0;
     int workPay = 0;
     for (final WorkShift s in WorkStore.instance.shifts) {
       if (!inDay(s.day)) continue;
-      final int m = WorkEngine.minutesOf(s);
-      final int pay = WorkEngine.payCents(s);
-      workMinutes += m;
-      workPay += pay;
-      entries.add(
-        TodayEntry(
-          module: SearchModule.work,
-          text: s.note.trim().isEmpty ? '上班' : '上班 · ${s.note.trim()}',
-          meta: WorkEngine.spanText(s).replaceAll(' + ', ' · '),
-          time: s.day.add(Duration(minutes: s.startMinute ?? 0)),
-          amountText: L.money(pay),
-          icon: Icons.badge_rounded,
-          allDay: s.startMinute == null,
-        ),
-      );
+      workMinutes += WorkEngine.minutesOf(s);
+      workPay += WorkEngine.payCents(s);
     }
 
     // 体重与训练
@@ -578,6 +566,8 @@ class SearchService {
           time: w.day,
           icon: Icons.monitor_weight_rounded,
           allDay: true,
+          entryId: w.id,
+          entryKind: 'weight',
         ),
       );
     }
@@ -592,6 +582,8 @@ class SearchService {
           time: t.day,
           icon: Icons.fitness_center_rounded,
           allDay: true,
+          entryId: t.id,
+          entryKind: 'workout',
         ),
       );
     }
@@ -620,6 +612,7 @@ class SearchService {
           good: true,
           icon: Icons.verified_rounded,
           allDay: true,
+          entryId: habit.id,
         ),
       );
     }
@@ -641,6 +634,7 @@ class SearchService {
                 good: true,
                 icon: Icons.checklist_rounded,
                 tag: 'todo',
+                entryId: item.id,
               ),
             );
           }
@@ -657,6 +651,7 @@ class SearchService {
                 time: item.dueAt,
                 icon: Icons.pending_actions_rounded,
                 tag: 'todo',
+                entryId: item.id,
               ),
             );
           } else if (item.dueAt == null && inDay(item.createdAt)) {
@@ -670,6 +665,7 @@ class SearchService {
                 icon: Icons.pending_actions_rounded,
                 allDay: true,
                 tag: 'todo',
+                entryId: item.id,
               ),
             );
           }
@@ -686,6 +682,8 @@ class SearchService {
                 ? Icons.auto_stories_rounded
                 : Icons.sticky_note_2_rounded,
             tag: item.kind.name,
+            entryId: item.id,
+            entryKind: item.kind.name,
           ),
         );
       }
@@ -715,6 +713,7 @@ class SearchService {
           ].join(' · '),
           time: item.createdAt,
           icon: Icons.assignment_late_rounded,
+          entryId: item.id,
         ),
       );
     }
@@ -733,6 +732,7 @@ class SearchService {
           time: log.at,
           good: log.known,
           icon: Icons.replay_rounded,
+          entryId: log.itemId,
         ),
       );
     }
@@ -757,6 +757,7 @@ class SearchService {
             e.hasTime ? e.remindHour : 0,
           ),
           icon: Icons.event_rounded,
+          entryId: e.id,
         ),
       );
     }
@@ -804,6 +805,9 @@ class SearchService {
               meta: '笔记 · ${tree.name}${path.isEmpty ? '' : ' / $path'}',
               time: at,
               tag: 'note',
+              entryId: node.id,
+              parentId: tree.id,
+              entryKind: 'file',
             ),
           );
         }

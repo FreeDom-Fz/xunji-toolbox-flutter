@@ -17,6 +17,7 @@ import '../work/data/work_store.dart';
 import 'search_models.dart';
 import 'search_page.dart';
 import 'search_service.dart';
+import 'timeline_router.dart';
 
 /// 记录页的观察范围：单日 / 本周 / 本月。周从周一开始，月按自然月。
 enum _RecordRange { day, week, month }
@@ -911,9 +912,7 @@ _TimelineFilter _filterOf(TodayEntry entry) {
     case SearchModule.focus:
       return _TimelineFilter.focus;
     case SearchModule.memo:
-      return entry.meta.startsWith("待办")
-          ? _TimelineFilter.todo
-          : _TimelineFilter.note;
+      return entry.tag == 'todo' ? _TimelineFilter.todo : _TimelineFilter.note;
     case SearchModule.cognition:
     case SearchModule.mistake:
       return _TimelineFilter.note;
@@ -923,6 +922,32 @@ _TimelineFilter _filterOf(TodayEntry entry) {
     case SearchModule.countdown:
     case SearchModule.calc:
       return _TimelineFilter.all;
+  }
+}
+
+/// 抽屉底部那颗按钮写什么：写清会跳到哪，别让用户点完才发现落错地方
+String _openLabelOf(TodayEntry e) {
+  switch (e.module) {
+    case SearchModule.memo:
+      return e.entryKind == 'diary' ? '打开日记' : '打开这一条';
+    case SearchModule.ledger:
+      return '打开这一条';
+    case SearchModule.checkin:
+      return '打开打卡';
+    case SearchModule.cognition:
+      return '打开笔记';
+    case SearchModule.focus:
+      return '打开学习专注';
+    case SearchModule.fit:
+      return '打开体重与训练';
+    case SearchModule.work:
+      return '打开工时与工资';
+    case SearchModule.countdown:
+      return '打开倒计时';
+    case SearchModule.mistake:
+      return '打开错题本';
+    case SearchModule.calc:
+      return '打开计算器';
   }
 }
 
@@ -1220,15 +1245,24 @@ class _TimelineRow extends StatelessWidget {
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
-        onTap: () => showHitSheet(
-          context,
-          SearchDoc(
+        onTap: () {
+          final SearchDoc doc = SearchDoc(
             module: entry.module,
             title: entry.text,
             body: entry.meta,
             meta: timeText,
-          ),
-        ),
+            entryId: entry.entryId,
+            parentId: entry.parentId,
+            entryKind: entry.entryKind,
+          );
+          // 抽屉保留，只把这一个按钮的去向按记录类型分流
+          showHitSheet(
+            context,
+            doc,
+            openLabel: _openLabelOf(entry),
+            onOpen: () => openTimelineEntry(context, doc),
+          );
+        },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
           child: Row(

@@ -123,6 +123,9 @@ class TodayEntry {
     this.icon,
     this.allDay = false,
     this.tag = '',
+    this.entryId = '',
+    this.parentId = '',
+    this.entryKind = '',
   });
 
   final SearchModule module;
@@ -135,6 +138,16 @@ class TodayEntry {
   /// [meta] 是给人看的文案，随时可能改；首页「最近记录」要按类型取舍时
   /// 不能用它做判断，只能读这里。
   final String tag;
+
+  /// 这一条在所属模块里的 id。点开抽屉里那个按钮时靠它落到具体某一条，
+  /// 而不是只把用户扔到模块首页让他自己找。
+  final String entryId;
+
+  /// 认知树这类需要「树 id + 节点 id」两级的模块，这里放外层 id
+  final String parentId;
+
+  /// 同一模块里多种记录时区分用，例如体重和训练
+  final String entryKind;
 
   /// 金额 / 时长这类右对齐的数字，空串表示不显示
   final String amountText;

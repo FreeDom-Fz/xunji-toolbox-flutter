@@ -590,7 +590,15 @@ void openModule(BuildContext context, SearchModule module, {SearchDoc? doc}) {
 }
 
 /// 结果详情：读全文 +（可选）跳去对应模块
-Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
+///
+/// 记录页时间线会额外传 [onOpen] 与 [openLabel]：那一层要按记录类型
+/// 决定去向（定位高亮 / 先压模块首页再压详情），不能沿用搜索页的直达口径。
+Future<void> showHitSheet(
+  BuildContext context,
+  SearchDoc doc, {
+  VoidCallback? onOpen,
+  String openLabel = '',
+}) async {
   final AppPalette palette = paletteOf(context);
   final String body = doc.plainDetail.trim();
 
@@ -645,10 +653,16 @@ Future<void> showHitSheet(BuildContext context, SearchDoc doc) async {
             key: const ValueKey<String>('search_open_module'),
             onPressed: () {
               Navigator.of(context).pop();
-              openModule(context, doc.module, doc: doc);
+              if (onOpen != null) {
+                onOpen();
+              } else {
+                openModule(context, doc.module, doc: doc);
+              }
             },
             child: Text(
-              doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条',
+              openLabel.isNotEmpty
+                  ? openLabel
+                  : (doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条'),
             ),
           ),
         ),

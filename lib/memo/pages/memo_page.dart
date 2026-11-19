@@ -25,7 +25,11 @@ import 'memo_trash_page.dart';
 /// - 时间区间选到月 / 年时，控件行下面出现该周期的汇总统计；
 /// - 三个筛选都收在一行下拉胶囊里，列表顶部不摆一排 chip。
 class MemoPage extends StatefulWidget {
-  const MemoPage({super.key});
+  const MemoPage({super.key, this.focusId = ''});
+
+  /// 从记录页时间线进来时要定位的那一条：进页后把它滚到屏幕中间并亮一下，
+  /// 免得列表长了以后用户自己翻半天找不到刚点的那条。
+  final String focusId;
 
   @override
   State<MemoPage> createState() => _MemoPageState();
@@ -33,6 +37,12 @@ class MemoPage extends StatefulWidget {
 
 class _MemoPageState extends State<MemoPage> {
   final MemoStore _store = MemoStore.instance;
+
+  /// 定位目标用的滚动控制器与锚点
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _focusKey = GlobalKey();
+  String? _highlightId;
+  bool _focusStarted = false;
 
   MemoKind? _type;
   MemoRange _range = const MemoRange.all();
@@ -55,13 +65,58 @@ class _MemoPageState extends State<MemoPage> {
     _store.addListener(_scheduleSync);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       MemoReminder.sync(_store, force: true);
+      _startFocus();
     });
   }
 
   @override
   void dispose() {
     _store.removeListener(_scheduleSync);
+    _scroll.dispose();
     super.dispose();
+  }
+
+  // ---------- 定位到某一条 ----------
+
+  void _startFocus() {
+    if (_focusStarted || widget.focusId.isEmpty || !mounted) return;
+    _focusStarted = true;
+    unawaited(_focusOn(widget.focusId));
+  }
+
+  /// 把目标行滚到视口中间再亮 1.5 秒。
+  ///
+  /// 列表是按天分组的懒加载 ListView，目标在屏幕外时那一行还没构建，
+  /// 拿不到 context 也就无法 ensureVisible，所以先按整屏步进往下推，
+  /// 推到它进过构建范围，再用 ensureVisible 精确对到中间。
+  Future<void> _focusOn(String id) async {
+    for (int i = 0; i < 16; i++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final BuildContext? target = _focusKey.currentContext;
+      if (target != null) {
+        if (!target.mounted) return;
+        await Scrollable.ensureVisible(
+          target,
+          alignment: 0.5,
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+        );
+        if (!mounted) return;
+        setState(() => _highlightId = id);
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        if (!mounted) return;
+        setState(() => _highlightId = null);
+        return;
+      }
+      if (!_scroll.hasClients) return;
+      final double max = _scroll.position.maxScrollExtent;
+      final double next = (_scroll.offset +
+              _scroll.position.viewportDimension * 0.75)
+          .clamp(0.0, max);
+      if (next <= _scroll.offset + 1) return;
+      _scroll.jumpTo(next);
+    }
   }
 
   void _scheduleSync() {
@@ -516,6 +571,8 @@ class _MemoPageState extends State<MemoPage> {
   Widget _memoRow(MemoItem item, {bool lifted = false}) {
     final bool selected = _selected.contains(item.id);
     Widget card = MemoCard(
+      // 从记录页定位进来时，给目标行挂锚点，滚到中间后再用它落位
+      key: widget.focusId == item.id ? _focusKey : null,
       item: item,
       dragging: lifted,
       leading: _selecting
@@ -539,6 +596,32 @@ class _MemoPageState extends State<MemoPage> {
           borderRadius: BorderRadius.circular(16),
         ),
         child: card,
+      );
+    }
+    // 定位高亮：卡片本身是不透明的白底，垫在下面的色看不到，所以叠一层
+    // 半透明覆盖 + 描边压在卡片上面，1.5 秒后撤掉。覆盖层不吃手势，
+    // 也只铺底色不改尺寸，亮灭两态不会把列表高度顶得跳一下。
+    if (_highlightId == item.id) {
+      final AppPalette palette = paletteOf(context);
+      final bool dark = Theme.of(context).brightness == Brightness.dark;
+      card = Stack(
+        fit: StackFit.passthrough,
+        children: <Widget>[
+          card,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.brandBlue.withValues(alpha: dark ? 0.14 : 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: palette.brandBlue.withValues(alpha: 0.55),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
     if (_selecting) {
@@ -601,6 +684,7 @@ class _MemoPageState extends State<MemoPage> {
     final List<MemoItem> undone = items.where((MemoItem e) => !e.done).toList();
     final List<MemoItem> done = items.where((MemoItem e) => e.done).toList();
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: <Widget>[
         if (undone.isNotEmpty) ...<Widget>[
@@ -664,6 +748,7 @@ class _MemoPageState extends State<MemoPage> {
       );
     }
     return ListView.builder(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
       itemCount: groups.length,
       itemBuilder: (BuildContext context, int index) {
