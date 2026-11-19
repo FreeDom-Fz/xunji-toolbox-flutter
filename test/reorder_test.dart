@@ -41,6 +41,12 @@ Future<void> _openFolder(WidgetTester tester, String name) async {
   }
 }
 
+/// 新建文件后会直接进编辑页；这里退回列表，后面还要在列表上操作。
+Future<void> _backFromEditor(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+  await tester.pumpAndSettle();
+}
+
 Future<void> _createFile(WidgetTester tester, String name) async {
   await tester.tap(find.text('新建').last);
   await tester.pumpAndSettle();
@@ -50,6 +56,7 @@ Future<void> _createFile(WidgetTester tester, String name) async {
   await tester.pump();
   await tester.tap(find.text('确定'));
   await tester.pumpAndSettle();
+  await _backFromEditor(tester);
 }
 
 void main() {

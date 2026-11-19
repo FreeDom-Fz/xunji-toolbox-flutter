@@ -425,12 +425,17 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
       _snack('这一层已有同名节点，换一个名字');
       return;
     }
-    await _repo.addNode(widget.treeId, widget.folderId, type, name);
+    final TreeNode node = await _repo.addNode(widget.treeId, widget.folderId, type, name);
     if (!mounted) {
       return;
     }
     setState(() {});
-    _snack(type == TreeNode.typeFolder ? '文件夹已创建' : '便签已创建');
+    if (node.isFolder) {
+      _snack('文件夹已创建');
+      return;
+    }
+    // 新建的便签是空白的，停在这一页等于让用户再点一次才写得了字。
+    await _openFile(node);
   }
 
   Future<void> _nodeActions(TreeNode node) async {

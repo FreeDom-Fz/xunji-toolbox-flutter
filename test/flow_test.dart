@@ -129,6 +129,9 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('确定'));
     await tester.pumpAndSettle();
+    // 新建文件会直接进编辑页，退回来才看得到列表
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
     expect(find.text('Notes'), findsWidgets);
 
     // 文件夹页切脑图（tooltip 脑图模式）
@@ -193,6 +196,9 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'N1');
     await tester.pump();
     await tester.tap(find.text('确定'));
+    await tester.pumpAndSettle();
+    // 新建文件会直接进编辑页，退回来才看得到列表
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await tester.pumpAndSettle();
     expect(find.text('N1'), findsWidgets);
 

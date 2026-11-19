@@ -302,9 +302,17 @@ class _HomePageState extends State<HomePage> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: <Widget>[
-                                  const Text(
+                                  // 颜色写死在这里，不吃 TextButton 的 foregroundColor：
+                                  // 那一路由 ButtonStyle 做 200ms 补间，换肤提交那一帧
+                                  // 背景是瞬间换的，文字却还在从旧色往新色掺，看上去就是
+                                  // 闪一下。同行的箭头本来就是显式 palette 色，两处现在
+                                  // 在同一条时间线上切换。
+                                  Text(
                                     '全部',
-                                    style: TextStyle(fontSize: 12),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: palette.textSecondary,
+                                    ),
                                   ),
                                   Icon(
                                     Icons.chevron_right_rounded,
@@ -638,9 +646,21 @@ class _RecentRow extends StatelessWidget {
     }
   }
 
+  /// 右侧时间：当天只写时刻，跨天必须带日期。
+  ///
+  /// 这一块改成跨天取最近几条之后，光写「09:12」会分不清是今天上午还是上周的，
+  /// 所以昨天写「昨天」、今年写「M月D日」、跨年才写全年份。
   String _timeText(DateTime? time) {
     if (time == null) return '';
     String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(time.hour)}:${two(time.minute)}';
+    final DateTime now = DateTime.now();
+    final int days = DateTime(now.year, now.month, now.day)
+        .difference(DateTime(time.year, time.month, time.day))
+        .inDays;
+    final String clock = '${two(time.hour)}:${two(time.minute)}';
+    if (days <= 0) return clock;
+    if (days == 1) return '昨天 $clock';
+    if (time.year == now.year) return '${time.month}月${time.day}日';
+    return '${time.year}/${time.month}/${time.day}';
   }
 }

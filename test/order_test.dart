@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
+import 'package:studyapp/pages/file_detail_page.dart';
 
 Future<void> _bootstrap(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2400);
@@ -30,6 +31,11 @@ Future<void> _create(WidgetTester tester, String kind, String name) async {
   await tester.pump();
   await tester.tap(find.text('确定'));
   await tester.pumpAndSettle();
+  // 新建文件会直接进编辑页，退回列表才能接着建下一个；文件夹停在原地，不用退。
+  if (kind == '新建文件') {
+    Navigator.of(tester.element(find.byType(FileDetailPage))).pop();
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {
@@ -53,14 +59,15 @@ void main() {
     await _bootstrap(tester);
     await _enterTree(tester);
 
-    await _create(tester, '新建文件', 'X');
-    await _create(tester, '新建文件夹', 'F');
+    // 仓库是单例，上一个用例已经占用了 X / F 这两个名字，这里换一组
+    await _create(tester, '新建文件', 'Xm');
+    await _create(tester, '新建文件夹', 'Fm');
 
     await tester.tap(find.byTooltip('脑图模式'));
     await tester.pumpAndSettle();
 
-    final folderY = tester.getCenter(find.text('F')).dy;
-    final fileY = tester.getCenter(find.text('X')).dy;
+    final folderY = tester.getCenter(find.text('Fm')).dy;
+    final fileY = tester.getCenter(find.text('Xm')).dy;
     expect(folderY < fileY, isTrue);
     expect(tester.takeException(), isNull);
   });

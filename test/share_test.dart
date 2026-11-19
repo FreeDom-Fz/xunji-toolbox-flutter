@@ -26,6 +26,11 @@ Future<void> _create(WidgetTester tester, String kind, String name) async {
   await tester.pump();
   await tester.tap(find.text('确定'));
   await tester.pumpAndSettle();
+  // 新建文件会直接进编辑页，退回列表才能接着长按。
+  if (kind == '新建文件') {
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pumpAndSettle();
+  }
 }
 
 void main() {

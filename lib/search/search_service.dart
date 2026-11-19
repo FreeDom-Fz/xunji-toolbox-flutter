@@ -446,13 +446,29 @@ class SearchService {
   ///
   /// 待办、账目、打卡、错题、专注都是行为记录，归记录页；首页这一块是
   /// 「我最近写了什么」，混进打卡和金额就变成第二份记录页了。
-  static List<TodayEntry> recentEntries({DateTime? day, int take = 3}) {
+  ///
+  /// 先按当天取，取不满再往前一天找，最多回溯 [lookbackDays] 天。只认当天的话，
+  /// 某天什么都没写这一块就整片空着，而它叫「最近记录」，本来就该跨天。
+  /// 天数上限兜住性能：绝大多数时候一天就够，只有持续不写才会一直往前扫。
+  static List<TodayEntry> recentEntries({
+    DateTime? day,
+    int take = 7,
+    int lookbackDays = 14,
+  }) {
     const Set<String> keep = <String>{'quick', 'diary', 'note'};
-    final List<TodayEntry> picked = <TodayEntry>[
-      for (final TodayEntry e in today(day: day).entries)
-        if (keep.contains(e.tag)) e,
-    ];
-    return picked.reversed.take(take).toList();
+    final DateTime base = day ?? DateTime.now();
+    final DateTime first = DateTime(base.year, base.month, base.day);
+    final List<TodayEntry> out = <TodayEntry>[];
+    for (int i = 0; i < lookbackDays && out.length < take; i++) {
+      final List<TodayEntry> picked = <TodayEntry>[
+        for (final TodayEntry e in today(
+          day: first.subtract(Duration(days: i)),
+        ).entries)
+          if (keep.contains(e.tag)) e,
+      ];
+      out.addAll(picked.reversed);
+    }
+    return out.length > take ? out.sublist(0, take) : out;
   }
 
   /// 区间汇总 + 时间线。[day] 是区间起点，[end] 是右开的结束日期；
