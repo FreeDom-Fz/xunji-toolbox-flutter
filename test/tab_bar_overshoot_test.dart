@@ -68,4 +68,36 @@ void main() {
     expect(iconColorOf(tester, '主页'), palette.textSecondary);
     expect(iconColorOf(tester, '记录'), palette.brandBlueDark);
   });
+
+  testWidgets('胶囊跨过格边但还没压到图标时，那一格不亮', (WidgetTester tester) async {
+    final AppPalette palette = await boot(tester);
+
+    // 从「主页」图标的中心按住胶囊往右拖。分两步：先越过触摸 slop
+    // 让拖动识别器接手，再走真正的位移，否则只有一次移动事件时
+    // 识别器刚判定为 drag 就结束了，update 不会落下
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey<String>('tab_icon_主页'))),
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(90, 0));
+    await tester.pump();
+    // 颜色是 160ms 的补间，必须推进到位再看，否则两种判定读到的都是未选中色
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // 胶囊右缘已经越过第二格的边界约 96dp，但离「记录」图标还有 20dp：
+    // 此时那一格不该亮，亮的仍是被压住的「主页」
+    expect(iconColorOf(tester, '记录'), palette.textSecondary);
+    expect(iconColorOf(tester, '主页'), palette.brandBlueDark);
+
+    // 再推 60dp，胶囊真正压到图标上，这才该亮
+    await gesture.moveBy(const Offset(60, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(iconColorOf(tester, '记录'), palette.brandBlueDark);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+  });
 }

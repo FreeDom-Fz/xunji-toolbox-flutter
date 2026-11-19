@@ -70,6 +70,9 @@ class AppTabBar extends StatefulWidget {
   static const ValueKey<String> indicatorKey =
       ValueKey<String>('tab_bar_indicator');
 
+  /// 标签图标尺寸：HIG 给方形 glyph 的目标尺寸（常规标签栏视觉为 25pt）
+  static const double iconSize = 23;
+
   /// 拖动松手后的吸附：k500 / ζ0.78。手腕已经表达过目的地，落得准比落得软重要，
   /// 约 200ms 到位、几乎不过冲
   static const SpringDescription settleSpring = SpringDescription(
@@ -370,21 +373,26 @@ class _AppTabBarState extends State<AppTabBar>
     );
   }
 
-  /// 胶囊与第 i 格的横向重叠是否为正。有重叠就亮，因此压在分界线上时两格同亮。
+  /// 胶囊是否压在了第 i 格的图标上。
+  ///
+  /// 判定区不是整格（整格宽约 107dp），而是图标本体那 23dp：图标居中在格子
+  /// 正中，离格边还有四十来个 dp，按整格算会出现「胶囊刚蹭到一个格的边、
+  /// 离图标还很远，图标就先亮了」。按图标算才是「压上去才亮」。
   ///
   /// 判定用的位置不是胶囊的瞬时坐标：拖动时跟手指，其余时候用动画目标。
   /// 弹簧的过冲会让胶囊滑到位后往外探出约 9dp（tapSpring 的 ζ=0.62 对应
-  /// 8.4% 过冲），若按瞬时坐标判定，探出那一下会压进隔壁一格，让第三个
-  /// 标签闪一下 —— 过冲只该是胶囊自己的质感，不该顺手点亮别人。
+  /// 8.4% 过冲），若按瞬时坐标判定，探出那一下会压进隔壁图标，
+  /// 让第三个标签闪一下 —— 过冲只该是胶囊自己的质感，不该顺手点亮别人。
   bool _overlaps(int i, double cell) {
     final double anchor = _dragging ? _pos : _to;
     final double capsuleLeft = anchor;
     final double capsuleRight =
         anchor + math.max(cell - AppTabBar.itemInset * 2, 0);
-    final double cellLeft = i * cell;
-    final double cellRight = (i + 1) * cell;
+    final double iconCenter = (i + 0.5) * cell;
+    final double iconHalf = AppTabBar.iconSize / 2;
     final double overlap =
-        math.min(capsuleRight, cellRight) - math.max(capsuleLeft, cellLeft);
+        math.min(capsuleRight, iconCenter + iconHalf) -
+            math.max(capsuleLeft, iconCenter - iconHalf);
     // 0.5dp 容差：贴边时浮点误差会让高亮在边界上闪
     return overlap > 0.5;
   }
@@ -428,10 +436,11 @@ class _TabItem extends StatelessWidget {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  // 图标 23：HIG 给方形 glyph 的目标尺寸，常规标签栏视觉为 25
+                  // 图标 23：HIG 给方形 glyph 的目标尺寸，常规标签栏视觉为 25。
+                  // 高亮的判定区间也正好是这个宽度，见 _overlaps
                   Icon(
                     highlighted ? item.activeIcon : item.icon,
-                    size: 23,
+                    size: AppTabBar.iconSize,
                     color: color,
                     // 测试靠这个 key 取「某一格这一刻的实际颜色」，
                     // 用来验证过冲不会把隔壁点亮
