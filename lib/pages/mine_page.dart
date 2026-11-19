@@ -17,12 +17,8 @@ import 'about_page.dart';
 
 /// 顶部双面卡的高度（两面共用）。
 ///
-/// 正面是一张名片（字标 + 名称/徽章 + 副标题 + 版本行），内容约 63；
-/// 背面两段（年份与入口、三列数字），内容约 73，空态再加一行提示到 90。
-/// 取 122 让两面都放得下、上下各留一段呼吸（卡太矮时三行字会挤成一坨，
-/// 用户实拍点名过）；一旦两面各按自己的内容定高，翻转时卡会长高/缩矮，
-/// 下面整页跟着跳一下，这是用户明确不要的观感。改字号时把这里跟着调，
-/// 别退回 `AnimatedSize`。
+/// 正面内容约 54，背面两段（年份与入口、三列数字）约 73，空态再加一行到 90；
+/// 取 122 保证两面都放得下。两面必须等高的原因：翻转时卡一长一缩，下面整页会跳。
 const double _faceHeight = 122;
 
 /// 「我的」页：外观与主题配色板
@@ -407,16 +403,11 @@ class _FlipCardState extends State<_FlipCard>
   }
 }
 
-/// 卡片正面：App 名片。头像位置先用字标——还没有美术图标资源，
-/// 等有图了把 [_AppMark] 换成 `Image.asset` 就行，其余布局不用动。
+/// 卡片正面：App 名片。
 ///
-/// 排法照用户给的参考图：左边一块标，右边三行文案（名称 + 徽章 / 副标题 /
-/// 版本行），整组在卡内垂直居中。
-///
-/// 行距是这里最要紧的参数：用户实拍反馈过「三行挤在一起」。名称与副标题
-/// 之间给 7、副标题与版本行给 4——差一档是为了让「名称」独立成块，
-/// 下面两行读成一组说明；卡高（[_faceHeight]）跟着抬到 122 供这层呼吸。
-/// 想再松就一起抬这两处，别只动卡高，否则字还是挤在中间。
+/// 左边一块字标，右边两行：名称 + 徽章，其下一句语录。整组在卡内垂直居中。
+/// 语录是本卡唯一的长句，字号比常规说明大一档、行距 1.5，读起来像一句签名。
+/// 没有美术图标资源，[_AppMark] 换成 `Image.asset` 后其余布局不用动。
 class _MeCard extends StatelessWidget {
   const _MeCard();
 
@@ -425,68 +416,53 @@ class _MeCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return _HeroCard(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const _AppMark(),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            kAppName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 20,
-                              height: 1.2,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.2,
-                              color: scheme.onSurface,
-                            ),
+      child: Center(
+        child: Row(
+          children: [
+            const _AppMark(),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          kAppName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 20,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                            color: scheme.onSurface,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        const _Badge(kBadgeLabel),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      kAppTagline,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        color: scheme.onSurfaceVariant,
                       ),
+                      const SizedBox(width: 8),
+                      const _Badge(kBadgeLabel),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    kAppTagline,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      letterSpacing: 0.2,
+                      color: scheme.onSurfaceVariant,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      kVersionLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        height: 1.35,
-                        letterSpacing: 0.1,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

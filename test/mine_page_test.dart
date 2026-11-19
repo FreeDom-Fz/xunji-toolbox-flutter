@@ -52,8 +52,8 @@ void main() {
     // 默认是正面：名片。背面内容此时不该存在（不是被盖住，是没构建）
     expect(find.text('寻烬工具箱'), findsOneWidget);
     expect(find.text('自用试用版'), findsOneWidget);
-    expect(find.text('一天一条，长成自己的个人认知树'), findsOneWidget);
-    expect(find.textContaining('应用版本：1.1.4'), findsOneWidget);
+    expect(find.text('慢慢深耕自己，时间自会给你答案'), findsOneWidget);
+    expect(find.textContaining('应用版本'), findsNothing);
     expect(find.text('点一下翻到今年'), findsNothing);
     expect(find.text('年度回顾'), findsNothing);
     expect(find.text('有记录'), findsNothing);
