@@ -1,6 +1,9 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../theme/app_theme.dart';
 import 'glass_surface.dart';
@@ -23,7 +26,12 @@ class AppTabItem {
 /// 背景先模糊，再按圆角 SDF 的法线做折射位移、分通道色散、背景亮度染色
 /// 和菲涅尔边缘高光。拿不到着色器（非 Impeller）时退回「模糊 + 半透明填充
 /// + 细边」的降级版，外观一致但边缘不会被压弯。
-class AppTabBar extends StatelessWidget {
+///
+/// 选中指示器是一块可以横向拖动的白色胶囊，它和三个标签分属两层：
+/// 胶囊只受 `_pos` 驱动，标签的高亮只受「胶囊与它的重叠」驱动。因此
+/// 拖到两个标签中间时两个都会亮，跟页面当前停在哪一页无关。
+/// 页面切换的时机由交互方式决定：点按立刻切，拖动要等胶囊落定才切。
+class AppTabBar extends StatefulWidget {
   const AppTabBar({
     super.key,
     required this.selected,
@@ -58,33 +66,221 @@ class AppTabBar extends StatelessWidget {
   /// 染色层的 key：换肤测试靠它取「底栏这一刻的实际底色」
   static const ValueKey<String> fillKey = ValueKey<String>('tab_bar_fill');
 
+  /// 指示器容器的 key：换肤测试靠它取「选中胶囊这一刻的实际底色」
+  static const ValueKey<String> indicatorKey =
+      ValueKey<String>('tab_bar_indicator');
+
+  /// 拖动松手后的吸附：k500 / ζ0.78。手腕已经表达过目的地，落得准比落得软重要，
+  /// 约 200ms 到位、几乎不过冲
+  static const SpringDescription settleSpring = SpringDescription(
+    mass: 1,
+    stiffness: 500,
+    damping: 34.8,
+  );
+
+  /// 点按后的滑行：k300 / ζ0.62，约 400ms，末尾带一点过冲。
+  /// 这是主动操作，允许有动作感；页面此时已经切完，不会显得拖延
+  static const SpringDescription tapSpring = SpringDescription(
+    mass: 1,
+    stiffness: 300,
+    damping: 21.5,
+  );
+
+  @override
+  State<AppTabBar> createState() => _AppTabBarState();
+}
+
+class _AppTabBarState extends State<AppTabBar>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+
+  /// 胶囊左边相对条内原点的位置（已含 itemInset），单位 dp
+  double _pos = 0;
+
+  /// 手指未夹取边界前的原始位置：卡在左右边界时仍保留超出量，
+  /// 这样往回拖能立刻响应，而不是先抵消掉一段死区
+  double _raw = 0;
+
+  double _from = 0;
+  double _to = 0;
+
+  /// 单个标签格宽（条内宽 / 项数）。首帧前为 0
+  double _cell = 0;
+
+  bool _dragging = false;
+  bool _pendingSelect = false;
+  int _animIndex = -1;
+
+  SpringSimulation? _sim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(AppTabBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 外部切换（不是本次手势触发的）：直接落位，避免胶囊停在旧位置。
+    // 手势触发的切换已经在 _animateTo 里登记了 _animIndex，这里跳过
+    if (oldWidget.selected != widget.selected &&
+        !_dragging &&
+        _animIndex != widget.selected &&
+        _cell > 0) {
+      _pos = _targetOf(widget.selected);
+      _raw = _pos;
+    }
+  }
+
+  double _targetOf(int index) => AppTabBar.itemInset + index * _cell;
+
+  int _nearest(double pos) {
+    if (_cell <= 0) return 0;
+    final int i = ((pos - AppTabBar.itemInset) / _cell).round();
+    return i.clamp(0, widget.items.length - 1);
+  }
+
+  int _indexAt(double dx) {
+    if (_cell <= 0) return -1;
+    return (dx / _cell).floor().clamp(0, widget.items.length - 1);
+  }
+
+  /// 弹簧动画：在真实像素空间跑，便于控制到位精度
+  void _animateTo(
+    int index,
+    SpringDescription spring, {
+    double velocity = 0,
+  }) {
+    final double target = _targetOf(index);
+    _animIndex = index;
+    if ((target - _pos).abs() < 0.5) {
+      _pos = target;
+      _raw = target;
+      _finishSettle();
+      return;
+    }
+    _from = _pos;
+    _to = target;
+    _sim = SpringSimulation(spring, _from, _to, velocity);
+    _ticker.stop();
+    _ticker.start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final SpringSimulation? sim = _sim;
+    if (sim == null) {
+      _ticker.stop();
+      return;
+    }
+    final double t = elapsed.inMicroseconds / 1e6;
+    final double x = sim.x(t);
+    setState(() {
+      _pos = x;
+      _raw = x;
+    });
+    // 自带 tolerance 是 0.001px，在这个尺度上永远等不到，按视觉静止判定收尾
+    if ((x - _to).abs() < 0.6 || t > 1.5) {
+      _ticker.stop();
+      setState(() {
+        _pos = _to;
+        _raw = _to;
+      });
+      _finishSettle();
+    }
+  }
+
+  void _finishSettle() {
+    final int i = _animIndex;
+    if (_pendingSelect && i >= 0 && i != widget.selected) {
+      widget.onSelect(i);
+    }
+    _pendingSelect = false;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final AppPalette p = palette;
+    final AppPalette p = widget.palette;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
 
     // 染色：深色压暗取容器色、浅色偏白，才能在两种背景下都读成玻璃
     final Color fill = dark
-        ? p.surfaceContainer.withValues(alpha: darkFillAlpha)
-        : Colors.white.withValues(alpha: lightFillAlpha);
+        ? p.surfaceContainer.withValues(alpha: AppTabBar.darkFillAlpha)
+        : Colors.white.withValues(alpha: AppTabBar.lightFillAlpha);
     final Color hairline = dark
         ? const Color(0x1FFFFFFF)
         : const Color(0x22000000);
 
-    final Widget row = Row(
-      children: <Widget>[
-        for (int i = 0; i < items.length; i++)
-          Expanded(
-            child: _TabItem(
-              key: ValueKey<String>('tab_${i}_${items[i].label}'),
-              item: items[i],
-              selected: i == selected,
-              dark: dark,
-              palette: p,
-              onTap: () => onSelect(i),
+    final Widget body = LayoutBuilder(
+      builder: (BuildContext ctx, BoxConstraints cs) {
+        final double cell = cs.maxWidth / widget.items.length;
+        if (_cell != cell && cell > 0) {
+          final bool first = _cell == 0;
+          _cell = cell;
+          if (first) {
+            // 首帧：安放到当前选中项，不做动画
+            _pos = AppTabBar.itemInset + widget.selected * cell;
+            _raw = _pos;
+          } else {
+            _pos = _pos.clamp(
+              AppTabBar.itemInset,
+              AppTabBar.itemInset + (widget.items.length - 1) * cell,
+            );
+            _raw = _pos;
+          }
+        }
+
+        final double capsuleWidth = math.max(cell - AppTabBar.itemInset * 2, 0);
+
+        return Stack(
+          children: <Widget>[
+            // 指示器在下：一块可以横向移动的白胶囊
+            if (cell > 1)
+              Positioned(
+                left: _pos,
+                top: AppTabBar.itemInset,
+                width: capsuleWidth,
+                height: AppTabBar.height - AppTabBar.itemInset * 2,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    key: AppTabBar.indicatorKey,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(
+                        alpha: dark
+                            ? AppTabBar.selectedWhiteAlphaDark
+                            : AppTabBar.selectedWhiteAlphaLight,
+                      ),
+                      borderRadius: BorderRadius.circular(28),
+                    ),
+                  ),
+                ),
+              ),
+            // 标签在上：高亮只看「胶囊是否压到自己身上」
+            Row(
+              children: <Widget>[
+                for (int i = 0; i < widget.items.length; i++)
+                  Expanded(
+                    child: _TabItem(
+                      key: ValueKey<String>(
+                        'tab_${i}_${widget.items[i].label}',
+                      ),
+                      item: widget.items[i],
+                      highlighted: _overlaps(i, cell),
+                      dark: dark,
+                      palette: p,
+                    ),
+                  ),
+              ],
             ),
-          ),
-      ],
+          ],
+        );
+      },
     );
 
     return SafeArea(
@@ -96,35 +292,90 @@ class AppTabBar extends StatelessWidget {
         // 左右外边距：iOS 26 浮动胶囊在 393pt 屏上是 21，折算到 360dp 约 19
         padding: const EdgeInsets.symmetric(horizontal: 19),
         child: SizedBox(
-          height: height,
+          height: AppTabBar.height,
           // 不画外投影：底栏靠玻璃自身的细白线与亮度差和内容分离，
           // 加了投影反而会显脏（见 LiquidGlass-Pack v2 参数表「阴影」一栏）
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: GlassShaderStore.available
-                ? GlassSurface(
-                    key: fillKey,
-                    fill: fill,
-                    radiusDp: radius,
-                    dark: dark,
-                    child: row,
-                  )
-                : BackdropFilter(
-                    // 降级：没有 Impeller 就没有折射，只做磨砂 + 填充 + 细边
-                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: DecoratedBox(
-                      key: fillKey,
-                      decoration: BoxDecoration(
-                        color: fill,
-                        border: Border.all(color: hairline),
+            borderRadius: BorderRadius.circular(AppTabBar.radius),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (TapUpDetails d) {
+                if (_dragging) return;
+                final int i = _indexAt(d.localPosition.dx);
+                if (i < 0) return;
+                // 点按：页面立刻切，胶囊随后滑过去，两件事同时发生
+                _pendingSelect = false;
+                if (i != widget.selected) widget.onSelect(i);
+                _animateTo(i, AppTabBar.tapSpring);
+              },
+              onHorizontalDragStart: (DragStartDetails d) {
+                _dragging = true;
+                _pendingSelect = false;
+                _ticker.stop();
+                _sim = null;
+              },
+              onHorizontalDragUpdate: (DragUpdateDetails d) {
+                if (!_dragging) return;
+                final double minX = AppTabBar.itemInset;
+                final double maxX = AppTabBar.itemInset +
+                    (widget.items.length - 1) * _cell;
+                _raw += d.delta.dx;
+                setState(() => _pos = _raw.clamp(minX, maxX));
+              },
+              onHorizontalDragCancel: () {
+                if (!_dragging) return;
+                _dragging = false;
+                _pendingSelect = true;
+                _animateTo(_nearest(_pos), AppTabBar.settleSpring);
+              },
+              onHorizontalDragEnd: (DragEndDetails d) {
+                if (!_dragging) return;
+                _dragging = false;
+                // 拖动：胶囊先落，落定那一刻才切页面
+                _pendingSelect = true;
+                _animateTo(
+                  _nearest(_pos),
+                  AppTabBar.settleSpring,
+                  velocity: d.primaryVelocity ?? 0,
+                );
+              },
+              child: GlassShaderStore.available
+                  ? GlassSurface(
+                      key: AppTabBar.fillKey,
+                      fill: fill,
+                      radiusDp: AppTabBar.radius,
+                      dark: dark,
+                      child: body,
+                    )
+                  : BackdropFilter(
+                      // 降级：没有 Impeller 就没有折射，只做磨砂 + 填充 + 细边
+                      filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                      child: DecoratedBox(
+                        key: AppTabBar.fillKey,
+                        decoration: BoxDecoration(
+                          color: fill,
+                          border: Border.all(color: hairline),
+                        ),
+                        child: body,
                       ),
-                      child: row,
                     ),
-                  ),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// 胶囊与第 i 格的横向重叠是否为正。有重叠就亮，因此压在分界线上时两格同亮
+  bool _overlaps(int i, double cell) {
+    final double capsuleLeft = _pos;
+    final double capsuleRight = _pos + math.max(cell - AppTabBar.itemInset * 2, 0);
+    final double cellLeft = i * cell;
+    final double cellRight = (i + 1) * cell;
+    final double overlap =
+        math.min(capsuleRight, cellRight) - math.max(capsuleLeft, cellLeft);
+    // 0.5dp 容差：贴边时浮点误差会让高亮在边界上闪
+    return overlap > 0.5;
   }
 }
 
@@ -132,17 +383,15 @@ class _TabItem extends StatelessWidget {
   const _TabItem({
     super.key,
     required this.item,
-    required this.selected,
+    required this.highlighted,
     required this.dark,
     required this.palette,
-    required this.onTap,
   });
 
   final AppTabItem item;
-  final bool selected;
+  final bool highlighted;
   final bool dark;
   final AppPalette palette;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -151,60 +400,43 @@ class _TabItem extends StatelessWidget {
 
     return Semantics(
       button: true,
-      selected: selected,
+      selected: highlighted,
       label: item.label,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppTabBar.itemInset),
-          child: AnimatedContainer(
-            // 选中态本身要 180ms 过渡；但换肤是瞬间换一整套配色，不能让它慢慢补间，
-            // 否则扩散铺满之后底栏还会自己再淡一遍（看着像闪）。配色一变就换 key，
-            // 动画组件重建后直接落在目标色。
-            key: ValueKey<String>(
-              'tab_disc_${dark}_${palette.brandBlue.toARGB32()}',
-            ),
-            duration: const Duration(milliseconds: 180),
+      child: Padding(
+        padding: const EdgeInsets.all(AppTabBar.itemInset),
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            // 颜色补间，图标形态本身是硬切（outlined / filled 两套 IconData
+            // 无法插值）。拖动时这个值每帧都在变，颜色因此总慢半拍，正好
+            // 形成「胶囊先到、字形后亮」的缓冲，不会比胶囊更早抢注意力
+            tween: Tween<double>(end: highlighted ? 1 : 0),
+            duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutCubic,
-            // 有 alignment 才会撑满「项目宽 − 8、条高 − 8」这块，
-            // 选中底因此是一个包住图标和文字的整项胶囊
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              // 选中底不用品牌色染色，而是「更亮的一层玻璃」：iOS 26 的
-              // 选中胶囊是白色抬高，tint 只落在图标和文字上。用品牌蓝当底
-              // 会把整条切成三块灰板
-              color: selected
-                  ? Colors.white.withValues(
-                      alpha: dark
-                          ? AppTabBar.selectedWhiteAlphaDark
-                          : AppTabBar.selectedWhiteAlphaLight,
-                    )
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(28),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                // 图标 23：HIG 给方形 glyph 的目标尺寸，常规标签栏视觉为 25
-                Icon(
-                  selected ? item.activeIcon : item.icon,
-                  size: 23,
-                  color: selected ? active : inactive,
-                ),
-                const SizedBox(height: 2),
-                // 字号 10、字重统一 Medium：iOS 标签栏就是这个口径，
-                // 选中只靠颜色和胶囊底区分，不额外加粗
-                Text(
-                  item.label,
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w500,
-                    color: selected ? active : inactive,
+            builder: (BuildContext ctx, double t, Widget? _) {
+              final Color color = Color.lerp(inactive, active, t) ?? inactive;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  // 图标 23：HIG 给方形 glyph 的目标尺寸，常规标签栏视觉为 25
+                  Icon(
+                    highlighted ? item.activeIcon : item.icon,
+                    size: 23,
+                    color: color,
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(height: 2),
+                  // 字号 10、字重统一 Medium：iOS 标签栏就是这个口径，
+                  // 选中只靠颜色和胶囊底区分，不额外加粗
+                  Text(
+                    item.label,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w500,
+                      color: color,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

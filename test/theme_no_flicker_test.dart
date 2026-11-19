@@ -36,19 +36,16 @@ void main() {
     return null;
   }
 
-  /// 选中态整项胶囊的颜色（浅色白 0.70、深色白 0.12）。
-  /// 底栏三个 item 的 AnimatedContainer 都铺满项目、圆角统一 28，
-  /// 未选中那两颗是透明，取到有色的那颗就是当前选中项。
+  /// 选中胶囊的颜色（浅色白 0.85、深色白 0.14）。
+  /// 胶囊已经从「每个 item 各带一块底色」改成 Stack 里独立的一层指示器，
+  /// 直接按它自己的 key 取，不再靠遍历 item 内部容器猜哪颗是选中的。
   Color? discColor(WidgetTester tester) {
-    final Finder capsules = find.descendant(
-      of: find.byType(AppTabBar).first,
-      matching: find.byType(AnimatedContainer),
-    );
-    for (final AnimatedContainer c in tester.widgetList<AnimatedContainer>(
-      capsules,
-    )) {
-      final Decoration? d = c.decoration;
-      if (d is BoxDecoration && d.color != Colors.transparent) return d.color;
+    final Finder finder = find.byKey(AppTabBar.indicatorKey);
+    if (finder.evaluate().isEmpty) return null;
+    final Widget w = tester.widget<Widget>(finder.first);
+    if (w is DecoratedBox) {
+      final Decoration d = w.decoration;
+      if (d is BoxDecoration) return d.color;
     }
     return null;
   }
