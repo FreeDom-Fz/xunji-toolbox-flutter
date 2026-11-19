@@ -82,6 +82,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 底栏液态玻璃：GLSL 片段着色器走 ImageFilter.shader（仅 Impeller），
+  # 不支持的设备在 AppTabBar 里自动退回模糊版。
+  shaders:
+    - shaders/liquid_glass.frag
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

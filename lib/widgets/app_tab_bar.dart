@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_surface.dart';
 
 class AppTabItem {
   const AppTabItem({
@@ -14,10 +17,12 @@ class AppTabItem {
   final String label;
 }
 
-/// 底部导航：轻底浮条 + 细边 + 选中图标底色。
+/// 底部导航：浮在内容之上的液态玻璃条。
 ///
-/// 不再叠液态玻璃的多层高光和全宽胶囊；选中态只包图标，
-/// 让底栏回到导航层级，而不是页面里最重的一块装饰。
+/// 玻璃由 `GlassSurface` 里的一次 `BackdropFilter(ImageFilter.shader)` 画出：
+/// 背景先模糊，再按圆角 SDF 的法线做折射位移、分通道色散、背景亮度染色
+/// 和菲涅尔边缘高光。拿不到着色器（非 Impeller）时退回「模糊 + 半透明填充
+/// + 细边」的降级版，外观一致但边缘不会被压弯。
 class AppTabBar extends StatelessWidget {
   const AppTabBar({
     super.key,
@@ -32,10 +37,47 @@ class AppTabBar extends StatelessWidget {
   final AppPalette palette;
   final List<AppTabItem> items;
 
+  static const double height = 64;
+  static const double radius = 20;
+
+  /// 边缘折射带厚度（dp）：这一段里背景会被弯折，再往里就是纯磨砂
+  static const double edgeThickness = 8;
+
+  /// 玻璃体染色浓度：深色压暗、浅色偏白，两种背景下都要读成玻璃
+  static const double darkFillAlpha = 0.54;
+  static const double lightFillAlpha = 0.62;
+
+  /// 染色层的 key：换肤测试靠它取「底栏这一刻的实际底色」
+  static const ValueKey<String> fillKey = ValueKey<String>('tab_bar_fill');
+
   @override
   Widget build(BuildContext context) {
     final AppPalette p = palette;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
+
+    // 染色：深色压暗取容器色、浅色偏白，才能在两种背景下都读成玻璃
+    final Color fill = dark
+        ? p.surfaceContainer.withValues(alpha: darkFillAlpha)
+        : Colors.white.withValues(alpha: lightFillAlpha);
+    final Color hairline = dark
+        ? const Color(0x1FFFFFFF)
+        : const Color(0x22000000);
+
+    final Widget row = Row(
+      children: <Widget>[
+        for (int i = 0; i < items.length; i++)
+          Expanded(
+            child: _TabItem(
+              key: ValueKey<String>('tab_${i}_${items[i].label}'),
+              item: items[i],
+              selected: i == selected,
+              dark: dark,
+              palette: p,
+              onTap: () => onSelect(i),
+            ),
+          ),
+      ],
+    );
 
     return SafeArea(
       top: false,
@@ -45,33 +87,41 @@ class AppTabBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Container(
-          height: 64,
+          height: height,
           decoration: BoxDecoration(
-            color: p.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: p.cardStroke),
+            borderRadius: BorderRadius.circular(radius),
+            // 投影只能画在裁剪之外：ClipRRect 内部裁掉了外阴影
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: dark ? const Color(0x33000000) : const Color(0x0F0A0E16),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+                color: dark ? const Color(0x4D000000) : const Color(0x140A0E16),
+                blurRadius: 22,
+                spreadRadius: -2,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < items.length; i++)
-                Expanded(
-                  child: _TabItem(
-                    key: ValueKey<String>('tab_${i}_${items[i].label}'),
-                    item: items[i],
-                    selected: i == selected,
-                    dark: dark,
-                    palette: p,
-                    onTap: () => onSelect(i),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: GlassShaderStore.available
+                ? GlassSurface(
+                    key: fillKey,
+                    fill: fill,
+                    radiusDp: radius,
+                    thicknessDp: edgeThickness,
+                    child: row,
+                  )
+                : BackdropFilter(
+                    // 降级：没有 Impeller 就没有折射，只做磨砂 + 填充 + 细边
+                    filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: DecoratedBox(
+                      key: fillKey,
+                      decoration: BoxDecoration(
+                        color: fill,
+                        border: Border.all(color: hairline),
+                      ),
+                      child: row,
+                    ),
                   ),
-                ),
-            ],
           ),
         ),
       ),

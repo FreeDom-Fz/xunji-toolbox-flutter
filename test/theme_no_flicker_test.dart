@@ -6,6 +6,7 @@ import 'package:studyapp/main.dart';
 import 'package:studyapp/theme/app_theme.dart';
 import 'package:studyapp/theme/theme_store.dart';
 import 'package:studyapp/widgets/app_tab_bar.dart';
+import 'package:studyapp/widgets/glass_surface.dart';
 import 'package:studyapp/widgets/theme_button.dart';
 
 /// 换肤不闪：底栏是「整屏铺满那一帧」一次性换到新配色，
@@ -21,18 +22,16 @@ void main() {
   AppPalette paletteNow(WidgetTester tester) =>
       paletteOf(tester.element(find.byType(AppTabBar).first));
 
-  /// 底栏那条浮条（高度 64 的容器）的底色。
+  /// 底栏染色层的实际底色：玻璃可用时取 GlassSurface 的 fill，
+  /// 测试环境（非 Impeller）走模糊降级，取那一层 DecoratedBox 的底色。
   Color? barColor(WidgetTester tester) {
-    for (final Container c in tester.widgetList<Container>(
-      find.descendant(
-        of: find.byType(AppTabBar).first,
-        matching: find.byType(Container),
-      ),
-    )) {
-      final Decoration? d = c.decoration;
-      if (d is BoxDecoration && d.color != null) {
-        return d.color;
-      }
+    final Finder finder = find.byKey(AppTabBar.fillKey);
+    if (finder.evaluate().isEmpty) return null;
+    final Widget w = tester.widget<Widget>(finder.first);
+    if (w is GlassSurface) return w.fill;
+    if (w is DecoratedBox) {
+      final Decoration d = w.decoration;
+      if (d is BoxDecoration) return d.color;
     }
     return null;
   }
@@ -55,7 +54,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final AppPalette lightPalette = paletteNow(tester);
-    expect(barColor(tester), lightPalette.surfaceContainer);
+    expect(
+      barColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.lightFillAlpha),
+    );
     expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
 
     await tester.tap(find.byType(ThemeButton));
@@ -64,23 +66,35 @@ void main() {
 
     // 400ms：扩散还没铺满，底栏仍是整套浅色（不能提前混进深色）
     await tester.pump(const Duration(milliseconds: 380));
-    expect(barColor(tester), lightPalette.surfaceContainer);
+    expect(
+      barColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.lightFillAlpha),
+    );
     expect(discColor(tester), lightPalette.brandBlue.withValues(alpha: 0.12));
 
     // 880ms：还差一点，主题仍未提交，底栏也还该是浅色
     await tester.pump(const Duration(milliseconds: 480));
-    expect(barColor(tester), lightPalette.surfaceContainer);
+    expect(
+      barColor(tester),
+      Colors.white.withValues(alpha: AppTabBar.lightFillAlpha),
+    );
 
     // 900ms：铺满、主题提交，底栏同一帧就是新配色
     await tester.pump(const Duration(milliseconds: 40));
     final AppPalette darkPalette = paletteNow(tester);
     expect(darkPalette.surfaceContainer, isNot(lightPalette.surfaceContainer));
-    expect(barColor(tester), darkPalette.surfaceContainer);
+    expect(
+      barColor(tester),
+      darkPalette.surfaceContainer.withValues(alpha: AppTabBar.darkFillAlpha),
+    );
     expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
 
     // 再等一轮：颜色必须原地不动，不能自己再淡一遍
     await tester.pump(const Duration(milliseconds: 250));
-    expect(barColor(tester), darkPalette.surfaceContainer);
+    expect(
+      barColor(tester),
+      darkPalette.surfaceContainer.withValues(alpha: AppTabBar.darkFillAlpha),
+    );
     expect(discColor(tester), darkPalette.brandBlue.withValues(alpha: 0.18));
 
     await tester.pumpAndSettle();

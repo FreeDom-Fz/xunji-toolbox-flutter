@@ -91,9 +91,11 @@ lib/
 
 ## 三个 Tab 与底栏
 
-`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 16、20 圆角，`surfaceContainer` 填充、`cardStroke` 细边、轻阴影；`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
+`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 16、20 圆角，外描边只留投影（`ClipRRect` 会把外阴影裁掉），`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
 
-选中态只包图标：34×34、10 圆角，种子色 12%（浅色）/18%（深色）底色，图标 21、文字 11.5；选中文字 `w600`，未选中用 `textSecondary`，切换 180ms `easeOutCubic`。不再使用 `BackdropFilter`、玻璃渐变、顶部高光、径向反光和全宽胶囊；「记录」用 `history_rounded`，选中与未选中同图。
+玻璃本体在 `GlassSurface`：`ClipRRect` 裁圆角后叠两层滤镜——内层是原生 `BackdropFilter` 高斯（σ=18）把背后内容磨砂，外层 `ImageFilter.shader` 跑 `shaders/liquid_glass.frag`，按圆角 SDF 求边缘法线，做轻微折射（≤3px）、背景亮度自适应染色（深底提亮 1.22、浅底压暗 0.94）、菲涅尔边缘高光（深底亮线 / 浅底细灰线）与顶边亮带。着色器纹理坐标一律按 `u_size`（引擎填的整屏快照尺寸）归一化，玻璃矩形由 Dart 实测后经 `u_rect` 传入；磨砂不放进着色器——稀疏取样会把文字拉成多重残影。`ImageFilter.isShaderFilterSupported` 为假时自动退回「blur 18 + 半透明填充 + hairline 细边」，启动路径上不会崩。
+
+选中态只包图标：34×34、10 圆角，种子色 12%（浅色）/18%（深色）底色，图标 21、文字 11.5；选中文字 `w600`，未选中用 `textSecondary`，切换 180ms `easeOutCubic`。「记录」用 `history_rounded`，选中与未选中同图。
 
 ## 主页标题栏与圆形扩散换肤
 

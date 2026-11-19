@@ -17,6 +17,7 @@ import 'theme/app_theme.dart';
 import 'theme/seed_store.dart';
 import 'theme/theme_store.dart';
 import 'widgets/app_toast.dart';
+import 'widgets/glass_surface.dart';
 
 /// 全局导航键：桌面快捷方式（记收入 / 记支出 / 本月账单）要把对应页面直接压上来
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
@@ -32,6 +33,8 @@ Future<void> main() async {
   // 错题本：首页、全局搜索、今日复盘、复习提醒都要用到题库
   await MistakeStore.instance.load();
   await MistakeReminder.sync(MistakeStore.instance);
+  // 底栏玻璃着色器先编译好：放到首帧之后会先画一版模糊底栏再跳成玻璃
+  await GlassShaderStore.warmUp();
   runApp(const XunjiApp());
 
   // 运行中再点快捷方式：MainActivity 的 onNewIntent 会从这里转发过来
