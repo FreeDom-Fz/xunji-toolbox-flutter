@@ -338,7 +338,7 @@ void main() {
       expect(rest!.isBreak, isTrue);
       expect(rest.plannedMinutes, 5);
       expect(cancels, 1);
-      expect(find.textContaining('上一轮在后台跑完了'), findsOneWidget);
+      expect(find.textContaining('上一次专注已在后台结束'), findsOneWidget);
     });
   });
 
@@ -522,7 +522,7 @@ void main() {
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(tested, isTrue);
-      expect(find.textContaining('已发一条测试提醒'), findsOneWidget);
+      expect(find.textContaining('已发送测试提醒'), findsOneWidget);
     });
 
     testWidgets('设置里改成行式，默认时长走滚轮：确定才落盘，取消不落盘', (WidgetTester tester) async {

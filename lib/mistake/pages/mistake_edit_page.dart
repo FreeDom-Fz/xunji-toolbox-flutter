@@ -439,7 +439,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _reArm,
                       icon: const Icon(Icons.replay_rounded, size: 18),
-                      label: const Text('已掌握，重新练一轮'),
+                      label: const Text('已掌握，重新练习'),
                     ),
                   ],
                   const SizedBox(height: 22),
@@ -611,3 +611,4 @@ class _SmallChip extends StatelessWidget {
     );
   }
 }
+

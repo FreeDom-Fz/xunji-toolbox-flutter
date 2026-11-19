@@ -108,7 +108,7 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
               subtitle: !_ready
                   ? '正在准备今天该做的题'
                   : finished
-                  ? '这一轮做完了'
+                  ? '本轮复习完成'
                   : '第 ${_index + 1} / ${_queue.length} 题 · 先自己写，再翻答案',
             ),
             Expanded(
@@ -432,7 +432,7 @@ class _DoneView extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              empty ? '今天没有到期的题' : '这一轮做完了',
+              empty ? '今天没有到期的题' : '本轮复习完成',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
             const SizedBox(height: 8),
@@ -452,3 +452,4 @@ class _DoneView extends StatelessWidget {
     );
   }
 }
+

@@ -200,7 +200,7 @@ class _YearHero extends StatelessWidget {
           if (review.isEmpty) ...<Widget>[
             const SizedBox(height: 10),
             Text(
-              '这一年还没有记录。写一条便签、打一次卡，或专注一轮，这里就会亮起来。',
+              '这一年还没有记录。写一条便签、打一次卡，或完成一次专注，这里就会亮起来。',
               style: TextStyle(
                 fontSize: 11,
                 height: 1.4,
@@ -522,3 +522,4 @@ bool _sameDay(DateTime a, DateTime b) =>
 String _duration(int minutes) => reviewDuration(minutes);
 
 String _money(int cents) => reviewMoney(cents);
+

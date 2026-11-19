@@ -141,7 +141,7 @@ void main() {
         .widgetList<Text>(find.byType(Text))
         .map((Text t) => t.data)
         .toList();
-    expect(find.text('这一轮做完了'), findsWidgets, reason: texts.join('|'));
+    expect(find.text('本轮复习完成'), findsWidgets, reason: texts.join('|'));
     expect(find.textContaining('会了 1'), findsOneWidget);
   });
 

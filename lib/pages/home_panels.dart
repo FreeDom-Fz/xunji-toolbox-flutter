@@ -175,15 +175,8 @@ class _HomeSwipeCardState extends State<HomeSwipeCard> {
     if (mounted) setState(() {});
   }
 
-  /// 横滑时的一页。
-  ///
-  /// 两页共用同一个卡片窗口（每页宽度等于卡片内宽），默认 PageView 滑动时
-  /// 上一页整体左移、文字撞到卡片左边缘被裁成半个字，同时下一页从右侧压进来，
-  /// 观感像两套内容在打架。这里按「离中心多远」做两件事：
-  /// - 透明度 1 → 0：离开的那页先淡掉，不再和进来的那页平权；
-  /// - 缩放 1 → 0.94：给它一点后退感，交界处不会显得是同一层被切开。
-  ///
-  /// 每页再加 6dp 水平留白，滑动中撞到边缘的是空白而不是文字笔画。
+  /// 横滑的一页：按离中心距离淡出并轻微缩小，避免两页在同一个卡片窗口里
+  /// 同时硬裁。每页留 6dp 水平空白，滑动中撞到边缘的是留白而非文字。
   Widget _fadePage(int index, Widget child) {
     return AnimatedBuilder(
       animation: _controller,

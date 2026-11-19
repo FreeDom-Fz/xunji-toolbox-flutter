@@ -99,15 +99,15 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
       return;
     }
     final bool sent = await FocusNativeBridge.testReminder(
-      title: '这一轮专注到点了',
+      title: '专注时长已结束',
       body:
-          '编程 · ${_settings.defaultMinutes} 分钟已经跑完，'
-          '回来把它记下（这是测试提醒，不是真到点）',
+          '编程 · ${_settings.defaultMinutes} 分钟已完成，'
+          '回来记录本次专注（这是测试提醒，不是真实到点）',
       vibrateOnly: _settings.vibrateOnly,
     );
     if (mounted) {
       AppToast.show(context,
-        SnackBar(content: Text(sent ? '已发一条测试提醒，下拉通知栏看看' : '测试提醒没发出去，检查通知权限')),
+        SnackBar(content: Text(sent ? '已发送测试提醒，请下拉通知栏查看' : '测试提醒未发出，请检查通知权限')),
       );
     }
   }
@@ -120,15 +120,15 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '专注设置', subtitle: '时长选完点确定，开关即时生效'),
+            const ModuleTopBar(title: '专注设置', subtitle: '时长选择后需确认，开关即时生效'),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
                 child: Column(
                   children: <Widget>[
                   _SettingGroup(
-                    title: '这一轮',
-                    hint: '点开始默认用这套',
+                    title: '默认时长',
+                    hint: '点开始按当前设置',
                     child: Column(
                       children: <Widget>[
                         _ValueRow(
@@ -148,23 +148,23 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                     ),
                   ),
                   _SettingGroup(
-                    title: '每天目标',
-                    hint: '首页今日进度按它算',
+                    title: '每日目标',
+                    hint: '首页今日进度按此计算',
                     child: _ValueRow(
                       rowKey: 'focus_set_goal_row',
-                      title: '一天想专注多久',
+                      title: '每天专注目标',
                       value: FocusEngine.durationText(_settings.dailyGoalMinutes),
                       onTap: _pickGoal,
                     ),
                   ),
                   _SettingGroup(
-                    title: '跑完怎么走',
+                    title: '结束后的行为',
                     child: Column(
                       children: <Widget>[
                         _SwitchRow(
                           switchKey: 'focus_set_auto_break',
-                          title: '跑满自动进入休息',
-                          subtitle: '跑满一整轮就切到休息倒计时；提前「结束并记下」不进入',
+                          title: '专注结束后自动进入休息',
+                          subtitle: '专注时长结束后自动开始休息倒计时；提前结束则不进入',
                           value: _settings.autoBreak,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(autoBreak: v)),
@@ -173,7 +173,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                         _SwitchRow(
                           switchKey: 'focus_set_vibrate_only',
                           title: '提醒只震动、不响铃',
-                          subtitle: '到点通知换用静默渠道，锁屏也照常有震动提示',
+                          subtitle: '到点通知使用静默渠道，锁屏仍有震动提示',
                           value: _settings.vibrateOnly,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(vibrateOnly: v)),
@@ -188,14 +188,14 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                         _ActionRow(
                           rowKey: 'focus_test_notify',
                           title: '试一下结束提醒',
-                          subtitle: '一轮到点时就是这样一条通知，切后台或锁屏也照常响',
+                          subtitle: '到点时会收到这样的通知，后台或锁屏同样生效',
                           onTap: _testReminder,
                         ),
                         _GroupDivider(palette: palette),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(0, 10, 0, 2),
                           child: Text(
-                            '发不出来的话先看通知权限：点上面那一行会带你去系统设置里开',
+                            '若收不到通知，先确认通知权限：点上方一行可跳转系统设置',
                             style: TextStyle(
                               fontSize: 11.5,
                               height: 1.45,
@@ -209,7 +209,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                   const SizedBox(height: 8),
                   Center(
                     child: Text(
-                      '换设备、恢复备份后这些设置会一起带过去',
+                      '更换设备或恢复备份时，这些设置会一并迁移',
                       style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                     ),
                   ),

@@ -77,17 +77,15 @@ class FocusSession {
   }
 }
 
-/// 现场有两种：正在专注的一轮，和它跑完之后的休息段
+/// 现场两种：专注中、其后的休息段
 enum FocusRunKind { focus, rest }
 
-/// 正在跑的这一轮：时间以「绝对截止时刻」为准
+/// 专注中：时间以绝对截止时刻为准。
 ///
-/// 跑起来就写 `deadline`，页面每秒只是拿 `deadline - now` 算剩余，所以退到后台、
-/// 锁屏、进程被杀都不会让这一轮「凭空少走」或「多走」；暂停时没有 deadline，
-/// 只留 `remainingSeconds`。
+/// 开始即写 `deadline`，页面只算 `deadline - now`，后台或被杀都不影响时长；
+/// 暂停时无 deadline，只留 `remainingSeconds`。
 ///
-/// [kind] 为 [FocusRunKind.rest] 时这一条表示「休息中」：科目没有意义、不计入
-/// 统计，只是把休息的绝对结束时刻也落盘，进程被杀回来仍能接着数。
+/// [kind] 为 [FocusRunKind.rest] 时表示休息中：不计入统计，仅落盘结束时刻。
 class FocusRun {
   const FocusRun({
     required this.subject,
@@ -103,10 +101,10 @@ class FocusRun {
 
   final FocusSubject subject;
 
-  /// 这一轮总共多少分钟（进度环与「跑完记多少分钟」都按它）
+  /// 本次总时长（进度环与记录分钟数均按它）
   final int plannedMinutes;
 
-  /// 这一轮第一次点「开始」的时刻，记进 FocusSession 的 startedAt
+  /// 首次点「开始」的时刻
   final DateTime startedAt;
 
   /// 暂停时的剩余秒数；running 时以 [deadline] 为准，这个值只作兜底
@@ -195,7 +193,7 @@ class FocusRun {
 /// 可替换的「现在」：生产用系统时间；widget 测试换成假时钟，才能用 pump 推进
 DateTime Function() focusNow = DateTime.now;
 
-/// 专注设置：默认一轮多长、休息多久、每天目标、跑完是否自动休息、提醒是否只震动
+/// 专注设置：默认时长、休息时长、每日目标、结束行为、提醒方式
 class FocusSettings {
   const FocusSettings({
     this.defaultMinutes = 25,
@@ -209,7 +207,7 @@ class FocusSettings {
   final int breakMinutes;
   final int dailyGoalMinutes;
 
-  /// 一轮跑完自动进休息段（只在跑满时进；提前结束不进）
+  /// 结束后自动进休息（仅完整结束生效）
   final bool autoBreak;
 
   /// 到点提醒只震动、不响铃（走另一个静默渠道）

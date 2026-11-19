@@ -8,8 +8,7 @@ import 'package:studyapp/search/search_page.dart';
 import 'package:studyapp/theme/app_scroll_behavior.dart';
 import 'package:studyapp/theme/theme_store.dart';
 
-/// 全站的 iOS 手感由主题和 ScrollBehavior 两处参数决定，这两处是纯配置，
-/// 没法靠截图判断（合成手势在模拟器上抓不到中间帧），所以直接断言配置本身。
+/// iOS 手感的配置断言。截图抓不到中间帧，只能靠断言锁住。
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -66,10 +65,7 @@ void main() {
     expect(state.position.physics, isA<ClampingScrollPhysics>());
   });
 
-  /// 这条是关键：`CupertinoPageTransitionsBuilder` 挂在 pageTransitionsTheme 上时，
-  /// 即使 route 是 MaterialPageRoute，`CupertinoRouteTransitionMixin.buildPageTransitions`
-  /// 也会把 `_CupertinoBackGestureDetector` 包进去——左边缘右滑能 pop。
-  /// 只换动画不换手势是最容易漏的一处「抄了皮没抄骨」。
+  /// MaterialPageRoute 配 Cupertino 转场同样带左边缘右滑返回。
   testWidgets('二级页能从左边缘右滑返回', (WidgetTester tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();

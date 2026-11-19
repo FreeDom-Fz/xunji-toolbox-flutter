@@ -93,7 +93,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     );
   }
 
-  /// 进页面先对账：上一轮如果还在跑，按绝对截止时刻续上；已经跑完的补记一条
+  /// 进页面先对账：续上未结束的计时，补记已结束的。
   Future<void> _bootstrap() async {
     if (!_store.loaded) await _store.load();
     await _runs.load();
@@ -163,7 +163,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await FocusNativeBridge.cancel();
     if (!mounted) return;
     _toast(
-      '上一轮在后台跑完了，已记下 ${focusSubjectLabel(run.subject)} '
+      '上一次专注已在后台结束，已记下 ${focusSubjectLabel(run.subject)} '
       '${FocusEngine.durationText(run.plannedMinutes)}',
     );
     setState(() {
@@ -206,7 +206,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await FocusNativeBridge.schedule(
       endAtMs: run.deadline!.millisecondsSinceEpoch,
       title: '休息结束了',
-      body: '休息 $breakMinutes 分钟结束，回来开始下一轮',
+      body: '休息 $breakMinutes 分钟已结束，可以开始下一次专注',
       vibrateOnly: _store.settings.vibrateOnly,
     );
   }
@@ -223,7 +223,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       _plannedMinutes = _store.settings.defaultMinutes;
       _remainingSeconds = _plannedMinutes * 60;
     });
-    _toast('休息结束了，可以开始下一轮');
+    _toast('休息结束，可以开始下一次专注');
   }
 
   @override
@@ -335,10 +335,10 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await _runs.save(run);
     await FocusNativeBridge.schedule(
       endAtMs: run.deadline!.millisecondsSinceEpoch,
-      title: '这一轮专注到点了',
+      title: '专注时长已结束',
       body:
-          '${focusSubjectLabel(run.subject)} · ${run.plannedMinutes} 分钟已经跑完，'
-          '回来把它记下',
+          '${focusSubjectLabel(run.subject)} · ${run.plannedMinutes} 分钟已完成，'
+          '回来记录本次专注',
       vibrateOnly: _store.settings.vibrateOnly,
     );
     unawaited(_askPermissionOnce());
@@ -420,14 +420,14 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     }
     await _runs.clear();
     await FocusNativeBridge.cancel();
-    // 只有跑满一整轮才自动进休息；中途按「结束并记下」就停在「可以开始」
+    // 仅完整结束才自动进休息，提前结束不进。
     if (completed && _store.settings.autoBreak) {
       // 同上：由 ticker 调进来时不等它
       unawaited(_startBreak());
     }
   }
 
-  /// 这一轮多长：收起成顶部一颗胶囊，点开才是可选的几档。
+  /// 本次时长：顶部胶囊，点开选档。
   ///
   /// 原来四颗时长芯片常驻在盘下面，跟科目芯片堆在一起，一屏里两排胶囊分不清
   /// 谁是「这一轮」谁是「做什么」；时长是低频改动，收进胶囊更省地方。
@@ -436,7 +436,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final int current = _plannedMinutes;
     await showAppSheet<void>(
       context,
-      title: '这一轮多长',
+      title: '本次时长',
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -460,7 +460,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Text(
-            '当前这一轮 $current 分钟；这里只改这一轮，默认值在设置里改',
+            '本次 $current 分钟；此处仅调整本次时长，默认值在设置中修改',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,
@@ -769,7 +769,7 @@ class _TimerCard extends StatelessWidget {
           if (breaking) ...<Widget>[
             const SizedBox(height: 12),
             Text(
-              '休息不算进专注统计，想继续就直接开始下一轮',
+              '休息不计入专注统计，可直接开始下一次专注',
               style: TextStyle(fontSize: 11, color: palette.textTertiary),
             ),
             const SizedBox(height: 14),
@@ -842,7 +842,7 @@ class _TimerCard extends StatelessWidget {
   }
 }
 
-/// 表盘上方那颗「这一轮多长」的胶囊：点开换档，跑着的时候不让换
+/// 表盘上方的时长胶囊：点开换档，计时中不可改。
 class _PlanPill extends StatelessWidget {
   const _PlanPill({
     required this.breaking,
@@ -863,7 +863,7 @@ class _PlanPill extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     final String main = breaking
         ? '休息 $plannedMinutes 分钟'
-        : '$plannedMinutes 分钟一轮';
+        : '$plannedMinutes 分钟每次';
     final String? extra =
         breaking || !autoBreak || breakMinutes <= 0 ? null : '休 $breakMinutes 分钟';
     return Material(

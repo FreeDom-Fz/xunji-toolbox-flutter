@@ -5,9 +5,7 @@ import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/theme/theme_store.dart';
 
-/// 首页「打卡 / 待办」那张卡是两页共用一个卡片窗口的 PageView。默认实现里
-/// 上一页整体左移、文字撞到卡片边缘被裁掉半个字，同时下一页从右侧压进来。
-/// 现在的做法是按离中心的距离给透明度和缩放，离开的页先淡掉。
+/// 首页「打卡 / 待办」横滑卡的过渡断言。
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -30,7 +28,7 @@ void main() {
     );
     expect(ops.every((Opacity o) => o.opacity > 0.99), isTrue);
 
-    // 往左拖过约三分之一屏，松手前停住
+    // 分步拖动，松手前停住
     final TestGesture gesture = await tester.startGesture(
       tester.getCenter(pages),
     );
