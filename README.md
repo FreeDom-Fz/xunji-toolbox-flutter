@@ -28,7 +28,7 @@ lib/
 │   └── circle_reveal.dart        # 换肤参数 RevealSpec（900ms / 两条曲线 / 半径）+ CircleRevealClipper
 ├── widgets/
 │   ├── theme_button.dart         # 44dp 圆按钮 + 日月 CustomPaint + 半圈纯旋转（无淡入淡出）
-│   ├── app_tab_bar.dart          # 轻底浮条底栏（细边 + 选中图标底色 + 底部 SafeArea）
+│   ├── app_tab_bar.dart          # 液态玻璃胶囊底栏（整项胶囊选中态 + 底部 SafeArea）
 │   ├── simple_sheet.dart         # 底部弹层容器 + 分组标签 + 单行
 │   ├── name_dialog.dart          # 命名输入弹框（全选 + 确定/取消）
 │   ├── note_export_card.dart     # 分享用长图渲染（只读）
@@ -91,11 +91,13 @@ lib/
 
 ## 三个 Tab 与底栏
 
-`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 16、20 圆角，外描边只留投影（`ClipRRect` 会把外阴影裁掉），`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
+`MainPage` 用 `IndexedStack` 撑住主页 / 记录 / 我的三页，底栏以 `Positioned` 叠在内容之上，首页底部按底栏高度和系统 inset 预留滚动空间。底栏高 64、左右外边距 19、32 圆角（等于条高一半，即胶囊），不画外投影——`ClipRRect` 本身会把外阴影裁掉，且液态玻璃靠自身细线与亮度差和内容分离，加投影反而显脏。`SafeArea(top:false)` 用 `minimum: EdgeInsets.only(bottom: 10)` 吃住底部手势区或三键导航。
 
-玻璃本体在 `GlassSurface`：`ClipRRect` 裁圆角后叠两层滤镜——内层是原生 `BackdropFilter` 高斯（σ=18）把背后内容磨砂，外层 `ImageFilter.shader` 跑 `shaders/liquid_glass.frag`，按圆角 SDF 求边缘法线，做轻微折射（≤3px）、背景亮度自适应染色（深底提亮 1.22、浅底压暗 0.94）、菲涅尔边缘高光（深底亮线 / 浅底细灰线）与顶边亮带。着色器纹理坐标一律按 `u_size`（引擎填的整屏快照尺寸）归一化，玻璃矩形由 Dart 实测后经 `u_rect` 传入；磨砂不放进着色器——稀疏取样会把文字拉成多重残影。`ImageFilter.isShaderFilterSupported` 为假时自动退回「blur 18 + 半透明填充 + hairline 细边」，启动路径上不会崩。
+几何按 iOS 26 浮动胶囊对过一遍：条高 64 对 62、左右 19 对 393pt 屏上 21 的折算值、底距约 24 对 22、胶囊圆角与选中态形态一致；字号 10、图标 23、字重统一 Medium（HIG 的标签栏口径：10pt Medium、方形 glyph 目标 23pt、常规图标视觉 25pt）。
 
-选中态只包图标：34×34、10 圆角，种子色 12%（浅色）/18%（深色）底色，图标 21、文字 11.5；选中文字 `w600`，未选中用 `textSecondary`，切换 180ms `easeOutCubic`。「记录」用 `history_rounded`，选中与未选中同图。
+玻璃本体在 `GlassSurface`：`ClipRRect` 裁圆角后叠两层滤镜——内层是原生 `BackdropFilter` 高斯（σ=8）把背后内容磨砂，外层 `ImageFilter.shader` 跑 `shaders/liquid_glass.frag`。着色器按圆角 SDF 求边缘法线，走 v2 的窄带折射曲线 `k=(1-t^0.3)²`（band 24dp、位移 20 物理 px、色散 8 物理 px），折射位移与色散都乘 k 权重贴在边缘附近；色散是 R/G/B 三通道各自偏移后独立采样，不是把三张采样混一起。边缘画 1.5px 等距线（深色纯白 / 浅色中灰，因为浅色玻璃本身近白，描白线等于没画），深色另加 2.5px 顶边内高光。背景只透出 22%（深色 12%），其余亮度由玻璃体色补足，透出前先把背景饱和度压到六成——不然背景里的打卡紫点、待办红点在玻璃里会成块显脏。着色器纹理坐标按 `u_size`（引擎填的整屏快照尺寸）归一化，玻璃矩形由 Dart 实测后经 `u_rect` 传入；磨砂不放进着色器——稀疏取样会把文字拉成多重残影。`ImageFilter.isShaderFilterSupported` 为假时自动退回「blur 18 + 半透明填充 + hairline 细边」，启动路径上不会崩。
+
+选中态是包住图标和文字的整项胶囊：宽度为项目宽 −8、高度为条高 −8（56）、圆角 28，底色是**白色抬高**（浅色 0.70 / 深色 0.12）而不是品牌色染色——tint 只落在图标与文字上，用品牌蓝当底会把整条切成三块灰板。图标 23、文字 10 `w500`，切换 180ms `easeOutCubic`。「记录」用 `history_rounded`，选中与未选中同图。
 
 ## 主页标题栏与圆形扩散换肤
 

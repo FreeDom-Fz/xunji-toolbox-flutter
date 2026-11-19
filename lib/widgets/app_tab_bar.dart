@@ -38,7 +38,12 @@ class AppTabBar extends StatelessWidget {
   final List<AppTabItem> items;
 
   static const double height = 64;
-  static const double radius = 20;
+
+  /// 胶囊：半径等于条高的一半。iOS 26 的底栏是纯胶囊，不是圆角矩形
+  static const double radius = 32;
+
+  /// 选中胶囊相对条边的留白：选中底不贴边，四周各缩 4
+  static const double itemInset = 4;
 
   /// 玻璃体染色浓度：深色模式靠它补「体亮度」（纯黑背景下乘法提亮无效，
   /// 必须做加法项），浅色模式只当降级分支的半透明底
@@ -83,7 +88,8 @@ class AppTabBar extends StatelessWidget {
       right: false,
       minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // 左右外边距：iOS 26 浮动胶囊在 393pt 屏上是 21，折算到 360dp 约 19
+        padding: const EdgeInsets.symmetric(horizontal: 19),
         child: SizedBox(
           height: height,
           // 不画外投影：底栏靠玻璃自身的细白线与亮度差和内容分离，
@@ -145,42 +151,52 @@ class _TabItem extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            AnimatedContainer(
-              // 选中态本身要 180ms 过渡；但换肤是瞬间换一整套配色，不能让它慢慢补间，
-              // 否则扩散铺满之后底栏还会自己再淡一遍（看着像闪）。配色一变就换 key，
-              // 动画组件重建后直接落在目标色。
-              key: ValueKey<String>(
-                'tab_disc_${dark}_${palette.brandBlue.toARGB32()}',
-              ),
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: selected
-                    ? palette.brandBlue.withValues(alpha: dark ? 0.18 : 0.12)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                selected ? item.activeIcon : item.icon,
-                size: 21,
-                color: selected ? active : inactive,
-              ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppTabBar.itemInset),
+          child: AnimatedContainer(
+            // 选中态本身要 180ms 过渡；但换肤是瞬间换一整套配色，不能让它慢慢补间，
+            // 否则扩散铺满之后底栏还会自己再淡一遍（看着像闪）。配色一变就换 key，
+            // 动画组件重建后直接落在目标色。
+            key: ValueKey<String>(
+              'tab_disc_${dark}_${palette.brandBlue.toARGB32()}',
             ),
-            const SizedBox(height: 2),
-            Text(
-              item.label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? active : inactive,
-              ),
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            // 有 alignment 才会撑满「项目宽 − 8、条高 − 8」这块，
+            // 选中底因此是一个包住图标和文字的整项胶囊
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              // 选中底不用品牌色染色，而是「更亮的一层玻璃」：iOS 26 的
+              // 选中胶囊是白色抬高，tint 只落在图标和文字上。用品牌蓝当底
+              // 会把整条切成三块灰板
+              color: selected
+                  ? Colors.white.withValues(alpha: dark ? 0.12 : 0.70)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(28),
             ),
-          ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                // 图标 23：HIG 给方形 glyph 的目标尺寸，常规标签栏视觉为 25
+                Icon(
+                  selected ? item.activeIcon : item.icon,
+                  size: 23,
+                  color: selected ? active : inactive,
+                ),
+                const SizedBox(height: 2),
+                // 字号 10、字重统一 Medium：iOS 标签栏就是这个口径，
+                // 选中只靠颜色和胶囊底区分，不额外加粗
+                Text(
+                  item.label,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? active : inactive,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
