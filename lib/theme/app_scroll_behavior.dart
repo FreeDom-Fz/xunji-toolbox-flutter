@@ -1,25 +1,14 @@
 import 'package:flutter/material.dart';
 
-/// 全站滚动统一走 iOS 的橡皮筋，并去掉 Android 默认的拉伸辉光。
+/// 只做一件事：去掉 Android 默认的滚动边缘辉光/拉伸。
 ///
-/// 两件事：
-/// 1. Android 默认的 `ClampingScrollPhysics` 滚到边界直接停住，手指推不动；
-///    iOS 的 `BouncingScrollPhysics` 还能拽出一段再弹回。这个差异第一次滑动
-///    就能感觉到，比配色和圆角更早暴露「不是 iOS」。
-/// 2. `buildOverscrollIndicator` 默认在 Android 上画一道蓝色辉光（Material 3
-///    是边缘拉伸），iOS 语汇里没有这个东西，直接返回 child 把它关掉。
-///
-/// 挂 `AlwaysScrollableScrollPhysics` 是有意的：iOS 里内容不满一屏的列表
-/// 也能拉出橡皮筋（设置页就是这样），这是它的固有行为，不是缺陷。
+/// 物理交给平台默认（Android 是 `ClampingScrollPhysics`）：滚到顶或到底直接
+/// 停住，手指再推也不动、松手也不回弹。之前这里挂过
+/// `BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics())`（iOS 的
+/// 橡皮筋），端上表现为滚到边界还能继续拽出一段空白、松手弹回去，用起来像
+/// 「被吸附住、滑不动」，已按用户要求撤掉。
 class AppScrollBehavior extends MaterialScrollBehavior {
   const AppScrollBehavior();
-
-  @override
-  ScrollPhysics getScrollPhysics(BuildContext context) {
-    return const BouncingScrollPhysics(
-      parent: AlwaysScrollableScrollPhysics(),
-    );
-  }
 
   @override
   Widget buildOverscrollIndicator(

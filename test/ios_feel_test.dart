@@ -36,7 +36,7 @@ void main() {
     );
   });
 
-  testWidgets('滚动挂 iOS 的橡皮筋并关掉 Android 的拉伸辉光', (WidgetTester tester) async {
+  testWidgets('滚动走平台默认物理，边界不再有橡皮筋吸附', (WidgetTester tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
@@ -48,9 +48,9 @@ void main() {
     final ScrollPhysics physics = behavior.getScrollPhysics(
       tester.element(find.byType(Scaffold).first),
     );
-    expect(physics, isA<BouncingScrollPhysics>());
-    // 内容不满一屏也要能拽出来，这是 iOS 列表的固有行为
-    expect(physics.parent, isA<AlwaysScrollableScrollPhysics>());
+    // 测试环境平台是 android，默认就是 Clamping：到边界停住，不拽出空白
+    expect(physics, isA<ClampingScrollPhysics>());
+    expect(physics, isNot(isA<BouncingScrollPhysics>()));
   });
 
   testWidgets('首页的纵向滚动实际用的是这套 physics', (WidgetTester tester) async {
@@ -63,7 +63,7 @@ void main() {
     expect(vertical, findsWidgets);
 
     final ScrollableState state = tester.state<ScrollableState>(vertical.last);
-    expect(state.position.physics, isA<BouncingScrollPhysics>());
+    expect(state.position.physics, isA<ClampingScrollPhysics>());
   });
 
   /// 这条是关键：`CupertinoPageTransitionsBuilder` 挂在 pageTransitionsTheme 上时，
