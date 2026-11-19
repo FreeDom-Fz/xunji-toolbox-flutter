@@ -127,20 +127,20 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                 child: Column(
                   children: <Widget>[
                   _SettingGroup(
-                    title: '默认时长',
+                    title: '默认值',
                     hint: '点开始按当前设置',
                     child: Column(
                       children: <Widget>[
                         _ValueRow(
                           rowKey: 'focus_set_minutes_row',
-                          title: '默认专注时长',
+                          title: '专注时长',
                           value: '${_settings.defaultMinutes} 分钟',
                           onTap: _pickMinutes,
                         ),
                         _GroupDivider(palette: palette),
                         _ValueRow(
                           rowKey: 'focus_set_break_row',
-                          title: '默认休息时长',
+                          title: '休息时长',
                           value: '${_settings.breakMinutes} 分钟',
                           onTap: _pickBreak,
                         ),
@@ -152,7 +152,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                     hint: '首页今日进度按此计算',
                     child: _ValueRow(
                       rowKey: 'focus_set_goal_row',
-                      title: '每天专注目标',
+                      title: '专注目标',
                       value: FocusEngine.durationText(_settings.dailyGoalMinutes),
                       onTap: _pickGoal,
                     ),

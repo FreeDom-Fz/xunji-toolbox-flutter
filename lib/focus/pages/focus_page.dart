@@ -863,7 +863,7 @@ class _PlanPill extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     final String main = breaking
         ? '休息 $plannedMinutes 分钟'
-        : '$plannedMinutes 分钟每次';
+        : '每次 $plannedMinutes 分钟';
     final String? extra =
         breaking || !autoBreak || breakMinutes <= 0 ? null : '休 $breakMinutes 分钟';
     return Material(
