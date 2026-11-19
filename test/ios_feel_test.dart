@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
+import 'package:studyapp/search/search_page.dart';
 import 'package:studyapp/theme/app_scroll_behavior.dart';
 import 'package:studyapp/theme/theme_store.dart';
 
@@ -63,5 +64,41 @@ void main() {
 
     final ScrollableState state = tester.state<ScrollableState>(vertical.last);
     expect(state.position.physics, isA<BouncingScrollPhysics>());
+  });
+
+  /// 这条是关键：`CupertinoPageTransitionsBuilder` 挂在 pageTransitionsTheme 上时，
+  /// 即使 route 是 MaterialPageRoute，`CupertinoRouteTransitionMixin.buildPageTransitions`
+  /// 也会把 `_CupertinoBackGestureDetector` 包进去——左边缘右滑能 pop。
+  /// 只换动画不换手势是最容易漏的一处「抄了皮没抄骨」。
+  testWidgets('二级页能从左边缘右滑返回', (WidgetTester tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey<String>('home_search')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchPage), findsOneWidget);
+
+    // 先确认这条 route 允许边缘返回：为 false 说明是 route 被禁用，
+    // 为 true 但拖不动则说明是手势识别的问题，两者修法完全不同
+    final ModalRoute<dynamic>? route = ModalRoute.of(
+      tester.element(find.byType(SearchPage)),
+    );
+    expect(route, isNotNull);
+    expect(route!.popGestureEnabled, isTrue);
+
+    // 分步拖动，更接近真实手指。总位移必须拖过屏宽一半——Cupertino 的
+    // 返回手势在 0.5 处判定，没过半松手会回弹，不是手势没响应
+    final TestGesture gesture = await tester.startGesture(
+      const Offset(3, 300),
+    );
+    await tester.pump();
+    for (final double dx in <double>[30, 200, 250, 200]) {
+      await gesture.moveBy(Offset(dx, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchPage), findsNothing);
   });
 }
