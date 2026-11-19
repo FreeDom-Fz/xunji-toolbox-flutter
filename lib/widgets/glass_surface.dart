@@ -35,7 +35,7 @@ class GlassShaderStore {
 }
 
 /// 玻璃本体：先用一层 `BackdropFilter` 把背后内容糊掉，再让着色器在这一层
-/// 之上做折射、分通道色散、背景亮度染色和边缘高光，图标文字叠在最上面。
+/// 之上做窄带折射、分通道色散、细白边和顶部纵向冷光，图标文字叠在最上面。
 ///
 /// 几何必须实测：`FlutterFragCoord()` 给的是全局屏幕坐标，`u_size` 是整屏
 /// backdrop 的快照尺寸，都不是玻璃自己的矩形。所以这里用 renderObject 的
@@ -45,7 +45,7 @@ class GlassSurface extends StatefulWidget {
     super.key,
     required this.fill,
     required this.radiusDp,
-    required this.thicknessDp,
+    required this.dark,
     required this.child,
   });
 
@@ -55,19 +55,38 @@ class GlassSurface extends StatefulWidget {
   /// 圆角半径（dp）
   final double radiusDp;
 
-  /// 边缘折射带厚度（dp）：这一段里背景会被弯折，再往里就是纯磨砂
-  final double thicknessDp;
+  /// 深色模式：着色器据此切换底色公式与白线颜色
+  final bool dark;
 
   final Widget child;
 
-  /// 折射率：玻璃/空气
-  static const double refractiveIndex = 1.5;
+  /// 折射带宽（dp）：这一段里背景会被弯折，再往里就是纯磨砂。
+  /// 底栏只有 64dp 高，带宽取 24 时中间仍留一段平直区。
+  static const double bandDp = 24;
+
+  /// 最大折射位移（dp）：背景是「离散卡片和文字」而非连续渐变时，位移一大
+  /// 就会把邻行的亮块整块拉进玻璃，表现为一块脏斑，所以只取条高的 1/6
+  static const double strengthDp = 10;
+
+  /// 色散位移（dp）：只在最外一两像素起作用，越大越容易在内容硬边上出彩雾
+  static const double chromaDp = 4;
+
+  /// 白线宽度（dp）：等距细线才有「锐」的边缘，光束画粗就变回光晕
+  static const double edgeWidthDp = 1.5;
+
+  /// 白线不透明度
+  static const double edgeOpacity = 0.85;
 
   /// 虚拟光源，左上 45°
   static const double lightAngle = -0.785398;
 
-  /// 残余磨砂：玻璃后面仍是被糊过的，只是比纯模糊版轻
-  static const double blurSigma = 18;
+  /// 残余磨砂：σ18 会把背景糊成均值、折射彻底看不见；σ5 又薄到能认出图标
+  /// 和文字的轮廓，透过玻璃是一块块灰斑。取 8 —— 形状够模糊、只剩明暗起伏，
+  /// 折射仍作用在这层起伏上。
+  static const double blurSigma = 8;
+
+  /// 光学参数按 `min(设备像素比, 2)` 换算：3 倍屏不封顶会明显加重 GPU 负担
+  static const double pixelRatioCap = 2;
 
   @override
   State<GlassSurface> createState() => _GlassSurfaceState();
@@ -83,7 +102,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
   /// 玻璃的物理像素尺寸
   Size _boxPx = Size.zero;
 
-  /// 当前设备的像素比，dp 参数按它换成物理像素
+  /// 当前设备的像素比
   double _dpr = 1;
 
   @override
@@ -95,10 +114,10 @@ class _GlassSurfaceState extends State<GlassSurface> {
   @override
   void didUpdateWidget(covariant GlassSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // 换肤会改 fill：uniform 跟着改，滤镜对象也重建一次，避免缓存住旧色
+    // 换肤会改 fill 与 dark：uniform 跟着改，滤镜对象也重建一次，避免缓存住旧色
     if (oldWidget.fill != widget.fill ||
         oldWidget.radiusDp != widget.radiusDp ||
-        oldWidget.thicknessDp != widget.thicknessDp) {
+        oldWidget.dark != widget.dark) {
       _buildFilter();
     }
   }
@@ -124,8 +143,16 @@ class _GlassSurfaceState extends State<GlassSurface> {
     if (program == null || _boxPx.isEmpty) return;
     final ui.FragmentShader shader = _shader ??= program.fragmentShader();
 
-    final double thicknessPx = widget.thicknessDp * _dpr;
+    // 几何量必须用真实像素比：圆角要与外层 ClipRRect 的裁剪严丝合缝
     final double radiusPx = widget.radiusDp * _dpr;
+    // 光学量封顶 2 倍，3 倍屏上按 2 倍算
+    final double optical = _dpr > GlassSurface.pixelRatioCap
+        ? GlassSurface.pixelRatioCap
+        : _dpr;
+    final double bandPx = GlassSurface.bandDp * optical;
+    final double strengthPx = GlassSurface.strengthDp * optical;
+    final double chromaPx = GlassSurface.chromaDp * optical;
+    final double edgeWidthPx = GlassSurface.edgeWidthDp * optical;
 
     // 引擎占住前两个 float 槽（u_size）和第一个 sampler（backdrop），
     // 自定义参数从索引 2 起依次向后排。
@@ -140,10 +167,15 @@ class _GlassSurfaceState extends State<GlassSurface> {
       ..setFloat(8, widget.fill.b)
       ..setFloat(9, widget.fill.a);
     shader
-      ..setFloat(10, thicknessPx)
-      ..setFloat(11, GlassSurface.refractiveIndex)
-      ..setFloat(12, GlassSurface.lightAngle)
+      ..setFloat(10, bandPx)
+      ..setFloat(11, strengthPx)
+      ..setFloat(12, chromaPx)
       ..setFloat(13, radiusPx);
+    shader
+      ..setFloat(14, edgeWidthPx)
+      ..setFloat(15, GlassSurface.edgeOpacity)
+      ..setFloat(16, GlassSurface.lightAngle)
+      ..setFloat(17, widget.dark ? 1 : 0);
 
     _filter = ui.ImageFilter.shader(shader);
   }
@@ -165,7 +197,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
       return widget.child;
     }
     // 两层：内层用原生高斯把背景糊掉（质量好、不会出现稀疏取样的重影），
-    // 外层着色器在「已糊过」的画面上做轻微折射、染色和边缘高光。
+    // 外层着色器在「已糊过」的画面上做折射、色散和边缘处理。
     return BackdropFilter(
       filter: filter,
       child: BackdropFilter(

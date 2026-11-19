@@ -1,34 +1,34 @@
 #version 460 core
 #include <flutter/runtime_effect.glsl>
 
-// iOS 26 液态玻璃底栏的单 pass 近似。
+// iOS 26 液态玻璃底栏的单 pass 近似（参数取自 LiquidGlass-Pack v2 的算法骨架，
+// 按 Flutter 的滤镜语义重接）。
+//
 // 分工：磨砂由外层原生 BackdropFilter 完成（质量最好、不会出现稀疏取样重影），
-// 这个着色器只负责「极轻折射 + 背景自适应染色 + 菲涅尔边缘 + 顶边亮带」。
+// 这个着色器只负责「窄带强折射 + 分通道色散 + 细白线 + 顶部纵向冷光 + 体亮度」。
+//
+// 与 v2 原始实现的差异（都是被迫的，不是选择）：
+//  · v2 每帧把背景重画进离屏纹理；这里拿到的就是引擎给的 backdrop 快照。
+//  · v2 在着色器里做 1.2px 五点模糊；这里模糊交给原生高斯，所以只单点采样。
 //
 // 坐标系约定（端上读数确认）：
 //  · FlutterFragCoord() = 全局设备像素坐标（原点屏幕左上）。
 //  · u_size 由引擎填 = backdrop 快照尺寸 = 整屏（1080×2400）。
-//  · u_size 一旦与实际纹理不一致，采样就会整体错位（端上表现为内容双影、
-//    边缘冒彩色噪点），所以这里不猜、不换、只按它归一化。
 //  · 玻璃自己的矩形由 Dart 实测后经 u_rect 传入，用于 SDF 与圆角。
 //  · 这个后端下纹理坐标与屏幕同向，不需要翻 y。
 //
 // uniform 槽位（引擎占 0..1 给 u_size，Dart 从 2 开始写）：
-//   vec4 u_rect → 2..5   vec4 u_fill → 6..9   vec4 u_params → 10..13
+//   vec4 u_rect → 2..5   vec4 u_fill → 6..9
+//   vec4 u_params → 10..13   vec4 u_edge → 14..17
 
 uniform vec2 u_size;   // 引擎填：backdrop 纹理尺寸
 uniform vec4 u_rect;   // x,y = 玻璃左上角(全局 px)；z,w = 玻璃宽高(px)
-uniform vec4 u_fill;   // 玻璃体填充色 rgba
-uniform vec4 u_params; // x=边缘厚度(px) y=折射率 z=光源角度(rad) w=圆角(px)
+uniform vec4 u_fill;   // 玻璃体染色 rgba：深色模式靠它补「体亮度」
+uniform vec4 u_params; // x=折射带宽(px) y=最大折射位移(px) z=色散位移(px) w=圆角(px)
+uniform vec4 u_edge;   // x=白线宽(px) y=白线不透明度 z=光源角度(rad) w=深色模式(0/1)
 uniform sampler2D u_input;
 
 out vec4 fragColor;
-
-/// 色散强度开关：0 = 关闭
-const float DISPERSION = 1.0;
-
-/// 边缘折射的最大位移（px）。只做「轻微扭曲」，给大了内容就会错位
-const float MAX_BEND_PX = 3.0;
 
 float sdRoundBox(vec2 p, vec2 halfSize, float r) {
   vec2 q = abs(p) - halfSize + vec2(r);
@@ -49,8 +49,9 @@ void main() {
   }
 
   vec2 local = px - u_rect.xy;
-  float radius = min(u_params.w, box.x * 0.5);
-  float d = sdRoundBox(local - box * 0.5, box * 0.5, radius);
+  vec2 halfBox = box * 0.5;
+  float radius = min(u_params.w, min(halfBox.x, halfBox.y));
+  float d = sdRoundBox(local - halfBox, halfBox, radius);
   if (d > 0.0) {
     // 圆角之外原样还回背景：Impeller 的 backdrop filter 会画到比 clip 略大
     // 的范围，这里返回 alpha 0 时那块是未定义的，端上会冒出彩色噪点
@@ -58,48 +59,72 @@ void main() {
     return;
   }
 
-  // 到边缘的距离归一化：边缘 1、带内边界 0；平方让效果集中在最外缘那一圈
-  float thickness = max(u_params.x, 1.0);
-  float edge = clamp(1.0 + d / thickness, 0.0, 1.0);
-  edge = edge * edge;
+  // 折射衰减：t = 0 在边缘、1 在带宽边界；(1 - t^0.30)^2 让弯折集中在最外
+  // 一两像素里，形成极窄但极强的透镜边，而不是宽而软的一圈提亮
+  float band = max(u_params.x, 1.0);
+  float t = clamp(-d / band, 0.0, 1.0);
+  float k = pow(1.0 - pow(t, 0.30), 2.0);
 
-  // SDF 梯度就是边缘法线（指外），取反指向内部
-  float e = 1.0;
-  float gx = sdRoundBox(local - box * 0.5 + vec2(e, 0.0), box * 0.5, radius) - d;
-  float gy = sdRoundBox(local - box * 0.5 + vec2(0.0, e), box * 0.5, radius) - d;
-  vec2 n = normalize(-vec2(gx, gy) + vec2(1e-6));
+  // SDF 梯度就是边缘法线（指外）；中心差分给 1.5px 步长，抵消 1px 量化误差
+  float e = 1.5;
+  float gx = sdRoundBox(local - halfBox + vec2(e, 0.0), halfBox, radius)
+           - sdRoundBox(local - halfBox - vec2(e, 0.0), halfBox, radius);
+  float gy = sdRoundBox(local - halfBox + vec2(0.0, e), halfBox, radius)
+           - sdRoundBox(local - halfBox - vec2(0.0, e), halfBox, radius);
+  vec2 n = normalize(vec2(gx, gy) + vec2(1e-6));
 
-  vec2 uv = clampUV(px / u_size);
+  vec2 uvBase = clampUV(px / u_size);
+  vec2 dir = n / u_size;
 
-  // 折射：位移硬性封顶在 MAX_BEND_PX，保证内容不会整体跑位
-  float bend = edge * MAX_BEND_PX;
-  vec2 off = n * bend / u_size;
-  vec3 bg = texture(u_input, clampUV(uv + off)).rgb;
+  // 折射：沿法线向内推，位移随 k 衰减
+  vec2 off = -dir * (k * u_params.y);
+  // 色散：红往外、蓝往里。权重用 k² 而不是 k：底栏背后的列表有图标底块、
+  // 白色文字这类高对比硬边，色散只要有一两像素的扩散就会在它们周围糊出
+  // 绿紫色雾；k² 把它压成贴着边缘的一条亚像素彩线
+  vec2 ca = -dir * (k * k * u_params.z);
 
-  // 色散：只在最外一圈，幅度亚像素级；对已模糊的颜色做混合，避免硬边跳色
-  if (DISPERSION > 0.0) {
-    float splitAmt = edge * edge * MAX_BEND_PX * 0.4 * DISPERSION;
-    vec2 splitUV = n * splitAmt / u_size;
-    bg.r = mix(bg.r, texture(u_input, clampUV(uv + off + splitUV)).r, 0.30);
-    bg.b = mix(bg.b, texture(u_input, clampUV(uv + off - splitUV)).b, 0.30);
-  }
+  // 三个通道各自取偏移后的像素并直接替换：采样点本身落在已模糊的背景上，
+  // 不存在锐利与模糊并存，因此不会再出现字形硬边跳红紫块的问题
+  vec3 bg;
+  bg.r = texture(u_input, clampUV(uvBase + off + ca)).r;
+  bg.g = texture(u_input, clampUV(uvBase + off)).g;
+  bg.b = texture(u_input, clampUV(uvBase + off - ca)).b;
 
-  // 背景亮度自适应：深背景把玻璃提亮，浅背景压一点，保证两种背景下都读得出
-  float lum = dot(bg, vec3(0.299, 0.587, 0.114));
-  float lift = mix(1.22, 0.94, lum);
+  float dark = u_edge.w;
 
-  vec3 col = mix(bg * lift, u_fill.rgb, u_fill.a);
+  // 底色：这一段是整条玻璃「看上去像不像玻璃」的关键。底栏背后是列表的
+  // 图标底块和白色文字，它们被模糊后仍是明暗不同的块；背景只要按接近 1.0
+  // 的比例透出，玻璃里就会显出成块的脏斑（浅色下是灰斑、深色下是亮斑）。
+  // 因此只让背景透出三成，其余亮度由玻璃体色统一补足，得到一条均匀玻璃。
+  vec3 col = bg * 0.22;
+  col += u_fill.rgb * u_fill.a * mix(1.05, 1.20, dark);
+  col += vec3(0.008, 0.014, 0.028) * mix(0.55, 1.0, dark);
 
-  // 菲涅尔：深背景提亮成亮线；浅背景压暗成细灰线，否则白底上这条边根本看不见
-  float lightBg = smoothstep(0.55, 0.95, lum);
-  vec2 lightDir = vec2(cos(u_params.z), sin(u_params.z));
+  // 顶部纵向冷光：从顶边往下渐隐，给玻璃一点厚度感（不是贴边的一条亮带）
+  float yy = local.y;
+  float topFade = 1.0 - smoothstep(0.0, box.y * 0.85, yy);
+  col += topFade * topFade * vec3(0.032, 0.044, 0.062) * mix(0.45, 1.0, dark);
+
+  // 方向性边缘光：只做主光、强度压低，避免与顶部冷光叠成一片死白。
+  // 浅色下玻璃体本身接近背景色、没有对比，这一圈反而要更强才立得起来
+  vec2 lightDir = vec2(cos(u_edge.z), sin(u_edge.z));
   float ndl = max(dot(n, lightDir), 0.0);
-  float ring = edge * (0.32 + 0.68 * ndl);
-  col += ring * 0.62 * (1.0 - lightBg);
-  col -= ring * 0.22 * lightBg;
+  float rim = 1.0 - smoothstep(0.0, 8.0, -d);
+  col += rim * mix(0.28, 0.12, dark) * pow(ndl, 2.0);
 
-  // 贴着顶边的一条细高光：只在深背景下加，浅背景下加白等同于没有
-  col += smoothstep(9.0, 0.0, local.y) * 0.14 * (1.0 - lightBg);
+  // 顶边内高光：1~2px 的一条白线压在玻璃上沿。深色底上这条亮线是「玻璃板」
+  // 的关键一笔；浅色底上方本来就是白卡，加白等于把轮廓糊掉，所以只在深色用
+  float topEdge = 1.0 - smoothstep(0.0, 2.5, local.y);
+  col += topEdge * 0.16 * dark;
 
-  fragColor = vec4(min(col, vec3(1.0)), 1.0);
+  // 细白边：等距一条线，不是环状光晕。线色必须按主题反着来——
+  // 深色背景上玻璃要亮，白线才有对比；浅色背景上玻璃本身就是近白，
+  // 再描白线等于没画，只能压成中灰线才看得出轮廓
+  float line = 1.0 - smoothstep(0.0, max(u_edge.x, 0.5), abs(d));
+  vec3 lineColor = mix(vec3(0.70), vec3(1.0), dark);
+  col = mix(col, lineColor, line * u_edge.y);
+
+  // 边缘抗锯齿
+  float inside = 1.0 - smoothstep(-0.8, 0.8, d);
+  fragColor = vec4(min(col, vec3(1.0)), max(inside, line * u_edge.y));
 }

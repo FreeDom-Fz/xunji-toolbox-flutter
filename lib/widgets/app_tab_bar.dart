@@ -40,10 +40,8 @@ class AppTabBar extends StatelessWidget {
   static const double height = 64;
   static const double radius = 20;
 
-  /// 边缘折射带厚度（dp）：这一段里背景会被弯折，再往里就是纯磨砂
-  static const double edgeThickness = 8;
-
-  /// 玻璃体染色浓度：深色压暗、浅色偏白，两种背景下都要读成玻璃
+  /// 玻璃体染色浓度：深色模式靠它补「体亮度」（纯黑背景下乘法提亮无效，
+  /// 必须做加法项），浅色模式只当降级分支的半透明底
   static const double darkFillAlpha = 0.54;
   static const double lightFillAlpha = 0.62;
 
@@ -86,20 +84,10 @@ class AppTabBar extends StatelessWidget {
       minimum: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
+        child: SizedBox(
           height: height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            // 投影只能画在裁剪之外：ClipRRect 内部裁掉了外阴影
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: dark ? const Color(0x4D000000) : const Color(0x140A0E16),
-                blurRadius: 22,
-                spreadRadius: -2,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
+          // 不画外投影：底栏靠玻璃自身的细白线与亮度差和内容分离，
+          // 加了投影反而会显脏（见 LiquidGlass-Pack v2 参数表「阴影」一栏）
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
             child: GlassShaderStore.available
@@ -107,7 +95,7 @@ class AppTabBar extends StatelessWidget {
                     key: fillKey,
                     fill: fill,
                     radiusDp: radius,
-                    thicknessDp: edgeThickness,
+                    dark: dark,
                     child: row,
                   )
                 : BackdropFilter(
