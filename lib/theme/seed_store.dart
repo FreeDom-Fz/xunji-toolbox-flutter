@@ -22,20 +22,11 @@ class SeedStore {
 
   static const String _prefKey = 'theme_seed';
 
-  /// 第一颗是默认的黑白；其余彩色种子沿用原品牌色。
+  /// 目前只开放黑白一套，后续补充配色时在这张表里加即可，页面按表渲染。
   /// 黑白不是某一个固定灰值，而是交给 Material 3 从灰种子推导明暗两档的中性强调色。
   static const List<SeedOption> options = [
     SeedOption('黑白', AppPalette.monoSeed, mono: true),
-    SeedOption('蓝色', Color(0xFF1E88E5)),
-    SeedOption('绿色', Color(0xFF2F855A)),
-    SeedOption('橙色', Color(0xFFC4622D)),
-    SeedOption('紫色', Color(0xFF7C5CD6)),
-    SeedOption('青色', Color(0xFF12868C)),
-    SeedOption('粉色', Color(0xFFC8497E)),
   ];
-
-  /// 旧默认 #4A6CF7：读到时迁移成品牌蓝，避免老数据停在偏靛的那颗
-  static const int _legacyDefault = 0xFF4A6CF7;
 
   /// 当前种子色（默认第一颗：黑白）
   final ValueNotifier<Color> seed = ValueNotifier<Color>(options.first.color);
@@ -43,15 +34,11 @@ class SeedStore {
   /// 当前是否选中黑白方案
   bool get isMono => seed.value.toARGB32() == AppPalette.monoSeed.toARGB32();
 
+  /// 读到已下线配色的存储值时静默回落到默认，并写回，避免下次启动又走一遍
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getInt(_prefKey);
     if (stored == null) {
-      return;
-    }
-    if (stored == _legacyDefault) {
-      seed.value = options[1].color;
-      await prefs.setInt(_prefKey, options[1].color.toARGB32());
       return;
     }
     final color = Color(stored);
@@ -61,6 +48,7 @@ class SeedStore {
         return;
       }
     }
+    await prefs.setInt(_prefKey, seed.value.toARGB32());
   }
 
   Future<void> setSeed(Color color) async {

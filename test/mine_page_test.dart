@@ -5,6 +5,7 @@ import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/pages/about_page.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
+import 'package:studyapp/pages/display_font_page.dart';
 import 'package:studyapp/pages/home_page.dart';
 import 'package:studyapp/pages/mine_page.dart';
 import 'package:studyapp/review/year_review_page.dart';
@@ -38,7 +39,7 @@ void main() {
     SeedStore.instance.seed.value = SeedStore.options.first.color;
   });
 
-  testWidgets('我的页排布：名片正面、翻面是今年摘要、外观三档、色板、关于，没有假通知开关', (tester) async {
+  testWidgets('我的页排布：名片正面、翻面是今年摘要、个性化两条、关于，没有假通知开关', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
@@ -87,13 +88,13 @@ void main() {
     expect(find.text('寻烬工具箱'), findsOneWidget);
     expect(find.text('年度回顾'), findsNothing);
 
-    expect(find.text('外观与主题'), findsOneWidget);
-    expect(find.text('系统默认'), findsOneWidget);
-    expect(find.text('浅色'), findsOneWidget);
-    expect(find.text('深色'), findsOneWidget);
-    for (final option in SeedStore.options) {
-      expect(find.text(option.name), findsOneWidget);
-    }
+    expect(find.text('个性化'), findsOneWidget);
+    expect(find.text('显示与字体'), findsOneWidget);
+    expect(find.text('语言'), findsOneWidget);
+    // 配色与档位都搬进了子页，本页不再直接露出
+    expect(find.text('外观与主题'), findsNothing);
+    expect(find.text('系统默认'), findsNothing);
+    expect(find.text('黑白'), findsNothing);
 
     expect(find.text('数据与迁移'), findsOneWidget);
     expect(find.text('备份与迁移'), findsOneWidget);
@@ -197,127 +198,102 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('切「深色」：档位写进 ThemeStore，整页底色换成深色 token', (tester) async {
+  testWidgets('在「显示与字体」切「深色」：档位写进 ThemeStore，返回后整页底色换深色', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
 
+    await tester.tap(find.text('显示与字体'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DisplayFontPage), findsOneWidget);
+
     await tester.tap(find.text('深色'));
     await tester.pumpAndSettle();
-
     expect(ThemeStore.instance.mode.value, ThemeMode.dark);
+
     final expected = AppPalette.fromSeed(
       SeedStore.instance.seed.value,
       Brightness.dark,
       mono: SeedStore.instance.isMono,
     ).surface;
+    expect(
+      tester.widget<Scaffold>(find.descendant(
+        of: find.byType(DisplayFontPage),
+        matching: find.byType(Scaffold),
+      )).backgroundColor,
+      expected,
+      reason: '子页底色要跟着换成深色表面色',
+    );
+
+    await tester.tap(find.byKey(const ValueKey<String>('module_back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(DisplayFontPage), findsNothing);
     expect(mineSurface(tester), expected, reason: '整页底色要跟着换成深色表面色');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('点一颗新种子：立即生效并持久化，不出现应用按钮', (tester) async {
+  testWidgets('配色只剩黑白一套：点卡即保存，勾在卡上，不出现应用按钮', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
-
-    final beforeCard = ColorScheme.fromSeed(
-      seedColor: SeedStore.instance.seed.value,
-      brightness: Brightness.light,
-    ).surfaceContainer;
-
-    final blue = SeedStore.options.firstWhere((o) => o.name == '蓝色');
-    await tester.tap(find.text(blue.name));
+    await tester.tap(find.text('显示与字体'));
     await tester.pumpAndSettle();
 
-    expect(SeedStore.instance.seed.value.toARGB32(), blue.color.toARGB32());
+    // 旧六套已下线，表里只剩黑白
+    expect(SeedStore.options.length, 1);
+    final SeedOption mono = SeedStore.options.first;
+    expect(mono.name, '黑白');
+    expect(mono.mono, isTrue);
+
+    // 一张卡、三颗点：墨、灰白、白
+    expect(find.text('黑白'), findsOneWidget);
+    expect(previewDots(mono).length, 3);
+
+    await tester.tap(find.text('黑白'));
+    await tester.pumpAndSettle();
+
+    expect(SeedStore.instance.isMono, isTrue);
 
     // 点击即保存，不需要再点「应用这套配色」
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getInt('theme_seed'), blue.color.toARGB32());
+    expect(prefs.getInt('theme_seed'), mono.color.toARGB32());
     expect(find.text('应用这套配色'), findsNothing);
-
-    // 选中态要跟着走：蓝色标签用 primary，黑白退回次要文字色
-    Color labelColor(String name) {
-      final animated = tester.widget<AnimatedDefaultTextStyle>(
-        find
-            .ancestor(
-              of: find.text(name),
-              matching: find.byType(AnimatedDefaultTextStyle),
-            )
-            .first,
-      );
-      return animated.style.color!;
-    }
-
-    final scheme = ColorScheme.fromSeed(
-      seedColor: blue.color,
-      brightness: Brightness.light,
-    );
-    final bluePalette = AppPalette.fromSeed(blue.color, Brightness.light);
-    expect(labelColor(blue.name), bluePalette.brandBlue);
-    expect(labelColor(SeedStore.options.first.name), scheme.onSurfaceVariant);
-
-    final afterCard = bluePalette.surfaceContainer;
-    expect(afterCard, isNot(beforeCard));
-
-    // 卡片实际用的就是新种子的 surfaceContainer，说明这层 token 真的铺到了组件上
-    final cards = tester.widgetList<Container>(find.byType(Container)).where((
-      c,
-    ) {
-      final decoration = c.decoration;
-      return decoration is BoxDecoration &&
-          decoration.borderRadius == BorderRadius.circular(18);
-    }).toList();
-    expect(cards, isNotEmpty);
-    final firstCard = cards.first.decoration! as BoxDecoration;
-    expect(firstCard.color, afterCard);
+    expect(find.byIcon(Icons.check_rounded), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('换种子色整站跟着换：主页主题、底栏、认知树一起走', (tester) async {
+  testWidgets('配色表清空到一套后，主页、底栏、认知树仍共用同一套中性强调色', (tester) async {
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
 
     final SeedOption mono = SeedStore.options.first;
-    final Color green = SeedStore.options
-        .firstWhere((SeedOption o) => o.name == '绿色')
-        .color;
+    final AppPalette neutral = AppPalette.fromSeed(
+      mono.color,
+      Brightness.light,
+      mono: true,
+    );
 
-    // 起始：整站默认是黑白中性强调色
     expect(
       Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary,
-      AppPalette.fromSeed(mono.color, Brightness.light, mono: true).brandBlue,
+      neutral.brandBlue,
     );
     expect(
       tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue,
-      AppPalette.fromSeed(mono.color, Brightness.light, mono: true).brandBlue,
+      neutral.brandBlue,
     );
 
-    // 到「我的」页点绿色
-    await openMine(tester);
-    await tester.tap(find.text('绿色'));
-    await tester.pumpAndSettle();
-
-    // 回到主页：主题、底栏、认知树入口卡的强调色都换成了绿种子
-    await tester.tap(find.text('主页'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.byType(HomePage))).colorScheme.primary,
-      green,
-    );
-    expect(
-      tester.widget<AppTabBar>(find.byType(AppTabBar)).palette.brandBlue,
-      green,
-    );
-
-    // 认知树页也吃同一颗种子
     await tester.tap(find.text('认知树'));
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(CognitionTreePage)))
           .colorScheme
           .primary,
-      green,
+      neutral.brandBlue,
+    );
+    expect(
+      SeedStore.options.where((SeedOption o) => o.name == '绿色'),
+      isEmpty,
+      reason: '下线配色不应再以任何形式回到表里',
     );
     expect(tester.takeException(), isNull);
   });
@@ -347,6 +323,24 @@ void main() {
       mono: SeedStore.instance.isMono,
     ).surface;
     expect(mineSurface(tester), expectedLight);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('「语言」点开只给占位说明，不做切换', (tester) async {
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+    await openMine(tester);
+
+    await tester.tap(find.text('语言'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('简体中文'), findsOneWidget);
+    expect(find.text('当前仅提供简体中文，切换能力后续版本再加'), findsOneWidget);
+
+    // 点遮罩关掉弹层，回到「我的」
+    await tester.tapAt(const Offset(20, 60));
+    await tester.pumpAndSettle();
+    expect(find.text('简体中文'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

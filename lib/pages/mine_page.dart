@@ -13,7 +13,9 @@ import '../search/search_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
+import '../widgets/simple_sheet.dart';
 import 'about_page.dart';
+import 'display_font_page.dart';
 
 /// 顶部双面卡的高度（两面共用）。
 ///
@@ -21,7 +23,7 @@ import 'about_page.dart';
 /// 取 122 保证两面都放得下。两面必须等高的原因：翻转时卡一长一缩，下面整页会跳。
 const double _faceHeight = 122;
 
-/// 「我的」页：外观与主题配色板
+/// 「我的」页：名片卡与个性化入口
 ///
 /// 取色链路：种子色 → `ColorScheme.fromSeed(seedColor:, brightness:)` → 组件只引用
 /// 角色名（surface / surfaceContainer / onSurface / primary …），页面里不出现写死的颜色。
@@ -67,7 +69,7 @@ class MinePage extends StatelessWidget {
         return AnimatedTheme(
           data: buildAppTheme(palette, brightness),
           duration: colorTransition,
-          child: _Board(mode: mode, seed: seed, active: active),
+          child: _Board(active: active),
         );
       },
     );
@@ -75,10 +77,8 @@ class MinePage extends StatelessWidget {
 }
 
 class _Board extends StatelessWidget {
-  const _Board({required this.mode, required this.seed, required this.active});
+  const _Board({required this.active});
 
-  final ThemeMode mode;
-  final Color seed;
   final bool active;
 
   @override
@@ -107,15 +107,28 @@ class _Board extends StatelessWidget {
             // 不新增存储、不自造第二套算法。
             _YearGlance(active: active),
             const SizedBox(height: 12),
-            _SectionLabel('外观与主题'),
+            _SectionLabel('个性化'),
             const SizedBox(height: 8),
             _Card(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _AppearanceSegments(mode: mode),
-                  _Divider(color: scheme.outline),
-                  _SeedRow(seed: seed),
+                children: <Widget>[
+                  _PersonalRow(
+                    rowKey: 'mine_display_font',
+                    icon: Icons.monitor_outlined,
+                    title: '显示与字体',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const DisplayFontPage(),
+                      ),
+                    ),
+                  ),
+                  _Divider(color: scheme.outlineVariant),
+                  _PersonalRow(
+                    rowKey: 'mine_language',
+                    icon: Icons.translate_rounded,
+                    title: '语言',
+                    onTap: () => _showLanguageSheet(context),
+                  ),
                 ],
               ),
             ),
@@ -923,279 +936,76 @@ class _Divider extends StatelessWidget {
   }
 }
 
-/// 三档外观分段控件
-class _AppearanceSegments extends StatelessWidget {
-  const _AppearanceSegments({required this.mode});
-
-  final ThemeMode mode;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    const labels = <ThemeMode, String>{
-      ThemeMode.system: '系统默认',
-      ThemeMode.light: '浅色',
-      ThemeMode.dark: '深色',
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: scheme.outline, width: 1),
-      ),
-      child: Row(
-        children: [
-          for (final entry in labels.entries)
-            Expanded(
-              child: _Segment(
-                label: entry.value,
-                selected: mode == entry.key,
-                onTap: () => ThemeStore.instance.setMode(entry.key),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Segment extends StatelessWidget {
-  const _Segment({
-    required this.label,
-    required this.selected,
+/// 个性化分组里的一行：左侧图标块、中间标题、右侧箭头
+class _PersonalRow extends StatelessWidget {
+  const _PersonalRow({
+    required this.rowKey,
+    required this.icon,
+    required this.title,
     required this.onTap,
   });
 
-  final String label;
-  final bool selected;
+  final String rowKey;
+  final IconData icon;
+  final String title;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return InkWell(
+      key: ValueKey<String>(rowKey),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: MinePage.colorTransition,
-        curve: Curves.easeOut,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? scheme.surface : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected ? scheme.outline : Colors.transparent,
-            width: 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: AnimatedDefaultTextStyle(
-          duration: MinePage.colorTransition,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
-          ),
-          child: Text(label),
-        ),
-      ),
-    );
-  }
-}
-
-/// 一行色块：直径 42、两端对齐、下方带名称
-class _SeedRow extends StatelessWidget {
-  const _SeedRow({required this.seed});
-
-  final Color seed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final option in SeedStore.options)
-          _Swatch(
-            option: option,
-            selected: option.color.toARGB32() == seed.toARGB32(),
-          ),
-      ],
-    );
-  }
-}
-
-class _Swatch extends StatefulWidget {
-  const _Swatch({required this.option, required this.selected});
-
-  final SeedOption option;
-  final bool selected;
-
-  @override
-  State<_Swatch> createState() => _SwatchState();
-}
-
-class _SwatchState extends State<_Swatch> {
-  /// 七个色点要在一行内放下：38 + 4 的外环，总宽 42
-  static const double _diameter = 38;
-
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bool mono = widget.option.mono;
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final AppPalette monoPalette = AppPalette.fromSeed(
-      widget.option.color,
-      Theme.of(context).brightness,
-      mono: mono,
-    );
-    // 黑白不能借用 fromSeed 的 primaryContainer：灰种子在 HCT 里仍可能带出
-    // 一点冷色。这里直接用中性墨色 + 中性浅灰，保证色点本身也是黑白。
-    final Color topColor = mono ? monoPalette.brandBlue : widget.option.color;
-    final Color bottom = mono
-        ? monoPalette.surfaceContainer
-        : ColorScheme.fromSeed(
-            seedColor: widget.option.color,
-            brightness: Brightness.light,
-          ).primaryContainer;
-    final Color monoBadge = isDark ? monoPalette.iconTileBg : Colors.white;
-    final Color monoCheck = isDark ? Colors.white : Colors.black;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: () => SeedStore.instance.setSeed(widget.option.color),
-      child: AnimatedScale(
-        scale: _pressed ? 0.94 : 1,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutCubic,
-        child: SizedBox(
-          width: _diameter + 4,
-          child: Column(
-            children: [
-              AnimatedContainer(
-                duration: MinePage.colorTransition,
-                curve: Curves.easeOut,
-                width: _diameter + 4,
-                height: _diameter + 4,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  // 选中的亮环：2px primary，外面留 1px 空隙
-                  border: Border.all(
-                    color: widget.selected
-                        ? scheme.primary
-                        : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: AnimatedContainer(
-                  duration: MinePage.colorTransition,
-                  curve: Curves.easeOut,
-                  width: _diameter,
-                  height: _diameter,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: scheme.outline, width: 1),
-                  ),
-                  child: ClipOval(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // 上深下浅，硬边（不是渐变）
-                        CustomPaint(
-                          painter: _TwoTonePainter(
-                            top: topColor,
-                            bottom: bottom,
-                          ),
-                        ),
-                        AnimatedOpacity(
-                          duration: MinePage.colorTransition,
-                          opacity: widget.selected ? 1 : 0,
-                          child: Center(
-                            child: mono
-                                ? Container(
-                                    width: 18,
-                                    height: 18,
-                                    decoration: BoxDecoration(
-                                      color: monoBadge,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      Icons.check_rounded,
-                                      size: 13,
-                                      color: monoCheck,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.check_rounded,
-                                    size: 16,
-                                    color: Colors.white,
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(13),
               ),
-              const SizedBox(height: 6),
-              AnimatedDefaultTextStyle(
-                duration: MinePage.colorTransition,
+              child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: widget.selected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
-                  color: widget.selected
-                      ? scheme.primary
-                      : scheme.onSurfaceVariant,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
                 ),
-                child: Text(widget.option.name, textAlign: TextAlign.center),
               ),
-            ],
-          ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// 双色圆点：上半种子色、下半 primaryContainer，中间是硬边
-class _TwoTonePainter extends CustomPainter {
-  const _TwoTonePainter({required this.top, required this.bottom});
-
-  final Color top;
-  final Color bottom;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final half = size.height / 2;
-    final paint = Paint()..style = PaintingStyle.fill;
-    canvas.clipRect(Rect.fromLTWH(0, 0, size.width, size.height));
-    paint.color = top;
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, half), paint);
-    paint.color = bottom;
-    canvas.drawRect(Rect.fromLTWH(0, half, size.width, half), paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TwoTonePainter old) =>
-      old.top != top || old.bottom != bottom;
+/// 语言当前只有简体中文一项，先占位，不做切换
+Future<void> _showLanguageSheet(BuildContext context) {
+  return showAppSheet<void>(
+    context,
+    title: '语言',
+    children: const <Widget>[
+      SheetRow(
+        title: '简体中文',
+        subtitle: '当前仅提供简体中文，切换能力后续版本再加',
+        checked: true,
+      ),
+    ],
+  );
 }
+
