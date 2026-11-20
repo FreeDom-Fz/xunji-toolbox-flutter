@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../models/focus_models.dart';
 
 /// 专注统计的纯函数：当日 / 本周 / 连续天数 / 按科目汇总
@@ -70,12 +71,13 @@ class FocusEngine {
 
   /// 分钟 → `2 小时 15 分` / `45 分钟`
   static String durationText(int minutes) {
-    if (minutes <= 0) return '0 分钟';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (minutes <= 0) return en ? '0 min' : '0 分钟';
     final int h = minutes ~/ 60;
     final int m = minutes % 60;
-    if (h == 0) return '$m 分钟';
-    if (m == 0) return '$h 小时';
-    return '$h 小时 $m 分';
+    if (h == 0) return en ? '$m min' : '$m 分钟';
+    if (m == 0) return en ? '$h h' : '$h 小时';
+    return en ? '$h h $m min' : '$h 小时 $m 分';
   }
 
   /// 秒 → `25:00`

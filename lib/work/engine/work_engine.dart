@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../models/work_models.dart';
 
 /// 工时与工资的纯函数：算时长、算钱、按月汇总、格式化
@@ -78,7 +79,10 @@ class WorkEngine {
     final int m = minutes % (24 * 60);
     final String h = (m ~/ 60).toString().padLeft(2, '0');
     final String mm = (m % 60).toString().padLeft(2, '0');
-    return '${nextDay ? '次日 ' : ''}$h:$mm';
+    final String prefix = nextDay
+        ? (LanguageStore.instance.isEnglish ? 'Next day ' : '次日 ')
+        : '';
+    return '$prefix$h:$mm';
   }
 
   /// 班次的时间段文案：旧数据有上下班时刻时显示 `18:00 – 次日 06:00`；
@@ -94,20 +98,26 @@ class WorkEngine {
 
   /// 正常段与加班段的工时文案
   static String workloadText(int normalMinutes, int overtimeMinutes) {
+    final bool en = LanguageStore.instance.isEnglish;
     final List<String> parts = <String>[];
-    if (normalMinutes > 0) parts.add('正常 ${durationText(normalMinutes)}');
-    if (overtimeMinutes > 0) parts.add('加班 ${durationText(overtimeMinutes)}');
-    return parts.isEmpty ? '0 分钟' : parts.join(' + ');
+    if (normalMinutes > 0) {
+      parts.add('${en ? 'Regular' : '正常'} ${durationText(normalMinutes)}');
+    }
+    if (overtimeMinutes > 0) {
+      parts.add('${en ? 'Overtime' : '加班'} ${durationText(overtimeMinutes)}');
+    }
+    return parts.isEmpty ? (en ? '0 min' : '0 分钟') : parts.join(' + ');
   }
 
   /// 分钟 → `8 小时 30 分` / `45 分钟` / `0 分钟`
   static String durationText(int minutes) {
-    if (minutes <= 0) return '0 分钟';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (minutes <= 0) return en ? '0 min' : '0 分钟';
     final int h = minutes ~/ 60;
     final int m = minutes % 60;
-    if (h == 0) return '$m 分钟';
-    if (m == 0) return '$h 小时';
-    return '$h 小时 $m 分';
+    if (h == 0) return en ? '$m min' : '$m 分钟';
+    if (m == 0) return en ? '$h h' : '$h 小时';
+    return en ? '$h h $m min' : '$h 小时 $m 分';
   }
 
   /// 「本月」→ 当月第一天（时不分秒清零）
@@ -115,7 +125,29 @@ class WorkEngine {
 
   static DateTime shiftMonth(DateTime month, int delta) => DateTime(month.year, month.month + delta);
 
-  static String monthLabel(DateTime month) => '${month.year} 年 ${month.month} 月';
+  static String monthLabel(DateTime month) => LanguageStore.instance.isEnglish
+      ? '${_monthsEn[month.month - 1]} ${month.year}'
+      : '${month.year} 年 ${month.month} 月';
+
+  /// 日期 → `Nov 20` / `11 月 20 日`
+  static String dayLabel(DateTime d) => LanguageStore.instance.isEnglish
+      ? '${_monthsEn[d.month - 1]} ${d.day}'
+      : '${d.month} 月 ${d.day} 日';
+
+  static const List<String> _monthsEn = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
   static int daysInMonth(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
 }
@@ -131,6 +163,18 @@ class WorkDayGroup {
 
   String get weekdayLabel {
     const List<String> names = <String>['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+    if (LanguageStore.instance.isEnglish) {
+      const List<String> en = <String>[
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ];
+      return en[day.weekday - 1];
+    }
     return names[day.weekday - 1];
   }
 }

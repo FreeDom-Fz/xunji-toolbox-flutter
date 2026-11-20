@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
@@ -30,6 +31,11 @@ class FocusSettingsPage extends StatefulWidget {
 class _FocusSettingsPageState extends State<FocusSettingsPage> {
   late FocusSettings _settings = widget.initial;
 
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  /// 界面文案：英文态给英文，中文态给原串
+  String _s(String zh, String en) => _en ? en : zh;
+
   Future<void> _apply(FocusSettings next) async {
     setState(() => _settings = next);
     await FocusStore.instance.updateSettings(next);
@@ -39,13 +45,13 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
   Future<void> _pickMinutes() async {
     final int? picked = await _showNumberPicker(
       context,
-      title: '默认专注时长',
+      title: _s('默认专注时长', 'Default session length'),
       min: 5,
       max: 180,
       step: 1,
       initial: _settings.defaultMinutes,
       resetTo: 25,
-      format: (int v) => '$v 分钟',
+      format: (int v) => _en ? '$v min' : '$v 分钟',
     );
     if (picked != null && mounted) {
       await _apply(_settings.copyWith(defaultMinutes: picked));
@@ -56,13 +62,13 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
   Future<void> _pickBreak() async {
     final int? picked = await _showNumberPicker(
       context,
-      title: '默认休息时长',
+      title: _s('默认休息时长', 'Default break length'),
       min: 1,
       max: 60,
       step: 1,
       initial: _settings.breakMinutes,
       resetTo: 5,
-      format: (int v) => '$v 分钟',
+      format: (int v) => _en ? '$v min' : '$v 分钟',
     );
     if (picked != null && mounted) {
       await _apply(_settings.copyWith(breakMinutes: picked));
@@ -73,7 +79,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
   Future<void> _pickGoal() async {
     final int? picked = await _showNumberPicker(
       context,
-      title: '每天目标',
+      title: _s('每天目标', 'Daily goal'),
       min: 30,
       max: 600,
       step: 30,
@@ -93,21 +99,23 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
         await FocusNative.requestNotificationPermission();
     if (!granted) {
       if (mounted) {
-        AppToast.show(context, const SnackBar(content: Text('通知没打开，先允许「寻烬工具箱」的通知')));
+        AppToast.show(context, SnackBar(content: Text(_s('通知没打开，先允许「寻烬工具箱」的通知', 'Notifications are off. Allow notifications for Xunji Toolbox first'))));
       }
       await FocusNative.openNotificationSettings();
       return;
     }
     final bool sent = await FocusNativeBridge.testReminder(
-      title: '专注时长已结束',
-      body:
-          '编程 · ${_settings.defaultMinutes} 分钟已完成，'
-          '回来记录本次专注（这是测试提醒，不是真实到点）',
+      title: _s('专注时长已结束', 'Focus session finished'),
+      body: _en
+          ? 'Code · ${_settings.defaultMinutes} min done. '
+                'Come back and record this session (test reminder, not a real finish)'
+          : '编程 · ${_settings.defaultMinutes} 分钟已完成，'
+                '回来记录本次专注（这是测试提醒，不是真实到点）',
       vibrateOnly: _settings.vibrateOnly,
     );
     if (mounted) {
       AppToast.show(context,
-        SnackBar(content: Text(sent ? '已发送测试提醒，请下拉通知栏查看' : '测试提醒未发出，请检查通知权限')),
+        SnackBar(content: Text(sent ? _s('已发送测试提醒，请下拉通知栏查看', 'Test reminder sent, check the notification shade') : _s('测试提醒未发出，请检查通知权限', 'Test reminder did not go out, check notification permission'))),
       );
     }
   }
@@ -120,47 +128,51 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '专注设置'),
+            ModuleTopBar(title: _s('专注设置', 'Focus settings')),
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),                child: Column(
                   children: <Widget>[
                   _SettingGroup(
-                    title: '默认值',
+                    title: _s('默认值', 'Defaults'),
                     child: Column(
                       children: <Widget>[
                         _ValueRow(
                           rowKey: 'focus_set_minutes_row',
-                          title: '专注时长',
-                          value: '${_settings.defaultMinutes} 分钟',
+                          title: _s('专注时长', 'Session length'),
+                          value: _en
+                              ? '${_settings.defaultMinutes} min'
+                              : '${_settings.defaultMinutes} 分钟',
                           onTap: _pickMinutes,
                         ),
                         _GroupDivider(palette: palette),
                         _ValueRow(
                           rowKey: 'focus_set_break_row',
-                          title: '休息时长',
-                          value: '${_settings.breakMinutes} 分钟',
+                          title: _s('休息时长', 'Break length'),
+                          value: _en
+                              ? '${_settings.breakMinutes} min'
+                              : '${_settings.breakMinutes} 分钟',
                           onTap: _pickBreak,
                         ),
                       ],
                     ),
                   ),
                   _SettingGroup(
-                    title: '每日目标',
+                    title: _s('每日目标', 'Daily goal'),
                     child: _ValueRow(
                       rowKey: 'focus_set_goal_row',
-                      title: '专注目标',
+                      title: _s('专注目标', 'Goal'),
                       value: FocusEngine.durationText(_settings.dailyGoalMinutes),
                       onTap: _pickGoal,
                     ),
                   ),
                   _SettingGroup(
-                    title: '结束后的行为',
+                    title: _s('结束后的行为', 'After a session'),
                     child: Column(
                       children: <Widget>[
                         _SwitchRow(
                           switchKey: 'focus_set_auto_break',
-                          title: '专注结束后自动进入休息',
+                          title: _s('专注结束后自动进入休息', 'Start a break automatically'),
                           value: _settings.autoBreak,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(autoBreak: v)),
@@ -168,7 +180,7 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                         _GroupDivider(palette: palette),
                         _SwitchRow(
                           switchKey: 'focus_set_vibrate_only',
-                          title: '提醒只震动、不响铃',
+                          title: _s('提醒只震动、不响铃', 'Vibrate only'),
                           value: _settings.vibrateOnly,
                           onChanged: (bool v) =>
                               _apply(_settings.copyWith(vibrateOnly: v)),
@@ -177,10 +189,10 @@ class _FocusSettingsPageState extends State<FocusSettingsPage> {
                     ),
                   ),
                   _SettingGroup(
-                    title: '结束提醒',
+                    title: _s('结束提醒', 'End reminder'),
                     child: _ActionRow(
                       rowKey: 'focus_test_notify',
-                      title: '试一下结束提醒',
+                      title: _s('试一下结束提醒', 'Send a test reminder'),
                       onTap: _testReminder,
                     ),
                   ),
@@ -207,6 +219,7 @@ Future<int?> _showNumberPicker(
   required String Function(int) format,
 }) {
   final AppPalette palette = paletteOf(context);
+  final bool en = LanguageStore.instance.isEnglish;
   final int count = (max - min) ~/ step + 1;
   int indexOf(int v) => ((v - min) / step).round().clamp(0, count - 1);
 
@@ -243,7 +256,7 @@ Future<int?> _showNumberPicker(
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
-                '恢复默认',
+                en ? 'Reset to default' : '恢复默认',
                 style: TextStyle(fontSize: 12, color: palette.textSecondary),
               ),
             ),
@@ -295,7 +308,7 @@ Future<int?> _showNumberPicker(
                 onTap: () => Navigator.of(context).pop(),
                 child: Center(
                   child: Text(
-                    '取消',
+                    en ? 'Cancel' : '取消',
                     style: TextStyle(fontSize: 15, color: palette.textSecondary),
                   ),
                 ),
@@ -308,7 +321,7 @@ Future<int?> _showNumberPicker(
                 onTap: () => Navigator.of(context).pop(min + selected * step),
                 child: Center(
                   child: Text(
-                    '确定',
+                    en ? 'OK' : '确定',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,

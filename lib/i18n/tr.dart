@@ -403,6 +403,7 @@ const Map<String, String> _en = <String, String>{
   '极简便签': 'Notes',
   '工时': 'Timesheet',
   '工时与工资': 'Timesheet',
+  '工时工资': 'Timesheet pay',
   '体重': 'Fitness',
   '体重与训练': 'Fitness',
   '错题': 'Mistakes',

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
@@ -12,6 +13,11 @@ import '../engine/focus_engine.dart';
 import '../models/focus_models.dart';
 import '../services/focus_native.dart';
 import 'focus_settings_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 界面文案：英文态给英文，中文态给原串
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 学习专注：番茄计时 + 今日 / 本周统计 + 最近记录
 class FocusPage extends StatefulWidget {
@@ -71,7 +77,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
   void _showSessionRecord(FocusSession session) {
     showAppSheet<void>(
       context,
-      title: '专注记录',
+      title: _s('专注记录', 'Focus record'),
       children: <Widget>[
         SheetRow(
           title: focusSubjectLabel(session.subject),
@@ -79,13 +85,13 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
           showChevron: false,
         ),
         SheetRow(
-          title: '时长',
+          title: _s('时长', 'Duration'),
           subtitle: FocusEngine.durationText(session.minutes),
           showChevron: false,
         ),
         if (session.note.trim().isNotEmpty)
           SheetRow(
-            title: '备注',
+            title: _s('备注', 'Note'),
             subtitle: session.note.trim(),
             showChevron: false,
           ),
@@ -163,8 +169,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await FocusNativeBridge.cancel();
     if (!mounted) return;
     _toast(
-      '上一次专注已在后台结束，已记下 ${focusSubjectLabel(run.subject)} '
-      '${FocusEngine.durationText(run.plannedMinutes)}',
+      _en
+          ? 'The previous session ended in the background: '
+                '${focusSubjectLabel(run.subject)} '
+                '${FocusEngine.durationText(run.plannedMinutes)} logged'
+          : '上一次专注已在后台结束，已记下 ${focusSubjectLabel(run.subject)} '
+                '${FocusEngine.durationText(run.plannedMinutes)}',
     );
     setState(() {
       _running = false;
@@ -205,8 +215,10 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await _runs.save(run);
     await FocusNativeBridge.schedule(
       endAtMs: run.deadline!.millisecondsSinceEpoch,
-      title: '休息结束了',
-      body: '休息 $breakMinutes 分钟已结束，可以开始下一次专注',
+      title: _s('休息结束了', 'Break is over'),
+      body: _en
+          ? 'Break of $breakMinutes min is over; you can start the next session'
+          : '休息 $breakMinutes 分钟已结束，可以开始下一次专注',
       vibrateOnly: _store.settings.vibrateOnly,
     );
   }
@@ -223,7 +235,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
       _plannedMinutes = _store.settings.defaultMinutes;
       _remainingSeconds = _plannedMinutes * 60;
     });
-    _toast('休息结束，可以开始下一次专注');
+    _toast(_s('休息结束，可以开始下一次专注', 'Break over; start the next session when ready'));
   }
 
   @override
@@ -335,10 +347,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     await _runs.save(run);
     await FocusNativeBridge.schedule(
       endAtMs: run.deadline!.millisecondsSinceEpoch,
-      title: '专注时长已结束',
-      body:
-          '${focusSubjectLabel(run.subject)} · ${run.plannedMinutes} 分钟已完成，'
-          '回来记录本次专注',
+      title: _s('专注时长已结束', 'Focus session finished'),
+      body: _en
+          ? '${focusSubjectLabel(run.subject)} · ${run.plannedMinutes} min done. '
+                'Come back and record this session'
+          : '${focusSubjectLabel(run.subject)} · ${run.plannedMinutes} 分钟已完成，'
+                '回来记录本次专注',
       vibrateOnly: _store.settings.vibrateOnly,
     );
     unawaited(_askPermissionOnce());
@@ -408,15 +422,19 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         startedAt: started,
         minutes: minutes,
         subject: run?.subject ?? _subject,
-        note: completed ? '' : '提前结束',
+        note: completed ? '' : _s('提前结束', 'Ended early'),
       );
       if (mounted) {
         _toast(
-          '记下 ${focusSubjectLabel(run?.subject ?? _subject)} ${FocusEngine.durationText(minutes)}',
+          _en
+              ? 'Logged ${focusSubjectLabel(run?.subject ?? _subject)} '
+                    '${FocusEngine.durationText(minutes)}'
+              : '记下 ${focusSubjectLabel(run?.subject ?? _subject)} '
+                    '${FocusEngine.durationText(minutes)}',
         );
       }
     } else if (mounted) {
-      _toast('不足 1 分钟，这次不记');
+      _toast(_s('不足 1 分钟，这次不记', 'Under a minute, nothing logged this time'));
     }
     await _runs.clear();
     await FocusNativeBridge.cancel();
@@ -436,7 +454,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final int current = _plannedMinutes;
     await showAppSheet<void>(
       context,
-      title: '本次时长',
+      title: _s('本次时长', 'Session length'),
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -447,7 +465,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
               for (final int m in <int>[15, 25, 45, 60])
                 ModuleChip(
                   key: ValueKey<String>('focus_preset_$m'),
-                  label: '$m 分钟',
+                  label: _en ? '$m min' : '$m 分钟',
                   selected: current == m,
                   onTap: () {
                     Navigator.of(context).pop();
@@ -460,7 +478,9 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Text(
-            '本次 $current 分钟；此处仅调整本次时长，默认值在设置中修改',
+            _en
+                ? 'This session: $current min. Only this session changes here; the default lives in Settings.'
+                : '本次 $current 分钟；此处仅调整本次时长，默认值在设置中修改',
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,
@@ -493,18 +513,22 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('删掉这条记录'),
+        title: Text(_s('删掉这条记录', 'Delete this record')),
         content: Text(
-          '${focusSubjectLabel(s.subject)} · ${FocusEngine.durationText(s.minutes)}，删除后统计会重算。',
+          _en
+              ? '${focusSubjectLabel(s.subject)} · '
+                    '${FocusEngine.durationText(s.minutes)}. Totals are recalculated after deletion.'
+              : '${focusSubjectLabel(s.subject)} · '
+                    '${FocusEngine.durationText(s.minutes)}，删除后统计会重算。',
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
@@ -521,12 +545,12 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '学习专注',
+              title: _s('学习专注', 'Focus'),
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('focus_settings'),
                   onPressed: _openSettings,
-                  tooltip: '设置',
+                  tooltip: _s('设置', 'Settings'),
                   icon: Icon(
                     Icons.tune_rounded,
                     size: 20,
@@ -588,14 +612,17 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                             Row(
                               children: <Widget>[
                                 _Stat(
-                                  label: '今日',
+                                  label: _s('今日', 'Today'),
                                   value: FocusEngine.durationText(todayMinutes),
                                 ),
                                 _Stat(
-                                  label: '本周',
+                                  label: _s('本周', 'This week'),
                                   value: FocusEngine.durationText(weekMinutes),
                                 ),
-                                _Stat(label: '连续', value: '$streak 天'),
+                                _Stat(
+                                  label: _s('连续', 'Streak'),
+                                  value: _en ? '$streak d' : '$streak 天',
+                                ),
                               ],
                             ),
                             const SizedBox(height: 12),
@@ -612,7 +639,7 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
                         child: Text(
-                          '最近记录',
+                          _s('最近记录', 'Recent'),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -621,10 +648,10 @@ class _FocusPageState extends State<FocusPage> with WidgetsBindingObserver {
                         ),
                       ),
                       if (recent.isEmpty)
-                        const ModuleEmpty(
+                        ModuleEmpty(
                           icon: Icons.timer_outlined,
-                          title: '还没有专注记录',
-                          hint: '选科目、定轮次，点开始',
+                          title: _s('还没有专注记录', 'No sessions yet'),
+                          hint: _s('选科目、定轮次，点开始', 'Pick a subject and a length, then start'),
                         )
                       else
                         ModuleCard(
@@ -697,9 +724,14 @@ class _TimerCard extends StatelessWidget {
     final Color accent = breaking
         ? const Color(0xFF25A26B)
         : palette.brandBlue;
+    final bool en = LanguageStore.instance.isEnglish;
     final String statusText = breaking
-        ? '休息中 · 不计入统计'
-        : (running ? '专注中 · ${focusSubjectLabel(subject)}' : '还没开始');
+        ? (en ? 'On a break · not counted' : '休息中 · 不计入统计')
+        : (running
+            ? (en
+                ? 'Focusing · ${focusSubjectLabel(subject)}'
+                : '专注中 · ${focusSubjectLabel(subject)}')
+            : (en ? 'Not started' : '还没开始'));
 
     return ModuleCard(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
@@ -769,7 +801,7 @@ class _TimerCard extends StatelessWidget {
           if (breaking) ...<Widget>[
             const SizedBox(height: 12),
             Text(
-              '休息不计入专注统计，可直接开始下一次专注',
+              _s('休息不计入专注统计，可直接开始下一次专注', 'Breaks do not count toward focus totals; start the next session right away'),
               style: TextStyle(fontSize: 11, color: palette.textTertiary),
             ),
             const SizedBox(height: 14),
@@ -779,7 +811,7 @@ class _TimerCard extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(double.infinity, 46),
               ),
-              child: const Text('跳过休息'),
+              child: Text(_s('跳过休息', 'Skip break')),
             ),
           ] else ...<Widget>[
             const SizedBox(height: 12),
@@ -807,7 +839,7 @@ class _TimerCard extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(0, 46),
                     ),
-                    child: Text(started ? '继续' : '开始'),
+                    child: Text(started ? _s('继续', 'Resume') : _s('开始', 'Start')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -819,7 +851,7 @@ class _TimerCard extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 46),
                       ),
-                      child: const Text('暂停'),
+                      child: Text(_s('暂停', 'Pause')),
                     ),
                   )
                 else if (started)
@@ -830,7 +862,7 @@ class _TimerCard extends StatelessWidget {
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(0, 46),
                       ),
-                      child: const Text('结束并记下'),
+                      child: Text(_s('结束并记下', 'End and save')),
                     ),
                   ),
               ],
@@ -861,11 +893,13 @@ class _PlanPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    final bool en = LanguageStore.instance.isEnglish;
     final String main = breaking
-        ? '休息 $plannedMinutes 分钟'
-        : '每次 $plannedMinutes 分钟';
-    final String? extra =
-        breaking || !autoBreak || breakMinutes <= 0 ? null : '休 $breakMinutes 分钟';
+        ? (en ? 'Break $plannedMinutes min' : '休息 $plannedMinutes 分钟')
+        : (en ? '$plannedMinutes min each' : '每次 $plannedMinutes 分钟');
+    final String? extra = breaking || !autoBreak || breakMinutes <= 0
+        ? null
+        : (en ? 'Break $breakMinutes min' : '休 $breakMinutes 分钟');
     return Material(
       color: palette.surfaceContainer,
       borderRadius: BorderRadius.circular(999),
@@ -1042,7 +1076,7 @@ class _GoalBar extends StatelessWidget {
         Row(
           children: <Widget>[
             Text(
-              '今日目标',
+              _s('今日目标', 'Daily goal'),
               style: TextStyle(fontSize: 11, color: palette.textTertiary),
             ),
             const Spacer(),
@@ -1086,7 +1120,7 @@ class _Last7Bars extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          '近 7 天',
+          _s('近 7 天', 'Last 7 days'),
           style: TextStyle(fontSize: 11, color: palette.textTertiary),
         ),
         const SizedBox(height: 6),

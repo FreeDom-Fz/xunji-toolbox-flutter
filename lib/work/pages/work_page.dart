@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 import '../../ledger/data/ledger_store.dart';
 import '../../ledger/models/ledger_models.dart';
 import '../../theme/app_theme.dart';
@@ -12,6 +14,11 @@ import '../../widgets/simple_sheet.dart';
 import '../data/work_store.dart';
 import '../engine/work_engine.dart';
 import '../models/work_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 界面文案：英文态给英文，中文态给原串
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 工时与工资：按月记班次、算工时与工资，可一键记成一笔收入
 class WorkPage extends StatefulWidget {
@@ -79,12 +86,14 @@ class _WorkPageState extends State<WorkPage> {
     if (!ledger.loaded) await ledger.load();
     if (!mounted) return;
     if (_alreadyRecorded) {
-      _toast('${WorkEngine.monthLabel(_month)}的工资已经记过账了');
+      _toast(_en
+          ? 'Pay for ${WorkEngine.monthLabel(_month)} is already in the ledger'
+          : '${WorkEngine.monthLabel(_month)}的工资已经记过账了');
       return;
     }
     final List<LedgerAccount> accounts = ledger.accounts;
     if (accounts.isEmpty) {
-      _toast('账本里还没有账户，先去记账里加一个');
+      _toast(_s('账本里还没有账户，先去记账里加一个', 'No accounts in the ledger yet; add one in Ledger first'));
       return;
     }
 
@@ -108,19 +117,22 @@ class _WorkPageState extends State<WorkPage> {
         builder: (BuildContext ctx, void Function(void Function()) setLocal) {
           final AppPalette palette = paletteOf(ctx);
           return AlertDialog(
-            title: const Text('记到账本'),
+            title: Text(_s('记到账本', 'Add to Ledger')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    '把这月工资 ${L.money(summary.payCents)} 记成一笔收入，'
-                    '分类「工资」，之后在记账里能和别的收入一起统计。',
+                    _en
+                        ? 'Record ${L.money(summary.payCents)} for this month as one income entry, '
+                              'category Salary, so it counts with other income in the ledger.'
+                        : '把这月工资 ${L.money(summary.payCents)} 记成一笔收入，'
+                              '分类「工资」，之后在记账里能和别的收入一起统计。',
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    '记到哪个账户',
+                    _s('记到哪个账户', 'Account'),
                     style: TextStyle(fontSize: 12, color: palette.textTertiary),
                   ),
                   const SizedBox(height: 6),
@@ -131,7 +143,7 @@ class _WorkPageState extends State<WorkPage> {
                         .map(
                           (LedgerAccount a) => ModuleChip(
                             key: ValueKey<String>('work_ledger_acc_${a.id}'),
-                            label: a.name,
+                            label: trText(a.name),
                             selected: a.id == accountId,
                             onTap: () => setLocal(() => accountId = a.id),
                           ),
@@ -140,7 +152,7 @@ class _WorkPageState extends State<WorkPage> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    '记在哪一天',
+                    _s('记在哪一天', 'Date'),
                     style: TextStyle(fontSize: 12, color: palette.textTertiary),
                   ),
                   const SizedBox(height: 6),
@@ -150,13 +162,15 @@ class _WorkPageState extends State<WorkPage> {
                     children: <Widget>[
                       ModuleChip(
                         key: const ValueKey<String>('work_ledger_date_payday'),
-                        label: '发薪日 $payDay 号',
+                        label: _en ? 'Payday · $payDay' : '发薪日 $payDay 号',
                         selected: _sameDay(date, paydayDate),
                         onTap: () => setLocal(() => date = paydayDate),
                       ),
                       ModuleChip(
                         key: const ValueKey<String>('work_ledger_date_today'),
-                        label: '今天 ${today.month} 月 ${today.day} 日',
+                        label: _en
+                            ? 'Today · ${WorkEngine.dayLabel(today)}'
+                            : '今天 ${today.month} 月 ${today.day} 日',
                         selected: _sameDay(date, today),
                         onTap: () => setLocal(() => date = today),
                       ),
@@ -168,11 +182,11 @@ class _WorkPageState extends State<WorkPage> {
             actions: <Widget>[
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('取消'),
+                child: Text(_s('取消', 'Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('记一笔'),
+                child: Text(_s('记一笔', 'Add entry')),
               ),
             ],
           );
@@ -187,16 +201,21 @@ class _WorkPageState extends State<WorkPage> {
       accountId: accountId,
       categoryId: 'cat_salary',
       time: DateTime(date.year, date.month, date.day),
-      note:
-          '${WorkEngine.monthLabel(_month)}工时工资 · ${summary.shiftCount} 个班 · '
-          '${WorkEngine.durationText(summary.workMinutes)}',
+      note: _en
+          ? '${WorkEngine.monthLabel(_month)} pay · ${summary.shiftCount} shifts · '
+                '${WorkEngine.durationText(summary.workMinutes)}'
+          : '${WorkEngine.monthLabel(_month)}工时工资 · ${summary.shiftCount} 个班 · '
+                '${WorkEngine.durationText(summary.workMinutes)}',
       tags: <String>['工时工资', _monthTag],
     );
     if (mounted) {
       // 账本不是本页监听的 store，写完主动重建一次，按钮才会变「已记到账本」
       setState(() {});
       _toast(
-        '已记到账本：${WorkEngine.monthLabel(_month)} ${L.money(summary.payCents)}',
+        _en
+            ? 'Added to the ledger: ${WorkEngine.monthLabel(_month)} '
+                  '${L.money(summary.payCents)}'
+            : '已记到账本：${WorkEngine.monthLabel(_month)} ${L.money(summary.payCents)}',
       );
     }
   }
@@ -226,10 +245,12 @@ class _WorkPageState extends State<WorkPage> {
         overtimeHourlyCents: saved.overtimeHourlyCents,
         note: saved.note,
       );
-      _toast('已记下 ${saved.day.month} 月 ${saved.day.day} 日这个班');
+      _toast(_en
+          ? 'Shift logged for ${WorkEngine.dayLabel(saved.day)}'
+          : '已记下 ${saved.day.month} 月 ${saved.day.day} 日这个班');
     } else {
       await _store.updateShift(saved);
-      _toast('已更新这个班');
+      _toast(_s('已更新这个班', 'Shift updated'));
     }
     if (mounted) setState(() => _month = WorkEngine.monthOnly(saved.day));
   }
@@ -256,12 +277,12 @@ class _WorkPageState extends State<WorkPage> {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '工时与工资',
+              title: _s('工时与工资', 'Timesheet'),
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('work_settings'),
                   onPressed: _openSettings,
-                  tooltip: '设置',
+                  tooltip: _s('设置', 'Settings'),
                   icon: Icon(
                     Icons.tune_rounded,
                     size: 20,
@@ -276,7 +297,7 @@ class _WorkPageState extends State<WorkPage> {
                 IconButton(
                   key: const ValueKey<String>('work_add'),
                   onPressed: () => _openShiftEditor(),
-                  tooltip: '记一个班',
+                  tooltip: _s('记一个班', 'Log a shift'),
                   icon: Icon(
                     Icons.add_rounded,
                     size: 24,
@@ -323,11 +344,11 @@ class _WorkPageState extends State<WorkPage> {
                       if (groups.isEmpty)
                         ModuleEmpty(
                           icon: Icons.work_outline_rounded,
-                          title: '这个月还没记班次',
-                          hint: '记一个班，时薪和加班会按工时算出',
+                          title: _s('这个月还没记班次', 'No shifts this month'),
+                          hint: _s('记一个班，时薪和加班会按工时算出', 'Log a shift and the pay follows the hours'),
                           action: ModuleActionButton(
                             key: const ValueKey<String>('work_empty_add_shift'),
-                            label: '记一个班',
+                            label: _s('记一个班', 'Log a shift'),
                             onTap: () => _openShiftEditor(),
                           ),
                         )
@@ -342,7 +363,10 @@ class _WorkPageState extends State<WorkPage> {
                         Padding(
                           padding: const EdgeInsets.only(top: 10),
                           child: Text(
-                            '共 ${groups.length} 天 · ${summary.shiftCount} 个班',
+                            _en
+                                ? '${groups.length} day${groups.length == 1 ? '' : 's'} · '
+                                      '${summary.shiftCount} shift${summary.shiftCount == 1 ? '' : 's'}'
+                                : '共 ${groups.length} 天 · ${summary.shiftCount} 个班',
                             style: TextStyle(
                               fontSize: 11,
                               color: palette.textTertiary,
@@ -382,7 +406,7 @@ class _MonthBar extends StatelessWidget {
         IconButton(
           key: const ValueKey<String>('work_prev'),
           onPressed: onPrev,
-          tooltip: '上一月',
+          tooltip: _s('上一月', 'Previous month'),
           icon: Icon(Icons.chevron_left, color: palette.textSecondary),
           constraints: const BoxConstraints.tightFor(width: 36, height: 36),
           padding: EdgeInsets.zero,
@@ -402,7 +426,7 @@ class _MonthBar extends StatelessWidget {
         IconButton(
           key: const ValueKey<String>('work_next'),
           onPressed: onNext,
-          tooltip: '下一月',
+          tooltip: _s('下一月', 'Next month'),
           icon: Icon(Icons.chevron_right, color: palette.textSecondary),
           constraints: const BoxConstraints.tightFor(width: 36, height: 36),
           padding: EdgeInsets.zero,
@@ -431,7 +455,7 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '本月工资',
+            _s('本月工资', 'Pay this month'),
             style: TextStyle(fontSize: 12, color: palette.textSecondary),
           ),
           const SizedBox(height: 4),
@@ -449,13 +473,13 @@ class _SummaryCard extends StatelessWidget {
           Row(
             children: <Widget>[
               _Stat(
-                label: '工时',
+                label: _s('工时', 'Hours'),
                 value: WorkEngine.durationText(summary.workMinutes),
               ),
               _Stat(
-                label: '加班',
+                label: _s('加班', 'Overtime'),
                 value: summary.overtimeMinutes == 0
-                    ? '无'
+                    ? _s('无', 'None')
                     : WorkEngine.durationText(summary.overtimeMinutes),
               ),
             ],
@@ -471,7 +495,7 @@ class _SummaryCard extends StatelessWidget {
                   minimumSize: const Size(0, 32),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text(recorded ? '已记到账本' : '记到账本'),
+                child: Text(recorded ? _s('已记到账本', 'Recorded in Ledger') : _s('记到账本', 'Add to Ledger')),
               ),
             ),
         ],
@@ -533,7 +557,9 @@ class _DayGroupTile extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 Text(
-                  '${group.day.month} 月 ${group.day.day} 日 ${group.weekdayLabel}',
+                  _en
+                      ? '${WorkEngine.dayLabel(group.day)} · ${group.weekdayLabel}'
+                      : '${group.day.month} 月 ${group.day.day} 日 ${group.weekdayLabel}',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
@@ -708,7 +734,7 @@ class _ShiftSheetState extends State<_ShiftSheet> {
       initialDate: _day,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
-      helpText: '这个班是哪一天',
+      helpText: _s('这个班是哪一天', 'Which day is this shift'),
     );
     if (picked != null) {
       setState(() => _day = DateTime(picked.year, picked.month, picked.day));
@@ -722,31 +748,31 @@ class _ShiftSheetState extends State<_ShiftSheet> {
         normalHours < 0 ||
         overtimeHours == null ||
         overtimeHours < 0) {
-      setState(() => _error = '正常工时和加班工时都填 0 以上的小时数');
+      setState(() => _error = _s('正常工时和加班工时都填 0 以上的小时数', 'Enter hours as numbers of 0 or more for both regular and overtime'));
       return;
     }
     if (normalHours + overtimeHours <= 0) {
-      setState(() => _error = '正常工时和加班工时不能都是 0');
+      setState(() => _error = _s('正常工时和加班工时不能都是 0', 'Regular and overtime hours cannot both be 0'));
       return;
     }
     if (normalHours + overtimeHours > 24) {
-      setState(() => _error = '一天总工时超过 24 小时，检查一下');
+      setState(() => _error = _s('一天总工时超过 24 小时，检查一下', 'Total hours exceed 24 in a day; check the numbers'));
       return;
     }
     final double? normalYuan = double.tryParse(_normalRate.text.trim());
     final double? overtimeYuan = double.tryParse(_overtimeRate.text.trim());
     if (normalYuan == null || normalYuan <= 0 || normalYuan > 5000) {
-      setState(() => _error = '正常时薪填 0–5000 之间的数');
+      setState(() => _error = _s('正常时薪填 0–5000 之间的数', 'Regular hourly rate must be between 0 and 5000'));
       return;
     }
     if (overtimeYuan == null || overtimeYuan < 0 || overtimeYuan > 5000) {
-      setState(() => _error = '加班时薪填 0–5000 之间的数');
+      setState(() => _error = _s('加班时薪填 0–5000 之间的数', 'Overtime hourly rate must be between 0 and 5000'));
       return;
     }
     final int normalMinutes = (normalHours * 60).round();
     final int overtimeMinutes = (overtimeHours * 60).round();
     if (overtimeMinutes > 0 && overtimeYuan <= 0) {
-      setState(() => _error = '填了加班工时，加班时薪要大于 0');
+      setState(() => _error = _s('填了加班工时，加班时薪要大于 0', 'Overtime hours need an overtime rate above 0'));
       return;
     }
     final WorkShift draft = WorkShift(
@@ -767,16 +793,16 @@ class _ShiftSheetState extends State<_ShiftSheet> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('删掉这个班'),
-        content: const Text('删掉之后这天的工资与工时都会重新算，且不能撤销。'),
+        title: Text(_s('删掉这个班', 'Delete this shift')),
+        content: Text(_s('删掉之后这天的工资与工时都会重新算，且不能撤销。', 'Pay and hours for this day will be recalculated; this cannot be undone.')),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
@@ -831,7 +857,9 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        widget.initial == null ? '记一个班' : '改这个班',
+                        widget.initial == null
+                            ? _s('记一个班', 'Log a shift')
+                            : _s('改这个班', 'Edit this shift'),
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -853,8 +881,10 @@ class _ShiftSheetState extends State<_ShiftSheet> {
               SheetGap(),
               SheetRow(
                 key: const ValueKey<String>('work_date'),
-                title: '日期',
-                subtitle: '${_day.year} 年 ${_day.month} 月 ${_day.day} 日',
+                title: _s('日期', 'Date'),
+                subtitle: _en
+                    ? '${WorkEngine.dayLabel(_day)}, ${_day.year}'
+                    : '${_day.year} 年 ${_day.month} 月 ${_day.day} 日',
                 onTap: _pickDate,
               ),
               const SizedBox(height: 6),
@@ -873,10 +903,10 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                         ],
                         onChanged: (_) => setState(() => _error = null),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          labelText: '正常工时',
-                          suffixText: '小时',
+                          labelText: _s('正常工时', 'Regular hours'),
+                          suffixText: _s('小时', 'h'),
                         ),
                       ),
                     ),
@@ -892,10 +922,10 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                         ],
                         onChanged: (_) => setState(() => _error = null),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          labelText: '加班工时',
-                          suffixText: '小时',
+                          labelText: _s('加班工时', 'Overtime hours'),
+                          suffixText: _s('小时', 'h'),
                         ),
                       ),
                     ),
@@ -918,10 +948,10 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                         ],
                         onChanged: (_) => setState(() => _error = null),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          labelText: '正常时薪',
-                          suffixText: '元',
+                          labelText: _s('正常时薪', 'Regular rate'),
+                          suffixText: _s('元', 'CNY'),
                         ),
                       ),
                     ),
@@ -937,10 +967,10 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                           FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                         ],
                         onChanged: (_) => setState(() => _error = null),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
-                          labelText: '加班时薪',
-                          suffixText: '元',
+                          labelText: _s('加班时薪', 'Overtime rate'),
+                          suffixText: _s('元', 'CNY'),
                         ),
                       ),
                     ),
@@ -953,9 +983,9 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                 child: TextField(
                   key: const ValueKey<String>('work_note'),
                   controller: _note,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    hintText: '备注',
+                    hintText: _s('备注', 'Note'),
                   ),
                 ),
               ),
@@ -981,18 +1011,18 @@ class _ShiftSheetState extends State<_ShiftSheet> {
                         style: TextButton.styleFrom(
                           foregroundColor: palette.danger,
                         ),
-                        child: const Text('删除'),
+                        child: Text(_s('删除', 'Delete')),
                       ),
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('取消'),
+                      child: Text(_s('取消', 'Cancel')),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       key: const ValueKey<String>('work_save'),
                       onPressed: _save,
-                      child: const Text('保存'),
+                      child: Text(_s('保存', 'Save')),
                     ),
                   ],
                 ),
@@ -1050,11 +1080,11 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     final double? normal = double.tryParse(_normal.text.trim());
     final double? overtime = double.tryParse(_overtime.text.trim());
     if (normal == null || normal <= 0 || normal > 5000) {
-      setState(() => _error = '默认正常时薪填 0–5000 之间的数');
+      setState(() => _error = _s('默认正常时薪填 0–5000 之间的数', 'Default hourly rate must be between 0 and 5000'));
       return;
     }
     if (overtime == null || overtime < 0 || overtime > 5000) {
-      setState(() => _error = '默认加班时薪填 0–5000 之间的数');
+      setState(() => _error = _s('默认加班时薪填 0–5000 之间的数', 'Default overtime rate must be between 0 and 5000'));
       return;
     }
     await WorkStore.instance.updateSettings(
@@ -1094,7 +1124,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    '工时设置',
+                    _s('工时设置', 'Timesheet settings'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
@@ -1103,7 +1133,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                   ),
                 ),
               ),
-              const SheetSection('默认正常时薪'),
+              SheetSection(_s('默认正常时薪', 'Default hourly rate')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: TextField(
@@ -1116,13 +1146,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
                   onChanged: (_) => setState(() => _error = null),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    suffixText: '元/小时',
+                    suffixText: _s('元/小时', 'CNY/h'),
                   ),
                 ),
               ),
-              const SheetSection('默认加班时薪'),
+              SheetSection(_s('默认加班时薪', 'Default overtime rate')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: TextField(
@@ -1135,13 +1165,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
                   onChanged: (_) => setState(() => _error = null),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     isDense: true,
-                    suffixText: '元/小时',
+                    suffixText: _s('元/小时', 'CNY/h'),
                   ),
                 ),
               ),
-              const SheetSection('发薪日'),
+              SheetSection(_s('发薪日', 'Payday')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(
@@ -1151,7 +1181,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     for (final int d in <int>[1, 5, 10, 15, 20, 25, 30])
                       ModuleChip(
                         key: ValueKey<String>('work_set_payday_$d'),
-                        label: '$d 号',
+                        label: _en ? 'Day $d' : '$d 号',
                         selected: _payDay == d,
                         onTap: () => setState(() => _payDay = d),
                       ),
@@ -1176,13 +1206,13 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     const Spacer(),
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('取消'),
+                      child: Text(_s('取消', 'Cancel')),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
                       key: const ValueKey<String>('work_set_save'),
                       onPressed: _save,
-                      child: const Text('保存'),
+                      child: Text(_s('保存', 'Save')),
                     ),
                   ],
                 ),

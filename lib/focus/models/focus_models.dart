@@ -1,3 +1,5 @@
+import '../../i18n/app_language.dart';
+
 /// 学习专注模块的领域模型
 ///
 /// 一次专注 = 一条记录（开始时刻 + 分钟数 + 科目）。正在跑的「这一轮」由
@@ -6,17 +8,18 @@
 enum FocusSubject { code, math, english, major, other }
 
 String focusSubjectLabel(FocusSubject s) {
+  final bool en = LanguageStore.instance.isEnglish;
   switch (s) {
     case FocusSubject.code:
-      return '编程';
+      return en ? 'Code' : '编程';
     case FocusSubject.math:
-      return '数学';
+      return en ? 'Math' : '数学';
     case FocusSubject.english:
-      return '英语';
+      return en ? 'English' : '英语';
     case FocusSubject.major:
-      return '专业课';
+      return en ? 'Major' : '专业课';
     case FocusSubject.other:
-      return '其他';
+      return en ? 'Other' : '其他';
   }
 }
 

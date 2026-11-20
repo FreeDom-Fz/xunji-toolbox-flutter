@@ -1,3 +1,5 @@
+import '../../i18n/app_language.dart';
+
 /// 工时与工资模块的领域模型
 ///
 /// 金额一律「分」的 int、时长一律「分钟」的 int，和记账模块同一口径。
@@ -50,8 +52,11 @@ class WorkShift {
   }
 
   String get kindLabel {
-    if (hasNormal && hasOvertime) return '正常 + 加班';
-    return hasOvertime ? '加班' : '正常';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (hasNormal && hasOvertime) return en ? 'Regular + Overtime' : '正常 + 加班';
+    return hasOvertime
+        ? (en ? 'Overtime' : '加班')
+        : (en ? 'Regular' : '正常');
   }
 
   WorkShift copyWith({
