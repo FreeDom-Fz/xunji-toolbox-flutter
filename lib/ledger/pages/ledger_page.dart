@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../data/ledger_breakdown.dart';
@@ -207,17 +209,18 @@ class LedgerPageState extends State<LedgerPage> {
   }
 
   String get _rangeLabel {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (_range) {
       case _Range.month:
         return L.monthLabel(_month);
       case _Range.threeMonths:
-        return '近 3 个月';
+        return en ? 'Last 3 months' : '近 3 个月';
       case _Range.year:
-        return '${_month.year} 年';
+        return en ? '${_month.year}' : '${_month.year} 年';
       case _Range.span:
         return _spanLabelOf(_spanFrom, _spanTo);
       case _Range.all:
-        return '全部账单';
+        return en ? 'All entries' : '全部账单';
     }
   }
 
@@ -231,11 +234,18 @@ class LedgerPageState extends State<LedgerPage> {
 
   /// 区间文案：单月直接写月份，同年写「3 月 – 9 月」，跨年带两个年份
   String _spanLabelOf(DateTime? f, DateTime? t) {
-    if (f == null || t == null) return '自定义区间';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (f == null || t == null) return en ? 'Custom range' : '自定义区间';
     final DateTime last = t.subtract(const Duration(milliseconds: 1));
     if (f.year == last.year && f.month == last.month) return L.monthLabel(f);
-    if (f.year == last.year) return '${f.year} 年 ${f.month} 月 – ${last.month} 月';
-    return '${f.year} 年 ${f.month} 月 – ${last.year} 年 ${last.month} 月';
+    if (f.year == last.year) {
+      return en
+          ? '${L.monthShort(f)} – ${L.monthShort(last)}'
+          : '${f.year} 年 ${f.month} 月 – ${last.month} 月';
+    }
+    return en
+        ? '${L.monthShort(f)} ${f.year} – ${L.monthShort(last)} ${last.year}'
+        : '${f.year} 年 ${f.month} 月 – ${last.year} 年 ${last.month} 月';
   }
 
   @override
@@ -265,7 +275,12 @@ class LedgerPageState extends State<LedgerPage> {
   /// 「该备份了」的提示条：超过 30 天没导出过就出现，可以直接在这里导一份
   Widget _buildBackupHint(AppPalette palette) {
     final int? days = _store.daysSinceBackup;
-    final String when = days == null ? '还没导出过备份' : (days == 0 ? '今天备份过，但账目又有变化' : '上次备份是 $days 天前');
+    final bool en = LanguageStore.instance.isEnglish;
+    final String when = days == null
+        ? (en ? 'No backup yet' : '还没导出过备份')
+        : (days == 0
+            ? (en ? 'Backed up today, but entries changed' : '今天备份过，但账目又有变化')
+            : (en ? 'Last backup $days days ago' : '上次备份是 $days 天前'));
     return Container(
       key: const ValueKey<String>('ledger_backup_hint'),
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -280,7 +295,9 @@ class LedgerPageState extends State<LedgerPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '$when · 账目只存在本机，建议导一份 JSON 备份',
+              en
+                  ? '$when · Entries live on this device only. Export a JSON backup.'
+                  : '$when · 账目只存在本机，建议导一份 JSON 备份',
               style: TextStyle(fontSize: 11.5, color: palette.textSecondary, height: 1.35),
             ),
           ),
@@ -292,7 +309,7 @@ class LedgerPageState extends State<LedgerPage> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             onPressed: _backupNow,
-            child: Text('备份', style: TextStyle(fontSize: 12, color: palette.brandBlue)),
+            child: Text(tr(context, '备份'), style: TextStyle(fontSize: 12, color: palette.brandBlue)),
           ),
           IconButton(
             key: const ValueKey<String>('ledger_backup_later'),
@@ -310,12 +327,12 @@ class LedgerPageState extends State<LedgerPage> {
     final String? path = await LedgerExport.shareBackup(_store.backupJson());
     if (!mounted) return;
     if (path == null) {
-      _toast('备份失败，看看系统分享面板是否被拦');
+      _toast(tr(context, '备份失败，看看系统分享面板是否被拦'));
       return;
     }
     await _store.markBackedUp();
     if (!mounted) return;
-    _toast('备份文件已生成，选个应用保存或发送');
+    _toast(tr(context, '备份文件已生成，选个应用保存或发送'));
   }
 
   PreferredSizeWidget _buildNormalAppBar(AppPalette palette) {
@@ -348,7 +365,7 @@ class LedgerPageState extends State<LedgerPage> {
       actions: [
         IconButton(
           key: const ValueKey<String>('ledger_stats'),
-          tooltip: '统计',
+          tooltip: tr(context, '统计'),
           icon: const Icon(Icons.pie_chart_outline_rounded, size: 21),
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -362,7 +379,7 @@ class LedgerPageState extends State<LedgerPage> {
         ),
         IconButton(
           key: const ValueKey<String>('ledger_settings'),
-          tooltip: '设置',
+          tooltip: tr(context, '设置'),
           icon: const Icon(Icons.tune_rounded, size: 21),
           onPressed: () =>
               Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LedgerSettingsPage())),
@@ -383,29 +400,34 @@ class LedgerPageState extends State<LedgerPage> {
           _selected.clear();
         }),
       ),
-      title: Text('已选 ${_selected.length} 项', style: TextStyle(fontSize: 16, color: palette.textPrimary)),
+      title: Text(
+        LanguageStore.instance.isEnglish
+            ? '${_selected.length} selected'
+            : '已选 ${_selected.length} 项',
+        style: TextStyle(fontSize: 16, color: palette.textPrimary),
+      ),
       actions: [
         IconButton(
           key: const ValueKey<String>('ledger_batch_cat'),
-          tooltip: '改分类',
+          tooltip: tr(context, '改分类'),
           icon: const Icon(Icons.category_outlined, size: 20),
           onPressed: _selected.isEmpty ? null : _batchCategory,
         ),
         IconButton(
           key: const ValueKey<String>('ledger_batch_date'),
-          tooltip: '改日期',
+          tooltip: tr(context, '改日期'),
           icon: const Icon(Icons.event_outlined, size: 20),
           onPressed: _selected.isEmpty ? null : _batchDate,
         ),
         IconButton(
           key: const ValueKey<String>('ledger_batch_acc'),
-          tooltip: '改账户',
+          tooltip: tr(context, '改账户'),
           icon: const Icon(Icons.account_balance_wallet_outlined, size: 20),
           onPressed: _selected.isEmpty ? null : _batchAccount,
         ),
         IconButton(
           key: const ValueKey<String>('ledger_batch_delete'),
-          tooltip: '删除',
+          tooltip: tr(context, '删除'),
           icon: Icon(Icons.delete_outline_rounded, size: 20, color: palette.danger),
           onPressed: _selected.isEmpty ? null : _batchDelete,
         ),
@@ -450,7 +472,7 @@ class LedgerPageState extends State<LedgerPage> {
                       ),
                       const SizedBox(width: 5),
                       Text(
-                        b.name,
+                        tr(context, b.name),
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: b.id == _store.activeBookId ? FontWeight.w700 : FontWeight.w500,
@@ -476,7 +498,7 @@ class LedgerPageState extends State<LedgerPage> {
                 children: [
                   Icon(Icons.add_rounded, size: 14, color: palette.textTertiary),
                   const SizedBox(width: 3),
-                  Text('新建', style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
+                  Text(tr(context, '新建'), style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
                 ],
               ),
             ),
@@ -504,16 +526,16 @@ class LedgerPageState extends State<LedgerPage> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('新建账本'),
+        title: Text(tr(ctx, '新建账本')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '如「店里」「装修」「旅行」'),
+          decoration: InputDecoration(hintText: tr(ctx, '如「店里」「装修」「旅行」')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('新建')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '新建'))),
         ],
       ),
     );
@@ -528,7 +550,9 @@ class LedgerPageState extends State<LedgerPage> {
       _selecting = false;
       _selected.clear();
     });
-    _toast('已新建账本「${book.name}」，流水和账户都从这里开始记');
+    _toast(LanguageStore.instance.isEnglish
+        ? 'Book "${book.name}" created. Entries and accounts start here.'
+        : '已新建账本「${book.name}」，流水和账户都从这里开始记');
   }
 
   Future<void> _renameBook(LedgerBook book) async {
@@ -536,16 +560,16 @@ class LedgerPageState extends State<LedgerPage> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('改账本名'),
+        title: Text(tr(ctx, '改账本名')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '账本名称'),
+          decoration: InputDecoration(hintText: tr(ctx, '账本名称')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('保存')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '保存'))),
         ],
       ),
     );
@@ -553,7 +577,9 @@ class LedgerPageState extends State<LedgerPage> {
     await _store.renameBook(book.id, name);
     if (!mounted) return;
     setState(() {});
-    _toast('账本名已改为「${_store.bookNameOf(book.id)}」');
+    _toast(LanguageStore.instance.isEnglish
+        ? 'Book renamed to "${_store.bookNameOf(book.id)}"'
+        : '账本名已改为「${_store.bookNameOf(book.id)}」');
   }
 
   Widget _buildOverview(AppPalette palette, List<LedgerEntry> visible) {
@@ -597,7 +623,7 @@ class LedgerPageState extends State<LedgerPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('支出', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                    Text(tr(context, '支出'), style: TextStyle(fontSize: 11, color: palette.textTertiary)),
                     const SizedBox(height: 2),
                     Text(
                       L.money(expense),
@@ -615,10 +641,17 @@ class LedgerPageState extends State<LedgerPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text('收入 ${L.money(income)}', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                  Text(
+                    LanguageStore.instance.isEnglish
+                        ? 'In ${L.money(income)}'
+                        : '收入 ${L.money(income)}',
+                    style: TextStyle(fontSize: 12, color: palette.textSecondary),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    '结余 ${L.money(net)}',
+                    LanguageStore.instance.isEnglish
+                        ? 'Net ${L.money(net)}'
+                        : '结余 ${L.money(net)}',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -642,17 +675,26 @@ class LedgerPageState extends State<LedgerPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              over
-                  ? '本月已超预算 ${L.money(bSplit.consumptionCents - budget)}（预算 ${L.money(budget)}）'
-                  : '本月预算 ${L.money(budget)}，还剩 ${L.money(budget - bSplit.consumptionCents)}',
+              LanguageStore.instance.isEnglish
+                  ? (over
+                      ? 'Over budget by ${L.money(bSplit.consumptionCents - budget)} (budget ${L.money(budget)})'
+                      : 'Budget ${L.money(budget)}, ${L.money(budget - bSplit.consumptionCents)} left')
+                  : (over
+                      ? '本月已超预算 ${L.money(bSplit.consumptionCents - budget)}（预算 ${L.money(budget)}）'
+                      : '本月预算 ${L.money(budget)}，还剩 ${L.money(budget - bSplit.consumptionCents)}'),
               style: TextStyle(fontSize: 11.5, color: over ? palette.danger : palette.textSecondary),
             ),
             const SizedBox(height: 2),
-            Text('预算只算消费，不含人情往来与退款原单', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+            Text(
+              LanguageStore.instance.isEnglish
+                  ? 'Budget counts spending only, not gifts or refunded originals.'
+                  : '预算只算消费，不含人情往来与退款原单',
+              style: TextStyle(fontSize: 10.5, color: palette.textTertiary),
+            ),
           ],
           if (visible.isEmpty && _filterActive) ...[
             const SizedBox(height: 8),
-            Text('当前筛选没有账单', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+            Text(tr(context, '当前筛选没有账单'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
           ],
         ],
       ),
@@ -680,7 +722,7 @@ class LedgerPageState extends State<LedgerPage> {
                 Icon(ledgerIcon(a.iconKey), size: 14, color: palette.textSecondary),
                 const SizedBox(width: 5),
                 Text(
-                  '${a.name} ${balance < 0 ? '-' : ''}${L.plain(balance)}',
+                  '${tr(context, a.name)} ${balance < 0 ? '-' : ''}${L.plain(balance)}',
                   style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
                 ),
               ],
@@ -728,18 +770,18 @@ class LedgerPageState extends State<LedgerPage> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Row(
         children: [
-          btn('记支出', Icons.remove_circle_outline_rounded, EntryType.expense, 'ledger_add_expense'),
+          btn(tr(context, '记支出'), Icons.remove_circle_outline_rounded, EntryType.expense, 'ledger_add_expense'),
           const SizedBox(width: 8),
-          btn('记收入', Icons.add_circle_outline_rounded, EntryType.income, 'ledger_add_income'),
+          btn(tr(context, '记收入'), Icons.add_circle_outline_rounded, EntryType.income, 'ledger_add_income'),
           const SizedBox(width: 8),
-          btn('转账', Icons.swap_horiz_rounded, EntryType.transfer, 'ledger_add_transfer'),
+          btn(tr(context, '转账'), Icons.swap_horiz_rounded, EntryType.transfer, 'ledger_add_transfer'),
         ],
       ),
     );
   }
 
   Widget _buildFilterBar(AppPalette palette) {
-    String summary = _filterActive ? _filterSummary() : '筛选 · 搜索';
+    String summary = _filterActive ? _filterSummary() : tr(context, '筛选 · 搜索');
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
       child: Row(
@@ -795,12 +837,17 @@ class LedgerPageState extends State<LedgerPage> {
   }
 
   String _filterSummary() {
+    final bool en = LanguageStore.instance.isEnglish;
     final List<String> parts = <String>[];
     parts.add(_rangeLabel);
     if (_type != null) parts.add(entryTypeLabel(_type!));
-    if (_categoryId.isNotEmpty) parts.add(_store.categoryById(_categoryId)?.name ?? '分类');
-    if (_accountId.isNotEmpty) parts.add(_store.accountById(_accountId)?.name ?? '账户');
-    if (_merchant.isNotEmpty) parts.add('商户“$_merchant”');
+    if (_categoryId.isNotEmpty) {
+      parts.add(tr(context, _store.categoryById(_categoryId)?.name ?? '分类'));
+    }
+    if (_accountId.isNotEmpty) {
+      parts.add(tr(context, _store.accountById(_accountId)?.name ?? '账户'));
+    }
+    if (_merchant.isNotEmpty) parts.add(en ? 'Merchant "$_merchant"' : '商户“$_merchant”');
     if (_keyword.isNotEmpty) parts.add('“$_keyword”');
     return parts.join(' · ');
   }
@@ -812,7 +859,10 @@ class LedgerPageState extends State<LedgerPage> {
         children: [
           Icon(Icons.receipt_long_rounded, size: 46, color: palette.textTertiary),
           const SizedBox(height: 10),
-          Text(_filterActive ? '这个条件下没有账单' : '还没有账单', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+          Text(
+            _filterActive ? tr(context, '这个条件下没有账单') : tr(context, '还没有账单'),
+            style: TextStyle(fontSize: 13, color: palette.textTertiary),
+          ),
         ],
       ),
     );
@@ -859,7 +909,12 @@ class LedgerPageState extends State<LedgerPage> {
                   ),
                   const Spacer(),
                   Text(
-                    '${dayExpense > 0 ? '支出 ${L.plain(dayExpense)}' : ''}${dayExpense > 0 && dayIncome > 0 ? '  ' : ''}${dayIncome > 0 ? '收入 ${L.plain(dayIncome)}' : ''}',
+                    LanguageStore.instance.isEnglish
+                        ? <String>[
+                            if (dayExpense > 0) 'Out ${L.plain(dayExpense)}',
+                            if (dayIncome > 0) 'In ${L.plain(dayIncome)}',
+                          ].join('  ')
+                        : '${dayExpense > 0 ? '支出 ${L.plain(dayExpense)}' : ''}${dayExpense > 0 && dayIncome > 0 ? '  ' : ''}${dayIncome > 0 ? '收入 ${L.plain(dayIncome)}' : ''}',
                     style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                   ),
                 ],
@@ -889,10 +944,10 @@ class LedgerPageState extends State<LedgerPage> {
     final IconData icon = e.type == EntryType.transfer ? Icons.swap_horiz_rounded : ledgerIcon(cat?.iconKey ?? 'more');
     final Color color = e.type == EntryType.transfer ? const Color(kTransferColor) : Color(cat?.color ?? kExpenseColor);
     final String title = e.type == EntryType.transfer
-        ? '${acc?.name ?? '账户'} → ${_store.accountById(e.toAccountId)?.name ?? '账户'}'
-        : (cat?.name ?? '未分类');
+        ? '${tr(context, acc?.name ?? '账户')} → ${tr(context, _store.accountById(e.toAccountId)?.name ?? '账户')}'
+        : tr(context, cat?.name ?? '未分类');
     final String subtitle = <String>[
-      if (acc != null && e.type != EntryType.transfer) acc.name,
+      if (acc != null && e.type != EntryType.transfer) tr(context, acc.name),
       if (e.note.isNotEmpty) e.note,
       // 已退款的支出用右侧角标表示，副标题里不再重复一次
       ...e.tags.where((String t) => !(e.refunded && t == '已退款')),
@@ -977,7 +1032,7 @@ class LedgerPageState extends State<LedgerPage> {
                           color: palette.danger.withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: Text('已退款', style: TextStyle(fontSize: 9.5, color: palette.danger)),
+                        child: Text(tr(context, '已退款'), style: TextStyle(fontSize: 9.5, color: palette.danger)),
                       ),
                       const SizedBox(width: 4),
                     ],
@@ -1012,8 +1067,8 @@ class LedgerPageState extends State<LedgerPage> {
     final LedgerCategory? cat = _store.categoryById(e.categoryId);
     final LedgerAccount? acc = _store.accountById(e.accountId);
     final String accountText = e.type == EntryType.transfer
-        ? '${acc?.name ?? '账户'} → ${_store.accountById(e.toAccountId)?.name ?? '账户'}'
-        : (acc?.name ?? '账户');
+        ? '${tr(context, acc?.name ?? '账户')} → ${tr(context, _store.accountById(e.toAccountId)?.name ?? '账户')}'
+        : tr(context, acc?.name ?? '账户');
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: palette.sheetBg,
@@ -1028,7 +1083,7 @@ class LedgerPageState extends State<LedgerPage> {
               children: [
                 Expanded(
                   child: Text(
-                    e.type == EntryType.transfer ? '转账' : (cat?.name ?? '未分类'),
+                    e.type == EntryType.transfer ? tr(ctx, '转账') : tr(ctx, cat?.name ?? '未分类'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
                   ),
                 ),
@@ -1037,18 +1092,20 @@ class LedgerPageState extends State<LedgerPage> {
             ),
             const SizedBox(height: 10),
             Text(
-              '时间　${e.time.year}-${e.time.month.toString().padLeft(2, '0')}-${e.time.day.toString().padLeft(2, '0')} ${L.time(e.time)}',
+              LanguageStore.instance.isEnglish
+                  ? 'Time  ${e.time.year}-${e.time.month.toString().padLeft(2, '0')}-${e.time.day.toString().padLeft(2, '0')} ${L.time(e.time)}'
+                  : '时间　${e.time.year}-${e.time.month.toString().padLeft(2, '0')}-${e.time.day.toString().padLeft(2, '0')} ${L.time(e.time)}',
               style: TextStyle(fontSize: 13, color: palette.textSecondary),
             ),
             const SizedBox(height: 6),
-            Text('账户　$accountText', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+            Text(LanguageStore.instance.isEnglish ? 'Account  $accountText' : '账户　$accountText', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
             if (e.note.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('备注　${e.note}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+              Text(LanguageStore.instance.isEnglish ? 'Note  ${e.note}' : '备注　${e.note}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
             ],
             if (e.tags.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('标签　${e.tags.join('、')}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+              Text(LanguageStore.instance.isEnglish ? 'Tags  ${e.tags.join(', ')}' : '标签　${e.tags.join('、')}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
             ],
             const SizedBox(height: 16),
             if (e.type != EntryType.transfer) ...[
@@ -1061,7 +1118,7 @@ class LedgerPageState extends State<LedgerPage> {
                     _changeOneCategory(e);
                   },
                   icon: Icon(Icons.edit_rounded, size: 16, color: palette.brandBlue),
-                  label: const Text('改分类（顺手记住这家商户）'),
+                  label: Text(tr(ctx, '改分类（顺手记住这家商户）')),
                 ),
               ),
               const SizedBox(height: 10),
@@ -1079,7 +1136,7 @@ class LedgerPageState extends State<LedgerPage> {
                           ..add(e.id);
                       });
                     },
-                    child: const Text('批量选择'),
+                    child: Text(tr(ctx, '批量选择')),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1090,7 +1147,7 @@ class LedgerPageState extends State<LedgerPage> {
                       Navigator.of(ctx).pop();
                       await _deleteWithConfirm(<String>{e.id});
                     },
-                    child: const Text('删除'),
+                    child: Text(tr(ctx, '删除')),
                   ),
                 ),
               ],
@@ -1132,7 +1189,7 @@ class LedgerPageState extends State<LedgerPage> {
                     border: Border.all(color: active ? palette.brandBlue : palette.cardStroke),
                   ),
                   child: Text(
-                    label,
+                    tr(ctx, label),
                     style: TextStyle(fontSize: 12.5, color: active ? palette.brandBlue : palette.textSecondary),
                   ),
                 ),
@@ -1146,23 +1203,23 @@ class LedgerPageState extends State<LedgerPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '筛选',
+                      tr(ctx, '筛选'),
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                     ),
                     const SizedBox(height: 12),
-                    Text('时间', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                    Text(tr(ctx, '时间'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                     const SizedBox(height: 6),
                     Wrap(
                       children: [
-                        chip('本月', tmpRange == _Range.month, () => setSheet(() => tmpRange = _Range.month)),
+                        chip(tr(ctx, '本月'), tmpRange == _Range.month, () => setSheet(() => tmpRange = _Range.month)),
                         chip(
-                          '近 3 个月',
+                          tr(ctx, '近 3 个月'),
                           tmpRange == _Range.threeMonths,
                           () => setSheet(() => tmpRange = _Range.threeMonths),
                         ),
-                        chip('今年', tmpRange == _Range.year, () => setSheet(() => tmpRange = _Range.year)),
+                        chip(tr(ctx, '今年'), tmpRange == _Range.year, () => setSheet(() => tmpRange = _Range.year)),
                         chip(
-                          tmpRange == _Range.span ? _spanLabelOf(tmpFrom, tmpTo) : '自定义区间',
+                          tmpRange == _Range.span ? _spanLabelOf(tmpFrom, tmpTo) : tr(ctx, '自定义区间'),
                           tmpRange == _Range.span,
                           () async {
                             final (DateTime, DateTime)? picked = await _askSpan(
@@ -1177,40 +1234,40 @@ class LedgerPageState extends State<LedgerPage> {
                             });
                           },
                         ),
-                        chip('全部', tmpRange == _Range.all, () => setSheet(() => tmpRange = _Range.all)),
+                        chip(tr(ctx, '全部'), tmpRange == _Range.all, () => setSheet(() => tmpRange = _Range.all)),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text('类型', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                    Text(tr(ctx, '类型'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                     const SizedBox(height: 6),
                     Wrap(
                       children: [
-                        chip('全部', tmpType == null, () => setSheet(() => tmpType = null)),
-                        chip('支出', tmpType == EntryType.expense, () => setSheet(() => tmpType = EntryType.expense)),
-                        chip('收入', tmpType == EntryType.income, () => setSheet(() => tmpType = EntryType.income)),
-                        chip('转账', tmpType == EntryType.transfer, () => setSheet(() => tmpType = EntryType.transfer)),
+                        chip(tr(ctx, '全部'), tmpType == null, () => setSheet(() => tmpType = null)),
+                        chip(tr(ctx, '支出'), tmpType == EntryType.expense, () => setSheet(() => tmpType = EntryType.expense)),
+                        chip(tr(ctx, '收入'), tmpType == EntryType.income, () => setSheet(() => tmpType = EntryType.income)),
+                        chip(tr(ctx, '转账'), tmpType == EntryType.transfer, () => setSheet(() => tmpType = EntryType.transfer)),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text('分类', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                    Text(tr(ctx, '分类'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                     const SizedBox(height: 6),
                     Wrap(
                       children: [
-                        chip('不限', tmpCat.isEmpty, () => setSheet(() => tmpCat = '')),
+                        chip(tr(ctx, '不限'), tmpCat.isEmpty, () => setSheet(() => tmpCat = '')),
                         for (final LedgerCategory c in _store.categories.where(
                           (LedgerCategory c) => _store.categoryVisibleIn(_store.activeBookId, c),
                         ))
-                          chip(c.name, tmpCat == c.id, () => setSheet(() => tmpCat = tmpCat == c.id ? '' : c.id)),
+                          chip(tr(ctx, c.name), tmpCat == c.id, () => setSheet(() => tmpCat = tmpCat == c.id ? '' : c.id)),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text('账户', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                    Text(tr(ctx, '账户'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                     const SizedBox(height: 6),
                     Wrap(
                       children: [
-                        chip('不限', tmpAcc.isEmpty, () => setSheet(() => tmpAcc = '')),
+                        chip(tr(ctx, '不限'), tmpAcc.isEmpty, () => setSheet(() => tmpAcc = '')),
                         for (final LedgerAccount a in _store.sortedAccounts)
-                          chip(a.name, tmpAcc == a.id, () => setSheet(() => tmpAcc = tmpAcc == a.id ? '' : a.id)),
+                          chip(tr(ctx, a.name), tmpAcc == a.id, () => setSheet(() => tmpAcc = tmpAcc == a.id ? '' : a.id)),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -1230,7 +1287,7 @@ class LedgerPageState extends State<LedgerPage> {
                               // 商户条件只能从下钻带进来，面板里没有对应 chip，重置时一并清掉
                               if (_merchant.isNotEmpty) setState(() => _merchant = '');
                             },
-                            child: const Text('重置'),
+                            child: Text(tr(ctx, '重置')),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -1257,7 +1314,7 @@ class LedgerPageState extends State<LedgerPage> {
                                 }
                               });
                             },
-                            child: const Text('看结果'),
+                            child: Text(tr(ctx, '看结果')),
                           ),
                         ),
                       ],
@@ -1277,16 +1334,16 @@ class LedgerPageState extends State<LedgerPage> {
     final String? v = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('搜索账单'),
+        title: Text(tr(ctx, '搜索账单')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '备注 / 标签 / 分类 / 账户'),
+          decoration: InputDecoration(hintText: tr(ctx, '备注 / 标签 / 分类 / 账户')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(''), child: const Text('清空')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('搜索')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(''), child: Text(tr(ctx, '清空'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '搜索'))),
         ],
       ),
     );
@@ -1313,7 +1370,7 @@ class LedgerPageState extends State<LedgerPage> {
       initialDate: _month,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: '跳到某个月',
+      helpText: tr(context, '跳到某个月'),
     );
     if (d == null || !mounted) return;
     setState(() => _month = DateTime(d.year, d.month, 1));
@@ -1342,8 +1399,8 @@ class LedgerPageState extends State<LedgerPage> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       initialDateRange: DateTimeRange(start: start, end: endExclusive.subtract(const Duration(days: 1))),
-      helpText: '选择起止日期（按整月取账）',
-      saveText: '用这个区间',
+      helpText: tr(context, '选择起止日期（按整月取账）'),
+      saveText: tr(context, '用这个区间'),
     );
     if (picked == null) return null;
     return (DateTime(picked.start.year, picked.start.month, 1), DateTime(picked.end.year, picked.end.month + 1, 1));
@@ -1374,13 +1431,13 @@ class LedgerPageState extends State<LedgerPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('删除 ${ids.length} 笔账单？'),
-        content: const Text('删除后不能恢复；如果只是想排除统计，可以先用分类或账户筛选。'),
+        title: Text(LanguageStore.instance.isEnglish ? 'Delete ${ids.length} entries?' : '删除 ${ids.length} 笔账单？'),
+        content: Text(tr(ctx, '删除后不能恢复；如果只是想排除统计，可以先用分类或账户筛选。')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '取消'))),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('删除', style: TextStyle(color: paletteOf(context).danger)),
+            child: Text(tr(ctx, '删除'), style: TextStyle(color: paletteOf(context).danger)),
           ),
         ],
       ),
@@ -1392,7 +1449,7 @@ class LedgerPageState extends State<LedgerPage> {
       _selecting = false;
       _selected.clear();
     });
-    _toast('已删除 ${ids.length} 笔');
+    _toast(LanguageStore.instance.isEnglish ? 'Deleted ${ids.length} entries' : '已删除 ${ids.length} 笔');
   }
 
   Future<void> _batchCategory() async {
@@ -1406,15 +1463,22 @@ class LedgerPageState extends State<LedgerPage> {
     if (!mounted) return;
     setState(() => _selecting = false);
     final String catName = _store.categoryById(picked)?.name ?? '';
+    final String shownCat = tr(context, catName);
     _toast(
-      learned.isEmpty ? '已把 ${ids.length} 笔改到「$catName」' : '已把 ${ids.length} 笔改到「$catName」，记住 ${learned.length} 家商户',
+      LanguageStore.instance.isEnglish
+          ? (learned.isEmpty
+              ? 'Moved ${ids.length} entries to "$shownCat"'
+              : 'Moved ${ids.length} entries to "$shownCat", remembered ${learned.length} merchants')
+          : (learned.isEmpty
+              ? '已把 ${ids.length} 笔改到「$catName」'
+              : '已把 ${ids.length} 笔改到「$catName」，记住 ${learned.length} 家商户'),
     );
     setState(() => _selected.clear());
   }
 
   /// 改一笔的分类（明细弹层里的「改分类」），同样顺手记住商户
   Future<void> _changeOneCategory(LedgerEntry e) async {
-    final String? picked = await _pickCategory(title: '这笔改到哪个分类');
+    final String? picked = await _pickCategory(title: tr(context, '这笔改到哪个分类'));
     if (picked == null || picked.isEmpty) return;
     LedgerEntry? current;
     for (final LedgerEntry x in _store.entries) {
@@ -1428,7 +1492,14 @@ class LedgerPageState extends State<LedgerPage> {
     final List<String> learned = await _store.learnCategoryRules(<LedgerEntry>[current], picked);
     if (!mounted) return;
     final String catName = _store.categoryById(picked)?.name ?? '';
-    _toast(learned.isEmpty ? '已改到「$catName」' : '已改到「$catName」，以后「${learned.first}」都按这个分类');
+    final String shownCat = tr(context, catName);
+    _toast(LanguageStore.instance.isEnglish
+        ? (learned.isEmpty
+            ? 'Moved to "$shownCat"'
+            : 'Moved to "$shownCat"; "${learned.first}" will use this category')
+        : (learned.isEmpty
+            ? '已改到「$catName」'
+            : '已改到「$catName」，以后「${learned.first}」都按这个分类'));
   }
 
   Future<String?> _pickCategory({String title = '改到哪个分类'}) async {
@@ -1448,7 +1519,7 @@ class LedgerPageState extends State<LedgerPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                tr(ctx, title),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
               const SizedBox(height: 10),
@@ -1470,7 +1541,7 @@ class LedgerPageState extends State<LedgerPage> {
                         children: [
                           Icon(ledgerIcon(c.iconKey), size: 15, color: Color(c.color)),
                           const SizedBox(width: 6),
-                          Text(c.name, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                          Text(tr(ctx, c.name), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                         ],
                       ),
                     ),
@@ -1490,7 +1561,7 @@ class LedgerPageState extends State<LedgerPage> {
       initialDate: DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      helpText: '统一改到哪一天',
+      helpText: tr(context, '统一改到哪一天'),
     );
     if (d == null || !mounted) return;
     // 保留原时间点，只换日期
@@ -1504,7 +1575,7 @@ class LedgerPageState extends State<LedgerPage> {
       _selecting = false;
       _selected.clear();
     });
-    _toast('已改日期');
+    _toast(tr(context, '已改日期'));
   }
 
   Future<void> _batchAccount() async {
@@ -1521,7 +1592,7 @@ class LedgerPageState extends State<LedgerPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '改到哪个账户',
+                tr(ctx, '改到哪个账户'),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
               const SizedBox(height: 12),
@@ -1542,7 +1613,7 @@ class LedgerPageState extends State<LedgerPage> {
                         children: [
                           Icon(ledgerIcon(a.iconKey), size: 15, color: palette.textSecondary),
                           const SizedBox(width: 6),
-                          Text(a.name, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                          Text(tr(ctx, a.name), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                         ],
                       ),
                     ),
@@ -1561,7 +1632,7 @@ class LedgerPageState extends State<LedgerPage> {
       _selecting = false;
       _selected.clear();
     });
-    _toast('已改账户');
+    _toast(tr(context, '已改账户'));
   }
 
   /// 供设置页导出后回到主页时刷新用

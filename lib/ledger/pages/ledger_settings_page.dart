@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/transfer_service.dart';
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../data/amount_calc.dart';
@@ -38,131 +40,148 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
+    // 账本名可能是默认名（日常）也可能是用户自起的名，统一走查表
+    final String bookName = tr(context, _store.bookNameOf(_store.activeBookId));
     return Scaffold(
       backgroundColor: palette.surface,
       appBar: AppBar(
         backgroundColor: palette.surface,
         elevation: 0,
         title: Text(
-          '记账设置',
+          tr(context, '记账设置'),
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
         ),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          _section(palette, '安全', <Widget>[
+          _section(palette, tr(context, '安全'), <Widget>[
             _switchRow(
               palette,
-              title: '账本锁',
-              subtitle: _biometricAvailable ? '每次进入记账前验证指纹 / 面容（数据仍然只在本机）' : '这台设备没有可用的指纹或面容，打开后进记账会提示关闭',
+              title: tr(context, '账本锁'),
+              subtitle: _biometricAvailable
+                  ? tr(context, '每次进入记账前验证指纹 / 面容（数据仍然只在本机）')
+                  : tr(context, '这台设备没有可用的指纹或面容，打开后进记账会提示关闭'),
               value: _store.lockEnabled,
               onChanged: (bool v) async {
+                final String noFingerprintHint = tr(context, '设备没有录入指纹，下次进记账会让你先关掉锁');
                 await _store.setLockEnabled(v);
                 if (!mounted) return;
                 setState(() {});
-                if (v && !_biometricAvailable) _toast('设备没有录入指纹，下次进记账会让你先关掉锁');
+                if (v && !_biometricAvailable) _toast(noFingerprintHint);
               },
             ),
           ]),
-          _section(palette, '账本', <Widget>[
+          _section(palette, tr(context, '账本'), <Widget>[
             for (final LedgerBook b in _store.books) _bookRow(palette, b),
-            _row(palette, icon: Icons.add_rounded, title: '新建账本', onTap: _newBook),
+            _row(palette, icon: Icons.add_rounded, title: tr(context, '新建账本'), onTap: _newBook),
           ]),
-          _section(palette, '分类', <Widget>[
+          _section(palette, tr(context, '分类'), <Widget>[
             for (final EntryType t in <EntryType>[EntryType.expense, EntryType.income])
               _row(
                 palette,
                 icon: t == EntryType.expense ? Icons.remove_circle_outline_rounded : Icons.add_circle_outline_rounded,
-                title: t == EntryType.expense ? '支出分类' : '收入分类',
+                title: t == EntryType.expense ? tr(context, '支出分类') : tr(context, '收入分类'),
                 onTap: () => _openCategoryManager(t),
               ),
             _row(
               palette,
               icon: Icons.auto_fix_high_rounded,
-              title: '分类规则记忆',
+              title: tr(context, '分类规则记忆'),
               onTap: _openCategoryRules,
             ),
           ]),
-          _section(palette, '账户 · ${_store.bookNameOf(_store.activeBookId)}', <Widget>[
+          _section(palette, LanguageStore.instance.isEnglish
+              ? 'Accounts · $bookName'
+              : '账户 · $bookName', <Widget>[
             for (final LedgerAccount a in _store.sortedAccounts)
               _row(
                 palette,
                 icon: ledgerIcon(a.iconKey),
-                title: a.name,
-                subtitle: '余额 ${L.money(_store.balanceOf(a.id))}',
+                title: tr(context, a.name),
+                subtitle: LanguageStore.instance.isEnglish
+                    ? 'Balance ${L.money(_store.balanceOf(a.id))}'
+                    : '余额 ${L.money(_store.balanceOf(a.id))}',
                 onTap: () => _editAccount(a),
               ),
             _row(
               palette,
               icon: Icons.add_rounded,
-              title: '新增账户',
-              subtitle: '只属于当前账本；现金、微信之外的自定义账户',
+              title: tr(context, '新增账户'),
+              subtitle: tr(context, '只属于当前账本；现金、微信之外的自定义账户'),
               onTap: () => _editAccount(null),
             ),
           ]),
-          _section(palette, '预算 · ${_store.bookNameOf(_store.activeBookId)}', <Widget>[
+          _section(palette, LanguageStore.instance.isEnglish
+              ? 'Budget · $bookName'
+              : '预算 · $bookName', <Widget>[
             _row(
               palette,
               icon: Icons.speed_rounded,
-              title: '月度总预算',
-              subtitle: _store.budget.totalCents > 0 ? L.money(_store.budget.totalCents) : '未设置',
+              title: tr(context, '月度总预算'),
+              subtitle: _store.budget.totalCents > 0
+                  ? L.money(_store.budget.totalCents)
+                  : tr(context, '未设置'),
               onTap: _editTotalBudget,
             ),
             _row(
               palette,
               icon: Icons.pie_chart_outline_rounded,
-              title: '分类预算',
-              subtitle: '${_store.budget.byCategory.length} 个分类设了上限',
+              title: tr(context, '分类预算'),
+              subtitle: LanguageStore.instance.isEnglish
+                  ? '${_store.budget.byCategory.length} categories have caps'
+                  : '${_store.budget.byCategory.length} 个分类设了上限',
               onTap: _editCategoryBudgets,
             ),
           ]),
-          _section(palette, '周期记账 · ${_store.bookNameOf(_store.activeBookId)}', <Widget>[
+          _section(palette, LanguageStore.instance.isEnglish
+              ? 'Recurring · $bookName'
+              : '周期记账 · $bookName', <Widget>[
             for (final RecurringRule r in _store.recurring) _ruleRow(palette, r),
             _row(
               palette,
               icon: Icons.repeat_rounded,
-              title: '新增周期账单',
-              subtitle: '房租、话费这类固定支出，到点自动补一笔',
+              title: tr(context, '新增周期账单'),
+              subtitle: tr(context, '房租、话费这类固定支出，到点自动补一笔'),
               onTap: () => _editRule(null),
             ),
           ]),
-          _section(palette, '数据', <Widget>[
+          _section(palette, tr(context, '数据'), <Widget>[
             _row(
               palette,
               icon: Icons.receipt_long_rounded,
-              title: '导入账单',
+              title: tr(context, '导入账单'),
               onTap: _openImport,
             ),
             _row(
               palette,
               icon: Icons.table_chart_outlined,
-              title: '导出 CSV',
+              title: tr(context, '导出 CSV'),
               onTap: _exportCsv,
             ),
             _row(
               palette,
               icon: Icons.backup_outlined,
-              title: '备份到文件',
+              title: tr(context, '备份到文件'),
               onTap: _exportBackup,
             ),
             _row(
               palette,
               icon: Icons.restore_rounded,
-              title: '从备份恢复',
+              title: tr(context, '从备份恢复'),
               onTap: _restoreBackup,
             ),
             _row(
               palette,
               icon: Icons.delete_sweep_outlined,
-              title: '清空本账本流水',
+              title: tr(context, '清空本账本流水'),
               danger: true,
               onTap: _clearEntries,
             ),
           ]),
           const SizedBox(height: 12),
           Text(
-            '数据只存在本机（shared_preferences），不上传、不联网；卸载或清除应用数据会丢账，重要账目请定期导出备份。',
+            tr(context, '数据只存在本机（shared_preferences），不上传、不联网；卸载或清除应用数据会丢账，重要账目请定期导出备份。'),
             style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.5),
           ),
         ],
@@ -285,7 +304,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                b.name,
+                tr(context, b.name),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -305,16 +324,16 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('新建账本'),
+        title: Text(tr(ctx, '新建账本')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '如「店里」「装修」「旅行」'),
+          decoration: InputDecoration(hintText: tr(ctx, '如「店里」「装修」「旅行」')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('新建')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '新建'))),
         ],
       ),
     );
@@ -324,11 +343,15 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     final LedgerBook book = await _store.addBook(trimmed);
     if (!mounted) return;
     setState(() {});
-    _toast('已新建「${book.name}」并切过去，账户从 0 开始');
+    final String bookLabel = tr(context, book.name);
+    _toast(LanguageStore.instance.isEnglish
+        ? 'Book "$bookLabel" created and switched. Accounts start at 0.'
+        : '已新建「${book.name}」并切过去，账户从 0 开始');
   }
 
   Future<void> _openBookSheet(LedgerBook book) async {
     final AppPalette palette = paletteOf(context);
+    final String bookLabel = tr(context, book.name);
     final bool active = book.id == _store.activeBookId;
     final String? act = await showModalBottomSheet<String>(
       context: context,
@@ -342,45 +365,56 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Text(
-                book.name,
+                tr(ctx, book.name),
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
             ),
             ListTile(
               key: const ValueKey<String>('ledger_book_switch'),
               leading: const Icon(Icons.swap_horiz_rounded, size: 20),
-              title: const Text('切到这个账本', style: TextStyle(fontSize: 13.5)),
+              title: Text(tr(ctx, '切到这个账本'), style: TextStyle(fontSize: 13.5)),
               enabled: !active,
-              subtitle: active ? const Text('已经是当前账本', style: TextStyle(fontSize: 11.5)) : null,
+              subtitle: active
+                  ? Text(tr(ctx, '已经是当前账本'), style: TextStyle(fontSize: 11.5))
+                  : null,
               onTap: () => Navigator.of(ctx).pop('switch'),
             ),
             ListTile(
               key: const ValueKey<String>('ledger_book_rename'),
               leading: const Icon(Icons.edit_outlined, size: 20),
-              title: const Text('改名字', style: TextStyle(fontSize: 13.5)),
+              title: Text(tr(ctx, '改名字'), style: TextStyle(fontSize: 13.5)),
               onTap: () => Navigator.of(ctx).pop('rename'),
             ),
             ListTile(
               key: const ValueKey<String>('ledger_book_hide'),
               leading: Icon(book.hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded, size: 20),
-              title: Text(book.hidden ? '重新显示到主页' : '隐藏（主页不再显示）', style: const TextStyle(fontSize: 13.5)),
-              subtitle: active ? const Text('当前账本不能隐藏，先切到别的账本', style: TextStyle(fontSize: 11.5)) : null,
+              title: Text(
+                book.hidden ? tr(ctx, '重新显示到主页') : tr(ctx, '隐藏（主页不再显示）'),
+                style: const TextStyle(fontSize: 13.5),
+              ),
+              subtitle: active
+                  ? Text(tr(ctx, '当前账本不能隐藏，先切到别的账本'), style: TextStyle(fontSize: 11.5))
+                  : null,
               enabled: !active,
               onTap: () => Navigator.of(ctx).pop('hide'),
             ),
             ListTile(
               key: const ValueKey<String>('ledger_book_cats'),
               leading: const Icon(Icons.category_outlined, size: 20),
-              title: const Text('本账本用哪些分类', style: TextStyle(fontSize: 13.5)),
-              subtitle: const Text('分类全局共享，这里只标记这个账本不用的', style: TextStyle(fontSize: 11.5)),
+              title: Text(tr(ctx, '本账本用哪些分类'), style: TextStyle(fontSize: 13.5)),
+              subtitle: Text(tr(ctx, '分类全局共享，这里只标记这个账本不用的'), style: TextStyle(fontSize: 11.5)),
               onTap: () => Navigator.of(ctx).pop('cats'),
             ),
             ListTile(
               key: const ValueKey<String>('ledger_book_delete'),
               leading: Icon(Icons.delete_outline_rounded, size: 20, color: palette.danger),
-              title: Text('删除这个账本', style: TextStyle(fontSize: 13.5, color: palette.danger)),
+              title: Text(tr(ctx, '删除这个账本'), style: TextStyle(fontSize: 13.5, color: palette.danger)),
               subtitle: Text(
-                active ? '当前账本不能删，先切到别的账本' : (_store.books.length <= 1 ? '至少得留一个账本' : '流水、账户、预算、规则一起删，不可恢复'),
+                active
+                    ? tr(ctx, '当前账本不能删，先切到别的账本')
+                    : (_store.books.length <= 1
+                        ? tr(ctx, '至少得留一个账本')
+                        : tr(ctx, '流水、账户、预算、规则一起删，不可恢复')),
                 style: const TextStyle(fontSize: 11.5),
               ),
               enabled: !active && _store.books.length > 1,
@@ -403,12 +437,18 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
       case 'hide':
         await _store.setBookHidden(book.id, !book.hidden);
         if (mounted) setState(() {});
-        _toast(book.hidden ? '已重新显示「${book.name}」' : '已隐藏「${book.name}」，数据都还在');
+        _toast(book.hidden
+            ? (LanguageStore.instance.isEnglish
+                ? 'Shown "$bookLabel" again'
+                : '已重新显示「${book.name}」')
+            : (LanguageStore.instance.isEnglish
+                ? 'Hid "$bookLabel". Its data is kept.'
+                : '已隐藏「${book.name}」，数据都还在'));
         break;
       case 'cats':
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => _BookCategoriesPage(bookId: book.id, bookName: book.name),
+            builder: (_) => _BookCategoriesPage(bookId: book.id, bookName: bookLabel),
           ),
         );
         if (mounted) setState(() {});
@@ -422,22 +462,32 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
   Future<void> _confirmDeleteBook(LedgerBook book) async {
     final AppPalette palette = paletteOf(context);
     final ({int entries, int accounts, int rules}) s = _store.bookStats(book.id);
+    final bool en = LanguageStore.instance.isEnglish;
+    final String bookLabel = tr(context, book.name);
     final List<String> parts = <String>[
-      if (s.entries > 0) '${s.entries} 笔流水',
-      if (s.accounts > 0) '${s.accounts} 个账户',
-      if (s.rules > 0) '${s.rules} 条周期规则',
+      if (s.entries > 0) en ? '${s.entries} entries' : '${s.entries} 笔流水',
+      if (s.accounts > 0) en ? '${s.accounts} accounts' : '${s.accounts} 个账户',
+      if (s.rules > 0) en ? '${s.rules} recurring rules' : '${s.rules} 条周期规则',
     ];
-    final String detail = parts.isEmpty ? '这本里还没有流水、账户和规则，只有预算设置会被清掉' : '将删除 ${parts.join('、')}，以及这本的预算设置';
+    final String detail = parts.isEmpty
+        ? (en
+            ? 'This book has no entries, accounts or rules. Only its budget settings will be cleared.'
+            : '这本里还没有流水、账户和规则，只有预算设置会被清掉')
+        : (en
+            ? 'Will delete ${parts.join(', ')} and the budget settings of this book.'
+            : '将删除 ${parts.join('、')}，以及这本的预算设置');
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: Text('删除「${book.name}」'),
-        content: Text('$detail。\n\n删除后不可恢复；担心误删可以先在下面的「数据」里做一次备份。'),
+        title: Text(en ? 'Delete "$bookLabel"' : '删除「${book.name}」'),
+        content: Text(en
+            ? '$detail\n\nThis cannot be undone. Back up under Data below first if unsure.'
+            : '$detail。\n\n删除后不可恢复；担心误删可以先在下面的「数据」里做一次备份。'),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '取消'))),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('删除', style: TextStyle(color: palette.danger)),
+            child: Text(tr(ctx, '删除'), style: TextStyle(color: palette.danger)),
           ),
         ],
       ),
@@ -446,7 +496,11 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     final bool done = await _store.deleteBook(book.id);
     if (!mounted) return;
     setState(() {});
-    _toast(done ? '已删除「${book.name}」' : '没删成：当前账本或最后一本不能删');
+    _toast(done
+        ? (LanguageStore.instance.isEnglish ? 'Deleted "$bookLabel"' : '已删除「${book.name}」')
+        : (LanguageStore.instance.isEnglish
+            ? 'Not deleted: the active book or the last book cannot be removed.'
+            : '没删成：当前账本或最后一本不能删'));
   }
 
   Future<void> _renameBook(LedgerBook book) async {
@@ -454,16 +508,16 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('改账本名'),
+        title: Text(tr(ctx, '改账本名')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '账本名称'),
+          decoration: InputDecoration(hintText: tr(ctx, '账本名称')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('保存')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '保存'))),
         ],
       ),
     );
@@ -475,7 +529,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
 
   Widget _ruleRow(AppPalette palette, RecurringRule r) {
     final LedgerCategory? c = _store.categoryById(r.categoryId);
-    final String label = '${recurringFreqLabel(r.freq)} · ${c?.name ?? '未分类'} · ${L.money(r.amountCents)}';
+    final String label = '${recurringFreqLabel(r.freq)} · ${tr(context, c?.name ?? '未分类')} · ${L.money(r.amountCents)}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       child: Row(
@@ -489,12 +543,14 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    r.note.isEmpty ? '周期账单' : r.note,
+                    r.note.isEmpty ? tr(context, '周期账单') : r.note,
                     style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '$label${r.lastDate.isEmpty ? '' : ' · 上次 ${r.lastDate}'}',
+                    LanguageStore.instance.isEnglish
+                        ? '$label${r.lastDate.isEmpty ? '' : ' · last ${r.lastDate}'}'
+                        : '$label${r.lastDate.isEmpty ? '' : ' · 上次 ${r.lastDate}'}',
                     style: TextStyle(fontSize: 11, color: palette.textTertiary),
                   ),
                 ],
@@ -534,7 +590,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
       builder: (BuildContext ctx) => StatefulBuilder(
         builder: (BuildContext ctx, StateSetter setD) {
           return AlertDialog(
-            title: Text(account == null ? '新增账户' : '编辑账户'),
+            title: Text(account == null ? tr(ctx, '新增账户') : tr(ctx, '编辑账户')),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -543,16 +599,16 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                   TextField(
                     controller: name,
                     autofocus: true,
-                    decoration: const InputDecoration(labelText: '账户名', hintText: '如「招行储蓄卡」'),
+                    decoration: InputDecoration(labelText: tr(ctx, '账户名'), hintText: tr(ctx, '如「招行储蓄卡」')),
                   ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: initial,
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(labelText: '期初余额（元）', hintText: '不填按 0 算'),
+                    decoration: InputDecoration(labelText: tr(ctx, '期初余额（元）'), hintText: tr(ctx, '不填按 0 算')),
                   ),
                   const SizedBox(height: 12),
-                  Text('图标', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                  Text(tr(ctx, '图标'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -588,21 +644,21 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                     if (!ctx.mounted) return;
                     if (!ok) {
                       Navigator.of(ctx).pop(false);
-                      _toast('这个账户还有流水，先把流水改到别的账户再删');
+                      _toast(tr(ctx, '这个账户还有流水，先把流水改到别的账户再删'));
                     } else {
                       Navigator.of(ctx).pop(true);
                     }
                   },
-                  child: Text('删除', style: TextStyle(color: palette.danger)),
+                  child: Text(tr(ctx, '删除'), style: TextStyle(color: palette.danger)),
                 ),
-              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '取消'))),
               TextButton(
                 onPressed: () {
                   final String n = name.text.trim();
                   if (n.isEmpty) return;
                   Navigator.of(ctx).pop(true);
                 },
-                child: const Text('保存'),
+                child: Text(tr(ctx, '保存')),
               ),
             ],
           );
@@ -630,16 +686,16 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     final String? v = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('月度总预算'),
+        title: Text(tr(ctx, '月度总预算')),
         content: TextField(
           controller: c,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(hintText: '如 6000，填 0 表示不设'),
+          decoration: InputDecoration(hintText: tr(ctx, '如 6000，填 0 表示不设')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('保存')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '保存'))),
         ],
       ),
     );
@@ -671,8 +727,8 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                   title: Text(title),
                   content: Text(body),
                   actions: [
-                    TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('先不动')),
-                    TextButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('确定')),
+                    TextButton(onPressed: () => Navigator.of(d).pop(false), child: Text(tr(d, '先不动'))),
+                    TextButton(onPressed: () => Navigator.of(d).pop(true), child: Text(tr(d, '确定'))),
                   ],
                 ),
               );
@@ -690,12 +746,12 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '分类规则记忆',
+                        tr(ctx, '分类规则记忆'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '在流水里把某家店的分类改掉，这里就会记一条；以后导入账单遇到同一个商户，先按规则分，再走关键词。点一条可以删掉。',
+                        tr(ctx, '在流水里把某家店的分类改掉，这里就会记一条；以后导入账单遇到同一个商户，先按规则分，再走关键词。点一条可以删掉。'),
                         style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.5),
                       ),
                       const SizedBox(height: 10),
@@ -705,7 +761,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
                           decoration: BoxDecoration(color: palette.surface, borderRadius: BorderRadius.circular(12)),
                           child: Text(
-                            '还没记过规则。在流水里点开一笔，点「改分类」之后就会自动记住这家商户。',
+                            tr(ctx, '还没记过规则。在流水里点开一笔，点「改分类」之后就会自动记住这家商户。'),
                             style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.5),
                           ),
                         )
@@ -739,7 +795,7 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                                         child: Text(r.key, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                                       ),
                                       Text(
-                                        '→ ${cat?.name ?? '已删除的分类'}',
+                                        '→ ${tr(ctx, cat?.name ?? '已删除的分类')}',
                                         style: TextStyle(fontSize: 12, color: palette.textSecondary),
                                       ),
                                       const SizedBox(width: 8),
@@ -761,19 +817,27 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                                   ? null
                                   : () async {
                                       final bool ok = await ask(
-                                        '按规则重分历史流水',
-                                        '当前账本有 $ruleable 笔支出的分类和记住的规则不一致，会改成规则里的分类。这一步不能撤销。',
+                                        tr(ctx, '按规则重分历史流水'),
+                                        LanguageStore.instance.isEnglish
+                                            ? '$ruleable expense entries in this book do not match the remembered rules and will be reassigned. This cannot be undone.'
+                                            : '当前账本有 $ruleable 笔支出的分类和记住的规则不一致，会改成规则里的分类。这一步不能撤销。',
                                       );
                                       if (!ok) return;
                                       final int n = await _store.applyCategoryRulesToEntries();
                                       if (ctx.mounted) setSheet(() {});
                                       if (mounted) {
                                         setState(() {});
-                                        _toast('已按规则改了 $n 笔');
+                                        _toast(LanguageStore.instance.isEnglish
+                                            ? 'Reassigned $n entries by rules'
+                                            : '已按规则改了 $n 笔');
                                       }
                                     },
                               child: Text(
-                                ruleable == 0 ? '历史已一致' : '重分 $ruleable 笔',
+                                ruleable == 0
+                                    ? tr(ctx, '历史已一致')
+                                    : (LanguageStore.instance.isEnglish
+                                        ? 'Reassign $ruleable'
+                                        : '重分 $ruleable 笔'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -786,13 +850,18 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                               onPressed: rows.isEmpty
                                   ? null
                                   : () async {
-                                      final bool ok = await ask('清空分类规则', '记忆里的 ${rows.length} 条规则都会删掉，已分好的流水不动。');
+                                      final bool ok = await ask(
+                                        tr(ctx, '清空分类规则'),
+                                        LanguageStore.instance.isEnglish
+                                            ? 'All ${rows.length} remembered rules will be removed. Entries already sorted stay as they are.'
+                                            : '记忆里的 ${rows.length} 条规则都会删掉，已分好的流水不动。',
+                                      );
                                       if (!ok) return;
                                       await _store.clearCategoryRules();
                                       if (ctx.mounted) setSheet(() {});
                                       if (mounted) setState(() {});
                                     },
-                              child: const Text('清空记忆'),
+                              child: Text(tr(ctx, '清空记忆')),
                             ),
                           ),
                         ],
@@ -827,11 +896,12 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '分类预算',
+                      tr(ctx, '分类预算'),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
                     ),
                     const SizedBox(height: 4),
-                    Text('点一行填上限，填 0 取消该分类预算', style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+                    Text(tr(ctx, '点一行填上限，填 0 取消该分类预算'),
+                        style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
                     const SizedBox(height: 10),
                     Flexible(
                       child: ListView(
@@ -842,16 +912,18 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             leading: Icon(ledgerIcon(c.iconKey), size: 17, color: Color(c.color)),
-                            title: Text(c.name, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                            title: Text(tr(ctx, c.name), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                             trailing: Text(
-                              cur > 0 ? L.money(cur) : '未设',
+                              cur > 0 ? L.money(cur) : tr(ctx, '未设'),
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: cur > 0 ? palette.brandBlue : palette.textTertiary,
                               ),
                             ),
                             onTap: () async {
-                              final String? v = await _askAmount('${c.name} 的月预算');
+                              final String? v = await _askAmount(LanguageStore.instance.isEnglish
+                                  ? 'Monthly budget for ${tr(ctx, c.name)}'
+                                  : '${c.name} 的月预算');
                               if (v == null) return;
                               await _store.setCategoryBudget(c.id, AmountExpr.centsOf(v) ?? 0);
                               setSheet(() {});
@@ -882,11 +954,11 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
           controller: c,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(hintText: '金额（元），0 = 取消'),
+          decoration: InputDecoration(hintText: tr(ctx, '金额（元），0 = 取消')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('保存')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '保存'))),
         ],
       ),
     );
@@ -911,12 +983,14 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
 
   Future<void> _exportCsv() async {
     if (_store.totalEntryCount == 0) {
-      _toast('还没有流水');
+      _toast(tr(context, '还没有流水'));
       return;
     }
     final String? path = await LedgerExport.shareCsv(_store.allEntries, _store);
     if (!mounted) return;
-    _toast(path == null ? '导出失败，看看系统分享面板是否被拦' : '已导出 CSV（全部账本），选个应用保存或发送');
+    _toast(path == null
+        ? tr(context, '导出失败，看看系统分享面板是否被拦')
+        : tr(context, '已导出 CSV（全部账本），选个应用保存或发送'));
   }
 
   Future<void> _exportBackup() async {
@@ -924,7 +998,9 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     if (path != null) await _store.markBackedUp();
     if (!mounted) return;
     setState(() {});
-    _toast(path == null ? '备份失败，看看系统分享面板是否被拦' : '备份文件已生成，选个应用保存');
+    _toast(path == null
+        ? tr(context, '备份失败，看看系统分享面板是否被拦')
+        : tr(context, '备份文件已生成，选个应用保存'));
   }
 
   Future<void> _restoreBackup() async {
@@ -932,21 +1008,24 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     if (picked == null || !mounted) return;
     final String raw = picked['content'] ?? '';
     if (raw.isEmpty) {
-      _toast('这个文件读不出内容');
+      _toast(tr(context, '这个文件读不出内容'));
       return;
     }
+    final bool en = LanguageStore.instance.isEnglish;
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('用这个备份替换全部账本？'),
+        title: Text(tr(ctx, '用这个备份替换全部账本？')),
         content: Text(
-          '当前共有 ${_store.books.length} 个账本、${_store.totalEntryCount} 笔流水，'
-          '会被备份里的内容整体替换。旧版单账本备份也能导入（会落到「${LedgerStore.defaultBookName}」这个账本）。'
-          '建议先把当前数据备份一份再导入。',
+          en
+              ? 'You have ${_store.books.length} books and ${_store.totalEntryCount} entries. All of it will be replaced by the backup content. Legacy single-book backups also work (they restore into the book "${LedgerStore.defaultBookName}"). Back up the current data first if unsure.'
+              : '当前共有 ${_store.books.length} 个账本、${_store.totalEntryCount} 笔流水，'
+                  '会被备份里的内容整体替换。旧版单账本备份也能导入（会落到「${LedgerStore.defaultBookName}」这个账本）。'
+                  '建议先把当前数据备份一份再导入。',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('先不动')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('替换')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '先不动'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr(ctx, '替换'))),
         ],
       ),
     );
@@ -958,24 +1037,29 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
       _toast(msg);
     } catch (e) {
       if (!mounted) return;
-      _toast('导入失败：不是有效的记账备份（$e）');
+      _toast(LanguageStore.instance.isEnglish
+          ? 'Import failed: not a valid ledger backup ($e)'
+          : '导入失败：不是有效的记账备份（$e）');
     }
   }
 
   Future<void> _clearEntries() async {
+    final String bookLabel = tr(context, _store.bookNameOf(_store.activeBookId));
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('清空这个账本的流水？'),
+        title: Text(tr(ctx, '清空这个账本的流水？')),
         content: Text(
-          '「${_store.bookNameOf(_store.activeBookId)}」的 ${_store.activeEntryCount} 笔流水会被删除，'
-          '其他账本、分类、账户、预算与周期规则都保留。删除前建议先导出一份备份。',
+          LanguageStore.instance.isEnglish
+              ? 'All ${_store.activeEntryCount} entries in "$bookLabel" will be deleted. Other books, categories, accounts, budgets and recurring rules stay. Export a backup first.'
+              : '「${_store.bookNameOf(_store.activeBookId)}」的 ${_store.activeEntryCount} 笔流水会被删除，'
+                  '其他账本、分类、账户、预算与周期规则都保留。删除前建议先导出一份备份。',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '取消'))),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('清空', style: TextStyle(color: paletteOf(context).danger)),
+            child: Text(tr(ctx, '清空'), style: TextStyle(color: paletteOf(context).danger)),
           ),
         ],
       ),
@@ -984,7 +1068,9 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
     await _store.clearEntries();
     if (!mounted) return;
     setState(() {});
-    _toast('已清空「${_store.bookNameOf(_store.activeBookId)}」的流水');
+    _toast(LanguageStore.instance.isEnglish
+        ? 'Cleared entries in "$bookLabel"'
+        : '已清空「${_store.bookNameOf(_store.activeBookId)}」的流水');
   }
 }
 
@@ -1011,7 +1097,7 @@ class _BookCategoriesPageState extends State<_BookCategoriesPage> {
         backgroundColor: palette.surface,
         elevation: 0,
         title: Text(
-          '${widget.bookName} · 分类',
+          '${widget.bookName} · ${tr(context, '分类')}',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
         ),
       ),
@@ -1021,7 +1107,7 @@ class _BookCategoriesPageState extends State<_BookCategoriesPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
             child: Text(
-              '关掉表示「这个账本不用它」，只影响这一个账本；分类本身仍属于全局，其他账本照旧。',
+              tr(context, '关掉表示「这个账本不用它」，只影响这一个账本；分类本身仍属于全局，其他账本照旧。'),
               style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.5),
             ),
           ),
@@ -1029,7 +1115,7 @@ class _BookCategoriesPageState extends State<_BookCategoriesPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 4, 6),
               child: Text(
-                t == EntryType.expense ? '支出分类' : '收入分类',
+                t == EntryType.expense ? tr(context, '支出分类') : tr(context, '收入分类'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.textTertiary),
               ),
             ),
@@ -1050,7 +1136,7 @@ class _BookCategoriesPageState extends State<_BookCategoriesPage> {
                         ),
                         child: Icon(ledgerIcon(c.iconKey), size: 16, color: Color(c.color)),
                       ),
-                      title: Text(c.name, style: TextStyle(fontSize: 13.5, color: palette.textPrimary)),
+                      title: Text(tr(context, c.name), style: TextStyle(fontSize: 13.5, color: palette.textPrimary)),
                       value: _store.categoryVisibleIn(widget.bookId, c),
                       onChanged: (bool v) async {
                         await _store.setCategoryVisibleInBook(c.id, widget.bookId, v);
@@ -1090,13 +1176,16 @@ class _CategoryManagerPageState extends State<_CategoryManagerPage> {
         backgroundColor: palette.surface,
         elevation: 0,
         title: Text(
-          widget.type == EntryType.expense ? '支出分类' : '收入分类',
+          widget.type == EntryType.expense ? tr(context, '支出分类') : tr(context, '收入分类'),
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
         ),
         actions: [
-          TextButton(key: const ValueKey<String>('ledger_cat_add'), onPressed: _addCategory, child: const Text('添加')),
+          TextButton(
+              key: const ValueKey<String>('ledger_cat_add'),
+              onPressed: _addCategory,
+              child: Text(tr(context, '添加'))),
           IconButton(
-            tooltip: '调整顺序',
+            tooltip: tr(context, '调整顺序'),
             icon: const Icon(Icons.swap_vert_rounded, size: 20),
             onPressed: cats.isEmpty ? null : () => _openReorder(cats),
           ),
@@ -1120,13 +1209,15 @@ class _CategoryManagerPageState extends State<_CategoryManagerPage> {
                   child: Icon(ledgerIcon(c.iconKey), size: 17, color: Color(c.color)),
                 ),
                 title: Text(
-                  c.name,
+                  tr(context, c.name),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: palette.textPrimary),
                 ),
                 subtitle: Text(
                   c.hidden
-                      ? '已隐藏（全部账本都看不到）'
-                      : (!_store.categoryVisibleIn(_store.activeBookId, c) ? '本账本不用（其他账本照旧）' : '本账本可选'),
+                      ? tr(context, '已隐藏（全部账本都看不到）')
+                      : (!_store.categoryVisibleIn(_store.activeBookId, c)
+                          ? tr(context, '本账本不用（其他账本照旧）')
+                          : tr(context, '本账本可选')),
                   style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                 ),
                 trailing: Row(
@@ -1181,7 +1272,7 @@ class _CategoryManagerPageState extends State<_CategoryManagerPage> {
     await showDialog<void>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('调整顺序'),
+        title: Text(tr(ctx, '调整顺序')),
         content: SizedBox(
           height: 380,
           width: 320,
@@ -1194,7 +1285,7 @@ class _CategoryManagerPageState extends State<_CategoryManagerPage> {
                         key: ValueKey<String>(c.id),
                         dense: true,
                         leading: Icon(ledgerIcon(c.iconKey), size: 17, color: Color(c.color)),
-                        title: Text(c.name, style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                        title: Text(tr(ctx, c.name), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                         trailing: const Icon(Icons.drag_handle_rounded, size: 18),
                       ),
                     )
@@ -1211,7 +1302,7 @@ class _CategoryManagerPageState extends State<_CategoryManagerPage> {
             },
           ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('好'))],
+        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '好')))],
       ),
     );
     if (mounted) setState(() {});
@@ -1260,7 +1351,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     return AlertDialog(
-      title: Text(widget.existing == null ? '新增分类' : '编辑分类'),
+      title: Text(widget.existing == null ? tr(context, '新增分类') : tr(context, '编辑分类')),
       content: SizedBox(
         width: 320,
         child: SingleChildScrollView(
@@ -1271,10 +1362,10 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 controller: _name,
                 autofocus: true,
                 maxLength: 8,
-                decoration: const InputDecoration(labelText: '名称', counterText: ''),
+                decoration: InputDecoration(labelText: tr(context, '名称'), counterText: ''),
               ),
               const SizedBox(height: 10),
-              Text('图标', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+              Text(tr(context, '图标'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -1296,7 +1387,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 }).toList(),
               ),
               const SizedBox(height: 10),
-              Text('颜色', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+              Text(tr(context, '颜色'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -1321,7 +1412,8 @@ class _CategoryDialogState extends State<_CategoryDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('隐藏（选分类时不显示）', style: TextStyle(fontSize: 12.5, color: palette.textSecondary)),
+                    child: Text(tr(context, '隐藏（选分类时不显示）'),
+                        style: TextStyle(fontSize: 12.5, color: palette.textSecondary)),
                   ),
                   Switch(value: _hidden, onChanged: (bool v) => setState(() => _hidden = v)),
                 ],
@@ -1335,9 +1427,9 @@ class _CategoryDialogState extends State<_CategoryDialog> {
           TextButton(
             onPressed: () =>
                 Navigator.of(context).pop(_CatDraft(name: '', iconKey: _icon, color: _color, deleted: true)),
-            child: Text('删除', style: TextStyle(color: palette.danger)),
+            child: Text(tr(context, '删除'), style: TextStyle(color: palette.danger)),
           ),
-        TextButton(onPressed: () => Navigator.of(context).pop(null), child: const Text('取消')),
+        TextButton(onPressed: () => Navigator.of(context).pop(null), child: Text(tr(context, '取消'))),
         TextButton(
           key: const ValueKey<String>('ledger_cat_save'),
           onPressed: () {
@@ -1345,7 +1437,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
             if (n.isEmpty) return;
             Navigator.of(context).pop(_CatDraft(name: n, iconKey: _icon, color: _color, hidden: _hidden));
           },
-          child: const Text('保存'),
+          child: Text(tr(context, '保存')),
         ),
       ],
     );
@@ -1387,7 +1479,7 @@ class _RuleDialogState extends State<_RuleDialog> {
     final AppPalette palette = paletteOf(context);
     final List<LedgerCategory> cats = _store.categoriesOf(_type);
     return AlertDialog(
-      title: Text(widget.existing == null ? '新增周期账单' : '编辑周期账单'),
+      title: Text(widget.existing == null ? tr(context, '新增周期账单') : tr(context, '编辑周期账单')),
       content: SizedBox(
         width: 330,
         child: SingleChildScrollView(
@@ -1398,7 +1490,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                 children: [
                   Expanded(
                     child: _chip(
-                      '支出',
+                      tr(context, '支出'),
                       _type == EntryType.expense,
                       () => setState(() {
                         _type = EntryType.expense;
@@ -1409,7 +1501,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: _chip(
-                      '收入',
+                      tr(context, '收入'),
                       _type == EntryType.income,
                       () => setState(() {
                         _type = EntryType.income;
@@ -1424,34 +1516,34 @@ class _RuleDialogState extends State<_RuleDialog> {
                 controller: _amount,
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: '金额（元）'),
+                decoration: InputDecoration(labelText: tr(context, '金额（元）')),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: const ValueKey<String>('ledger_rule_cat'),
                 initialValue: cats.any((LedgerCategory c) => c.id == _categoryId) ? _categoryId : null,
-                decoration: const InputDecoration(labelText: '分类'),
+                decoration: InputDecoration(labelText: tr(context, '分类')),
                 items: cats
-                    .map((LedgerCategory c) => DropdownMenuItem<String>(value: c.id, child: Text(c.name)))
+                    .map((LedgerCategory c) => DropdownMenuItem<String>(value: c.id, child: Text(tr(context, c.name))))
                     .toList(),
                 onChanged: (String? v) => setState(() => _categoryId = v ?? ''),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 initialValue: _store.sortedAccounts.any((LedgerAccount a) => a.id == _accountId) ? _accountId : null,
-                decoration: const InputDecoration(labelText: '账户'),
+                decoration: InputDecoration(labelText: tr(context, '账户')),
                 items: _store.sortedAccounts
-                    .map((LedgerAccount a) => DropdownMenuItem<String>(value: a.id, child: Text(a.name)))
+                    .map((LedgerAccount a) => DropdownMenuItem<String>(value: a.id, child: Text(tr(context, a.name))))
                     .toList(),
                 onChanged: (String? v) => setState(() => _accountId = v ?? ''),
               ),
               const SizedBox(height: 8),
               TextField(
                 controller: _note,
-                decoration: const InputDecoration(labelText: '备注', hintText: '如「房租」'),
+                decoration: InputDecoration(labelText: tr(context, '备注'), hintText: tr(context, '如「房租」')),
               ),
               const SizedBox(height: 10),
-              Text('频率', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+              Text(tr(context, '频率'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
               const SizedBox(height: 6),
               Row(
                 children: RecurringFreq.values.map((RecurringFreq f) {
@@ -1471,7 +1563,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                     initialDate: _start,
                     firstDate: DateTime(2000),
                     lastDate: DateTime(2100),
-                    helpText: '从哪天开始',
+                    helpText: tr(context, '从哪天开始'),
                   );
                   if (d != null && mounted) setState(() => _start = d);
                 },
@@ -1482,11 +1574,13 @@ class _RuleDialogState extends State<_RuleDialog> {
                       Icon(Icons.event_rounded, size: 16, color: palette.textSecondary),
                       const SizedBox(width: 6),
                       Text(
-                        '从 ${_start.year}-${_start.month.toString().padLeft(2, '0')}-${_start.day.toString().padLeft(2, '0')} 开始',
+                        LanguageStore.instance.isEnglish
+                            ? 'Starts ${_start.year}-${_start.month.toString().padLeft(2, '0')}-${_start.day.toString().padLeft(2, '0')}'
+                            : '从 ${_start.year}-${_start.month.toString().padLeft(2, '0')}-${_start.day.toString().padLeft(2, '0')} 开始',
                         style: TextStyle(fontSize: 12.5, color: palette.textSecondary),
                       ),
                       const Spacer(),
-                      Text('改', style: TextStyle(fontSize: 12, color: palette.brandBlue)),
+                      Text(tr(context, '改'), style: TextStyle(fontSize: 12, color: palette.brandBlue)),
                     ],
                   ),
                 ),
@@ -1502,15 +1596,15 @@ class _RuleDialogState extends State<_RuleDialog> {
               await _store.deleteRule(widget.existing!.id);
               if (context.mounted) Navigator.of(context).pop();
             },
-            child: Text('删除', style: TextStyle(color: palette.danger)),
+            child: Text(tr(context, '删除'), style: TextStyle(color: palette.danger)),
           ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(tr(context, '取消'))),
         TextButton(
           key: const ValueKey<String>('ledger_rule_save'),
           onPressed: () async {
             final int? cents = AmountExpr.centsOf(_amount.text);
             if (cents == null || cents <= 0 || _categoryId.isEmpty || _accountId.isEmpty) {
-              AppToast.show(context, const SnackBar(content: Text('金额、分类、账户都要填')));
+              AppToast.show(context, SnackBar(content: Text(tr(context, '金额、分类、账户都要填'))));
               return;
             }
             final RecurringRule rule = RecurringRule(
@@ -1534,7 +1628,7 @@ class _RuleDialogState extends State<_RuleDialog> {
             await _store.materializeRecurring();
             if (context.mounted) Navigator.of(context).pop();
           },
-          child: const Text('保存'),
+          child: Text(tr(context, '保存')),
         ),
       ],
     );

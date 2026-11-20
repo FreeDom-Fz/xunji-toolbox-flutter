@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import '../../i18n/app_language.dart';
+
 /// 记账模块的领域模型与格式化工具
 ///
 /// 金额全部用「分」的 int 保存：浮点数累加会出现 0.1+0.2 这类误差，
@@ -14,13 +16,14 @@ EntryType entryTypeOf(String name) {
 }
 
 String entryTypeLabel(EntryType type) {
+  final bool en = LanguageStore.instance.isEnglish;
   switch (type) {
     case EntryType.expense:
-      return '支出';
+      return en ? 'Expense' : '支出';
     case EntryType.income:
-      return '收入';
+      return en ? 'Income' : '收入';
     case EntryType.transfer:
-      return '转账';
+      return en ? 'Transfer' : '转账';
   }
 }
 
@@ -355,13 +358,14 @@ RecurringFreq recurringFreqOf(String n) {
 }
 
 String recurringFreqLabel(RecurringFreq f) {
+  final bool en = LanguageStore.instance.isEnglish;
   switch (f) {
     case RecurringFreq.daily:
-      return '每天';
+      return en ? 'Daily' : '每天';
     case RecurringFreq.weekly:
-      return '每周';
+      return en ? 'Weekly' : '每周';
     case RecurringFreq.monthly:
-      return '每月';
+      return en ? 'Monthly' : '每月';
   }
 }
 
@@ -479,6 +483,8 @@ class LedgerMonthTotal {
 /// 日期与金额的格式化（自写，不引 intl）
 class L {
   static const List<String> _weekdays = <String>['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+  static const List<String> _weekdaysEn = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  static const List<String> _monthsEn = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   static String money(int cents) {
     final bool neg = cents < 0;
@@ -521,11 +527,20 @@ class L {
 
   static String time(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
-  static String monthLabel(DateTime d) => '${d.year} 年 ${d.month} 月';
+  static String monthLabel(DateTime d) =>
+      LanguageStore.instance.isEnglish
+      ? '${_monthsEn[d.month - 1]} ${d.year}'
+      : '${d.year} 年 ${d.month} 月';
+
+  /// 只取月份简称，用于跨月区间（「Mar – Sep」）
+  static String monthShort(DateTime d) => _monthsEn[d.month - 1];
 
   static String dayLabel(DateTime d) {
-    final int w = d.weekday - 1;
-    return '${d.month} 月 ${d.day} 日 ${_weekdays[math.max(0, math.min(6, w))]}';
+    final int w = math.max(0, math.min(6, d.weekday - 1));
+    if (LanguageStore.instance.isEnglish) {
+      return '${_monthsEn[d.month - 1]} ${d.day} · ${_weekdaysEn[w]}';
+    }
+    return '${d.month} 月 ${d.day} 日 ${_weekdays[w]}';
   }
 
   static String dayShort(DateTime d) => '${d.month}/${d.day}';
