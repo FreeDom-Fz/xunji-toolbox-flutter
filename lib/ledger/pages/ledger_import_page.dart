@@ -9,6 +9,8 @@ import '../data/bill_models.dart';
 import '../data/bill_parser.dart';
 import '../data/ledger_store.dart';
 import '../models/ledger_models.dart';
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 
 /// 账单导入：选文件 → 解析 → 预览对账 → 确认写入
 ///
@@ -34,6 +36,10 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
 
   Future<void> _pick() async {
     if (_busy) return;
+    final String errNoPath = tr(context, '没拿到文件路径');
+    final String errUnreadable = tr(context, '文件已经不可读了，重新选一次');
+    final String errTooLarge = tr(context, '文件超过 20MB，不支持这么大的账单');
+    final String fallbackName = tr(context, '账单文件');
     setState(() {
       _busy = true;
       _error = '';
@@ -45,11 +51,11 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
         return;
       }
       final String path = picked['path'] ?? '';
-      final String name = picked['name'] ?? '账单文件';
+      final String name = picked['name'] ?? fallbackName;
       if (path.isEmpty) {
         setState(() {
           _busy = false;
-          _error = '没拿到文件路径';
+          _error = errNoPath;
         });
         return;
       }
@@ -57,21 +63,23 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
       if (!file.existsSync()) {
         setState(() {
           _busy = false;
-          _error = '文件已经不可读了，重新选一次';
+          _error = errUnreadable;
         });
         return;
       }
       if (file.lengthSync() > _maxBytes) {
         setState(() {
           _busy = false;
-          _error = '文件超过 20MB，不支持这么大的账单';
+          _error = errTooLarge;
         });
         return;
       }
       if (!name.toLowerCase().endsWith('.xlsx')) {
         setState(() {
           _busy = false;
-          _error = '目前只认微信导出的 .xlsx 账单；这个是「$name」';
+          _error = LanguageStore.instance.isEnglish
+              ? 'Only WeChat .xlsx statements are supported; this file is "$name".'
+              : '目前只认微信导出的 .xlsx 账单；这个是「$name」';
         });
         return;
       }
@@ -94,7 +102,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '解析失败：$e';
+        _error = LanguageStore.instance.isEnglish ? 'Parse failed: $e' : '解析失败：$e';
       });
     }
   }
@@ -115,7 +123,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = '写入失败：$e';
+        _error = LanguageStore.instance.isEnglish ? 'Write failed: $e' : '写入失败：$e';
       });
     }
   }
@@ -125,7 +133,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
     final AppPalette palette = paletteOf(context);
     return Scaffold(
       backgroundColor: palette.surface,
-      appBar: AppBar(backgroundColor: palette.surface, elevation: 0, title: const Text('导入账单')),
+      appBar: AppBar(backgroundColor: palette.surface, elevation: 0, title: Text(tr(context, '导入账单'))),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: <Widget>[
@@ -156,20 +164,22 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
               Icon(Icons.receipt_long_rounded, size: 18, color: palette.brandBlue),
               const SizedBox(width: 8),
               Text(
-                '微信支付账单（.xlsx）',
+                tr(context, '微信支付账单（.xlsx）'),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            '微信 → 我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账，'
-            '填邮箱后会收到一个 xlsx，把它传到手机再在这里选。',
+            tr(context, '微信 → 我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账，'
+                '填邮箱后会收到一个 xlsx，把它传到手机再在这里选。'),
             style: TextStyle(fontSize: 12, height: 1.6, color: palette.textSecondary),
           ),
           const SizedBox(height: 4),
           Text(
-            '流水会记到当前账本「$bookName」；重复导入同一份账单时按交易单号跳过，不会重复记账。',
+            LanguageStore.instance.isEnglish
+                ? 'Entries go into the current book "$bookName". Re-importing the same statement skips rows by transaction number, so nothing is counted twice.'
+                : '流水会记到当前账本「$bookName」；重复导入同一份账单时按交易单号跳过，不会重复记账。',
             style: TextStyle(fontSize: 11.5, height: 1.6, color: palette.textTertiary),
           ),
           const SizedBox(height: 10),
@@ -179,7 +189,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
               key: const ValueKey<String>('ledger_import_pick'),
               onPressed: _busy ? null : _pick,
               icon: const Icon(Icons.folder_open_rounded, size: 18),
-              label: Text(_plan == null ? '选择账单文件' : '换一份账单'),
+              label: Text(_plan == null ? tr(context, '选择账单文件') : tr(context, '换一份账单')),
             ),
           ),
         ],
@@ -221,17 +231,20 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '导入完成',
+            tr(context, '导入完成'),
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: palette.textPrimary),
           ),
           const SizedBox(height: 6),
           Text(
-            '写入 ${r.inserted} 笔，跳过重复 ${r.skipped} 笔'
-            '${r.createdAccounts.isEmpty ? '' : '；新建账户：${r.createdAccounts.join('、')}'}',
+            LanguageStore.instance.isEnglish
+                ? '${r.inserted} entries written, ${r.skipped} duplicates skipped'
+                    '${r.createdAccounts.isEmpty ? '' : '. New accounts: ${r.createdAccounts.join(', ')}'}'
+                : '写入 ${r.inserted} 笔，跳过重复 ${r.skipped} 笔'
+                    '${r.createdAccounts.isEmpty ? '' : '；新建账户：${r.createdAccounts.join('、')}'}',
             style: TextStyle(fontSize: 12.5, height: 1.6, color: palette.textSecondary),
           ),
           const SizedBox(height: 6),
-          Text('账本里的流水已经按日期排好，回上一页就能看到。', style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
+          Text(tr(context, '账本里的流水已经按日期排好，回上一页就能看到。'), style: TextStyle(fontSize: 11.5, color: palette.textTertiary)),
         ],
       ),
     );
@@ -242,7 +255,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
     final List<BillReconcile> check = plan.reconcile;
     final String range = (doc.beginAt != null && doc.endAt != null)
         ? '${_date(doc.beginAt!)} ~ ${_date(doc.endAt!)}'
-        : '时间范围未识别';
+        : tr(context, '时间范围未识别');
 
     final Map<String, int> byCategory = <String, int>{};
     for (final BillDraft d in plan.drafts) {
@@ -253,35 +266,76 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
       ..sort((MapEntry<String, int> a, MapEntry<String, int> b) => b.value.compareTo(a.value));
 
     return <Widget>[
-      _section(palette, '文件', <Widget>[
-        _kv(palette, '文件', _fileName.isEmpty ? doc.fileName : _fileName),
-        _kv(palette, '时间范围', range),
-        if (doc.nickname.isNotEmpty) _kv(palette, '账单昵称', doc.nickname),
-        _kv(palette, '目标账本', _store.bookNameOf(_store.activeBookId)),
+      _section(palette, tr(context, '文件'), <Widget>[
+        _kv(palette, tr(context, '文件'), _fileName.isEmpty ? doc.fileName : _fileName),
+        _kv(palette, tr(context, '时间范围'), range),
+        if (doc.nickname.isNotEmpty) _kv(palette, tr(context, '账单昵称'), doc.nickname),
+        _kv(palette, tr(context, '目标账本'), tr(context, _store.bookNameOf(_store.activeBookId))),
       ]),
       if (check.isNotEmpty)
-        _section(palette, plan.reconciled ? '对账：与账单自带汇总一致' : '对账：有差异，先看清楚再导', <Widget>[
+        _section(palette, plan.reconciled ? tr(context, '对账：与账单自带汇总一致') : tr(context, '对账：有差异，先看清楚再导'), <Widget>[
           for (final BillReconcile c in check) _checkRow(palette, c),
         ], warn: !plan.reconciled),
-      _section(palette, '将要写入', <Widget>[
-        _kv(palette, '支出', '${plan.countOf(EntryType.expense)} 笔 · ${L.money(plan.centsOf(EntryType.expense))}'),
-        _kv(palette, '收入', '${plan.countOf(EntryType.income)} 笔 · ${L.money(plan.centsOf(EntryType.income))}'),
+      _section(palette, tr(context, '将要写入'), <Widget>[
         _kv(
           palette,
-          '中性（提现 / 充值）',
-          '${plan.countOf(EntryType.transfer)} 笔 · ${L.money(plan.centsOf(EntryType.transfer))}',
+          tr(context, '支出'),
+          LanguageStore.instance.isEnglish
+              ? '${plan.countOf(EntryType.expense)} entries · ${L.money(plan.centsOf(EntryType.expense))}'
+              : '${plan.countOf(EntryType.expense)} 笔 · ${L.money(plan.centsOf(EntryType.expense))}',
         ),
-        if (plan.existing.isNotEmpty) _kv(palette, '已导入过、跳过', '${plan.existing.length} 笔'),
-        if (plan.refundPairs > 0) _kv(palette, '退款配对', '${plan.refundPairs} 组 · 涉及支出 ${L.money(plan.refundedCents)}'),
-        if (plan.ruledCount > 0) _kv(palette, '按记住的规则分好', '${plan.ruledCount} 笔'),
-        _kv(palette, '合计新增', '${plan.pendingCount} 笔'),
+        _kv(
+          palette,
+          tr(context, '收入'),
+          LanguageStore.instance.isEnglish
+              ? '${plan.countOf(EntryType.income)} entries · ${L.money(plan.centsOf(EntryType.income))}'
+              : '${plan.countOf(EntryType.income)} 笔 · ${L.money(plan.centsOf(EntryType.income))}',
+        ),
+        _kv(
+          palette,
+          tr(context, '中性（提现 / 充值）'),
+          LanguageStore.instance.isEnglish
+              ? '${plan.countOf(EntryType.transfer)} entries · ${L.money(plan.centsOf(EntryType.transfer))}'
+              : '${plan.countOf(EntryType.transfer)} 笔 · ${L.money(plan.centsOf(EntryType.transfer))}',
+        ),
+        if (plan.existing.isNotEmpty)
+          _kv(
+            palette,
+            tr(context, '已导入过、跳过'),
+            LanguageStore.instance.isEnglish
+                ? '${plan.existing.length} entries'
+                : '${plan.existing.length} 笔',
+          ),
+        if (plan.refundPairs > 0)
+          _kv(
+            palette,
+            tr(context, '退款配对'),
+            LanguageStore.instance.isEnglish
+                ? '${plan.refundPairs} pairs · ${L.money(plan.refundedCents)} of expense'
+                : '${plan.refundPairs} 组 · 涉及支出 ${L.money(plan.refundedCents)}',
+          ),
+        if (plan.ruledCount > 0)
+          _kv(
+            palette,
+            tr(context, '按记住的规则分好'),
+            LanguageStore.instance.isEnglish
+                ? '${plan.ruledCount} entries'
+                : '${plan.ruledCount} 笔',
+          ),
+        _kv(
+          palette,
+          tr(context, '合计新增'),
+          LanguageStore.instance.isEnglish
+              ? '${plan.pendingCount} entries'
+              : '${plan.pendingCount} 笔',
+        ),
       ]),
       if (cats.isNotEmpty)
-        _section(palette, '支出分类预览', <Widget>[
+        _section(palette, tr(context, '支出分类预览'), <Widget>[
           for (final MapEntry<String, int> e in cats.take(8)) _kv(palette, _categoryName(e.key), L.money(e.value)),
         ]),
       if (plan.warnings.isNotEmpty)
-        _section(palette, '提示（不影响导入）', <Widget>[
+        _section(palette, tr(context, '提示（不影响导入）'), <Widget>[
           for (final String w in plan.warnings) _warnLine(palette, w),
         ], warn: true),
       Padding(
@@ -291,7 +345,11 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
           child: FilledButton(
             key: const ValueKey<String>('ledger_import_apply'),
             onPressed: _busy || plan.pendingCount == 0 ? null : _apply,
-            child: Text(plan.pendingCount == 0 ? '没有新流水可导入' : '确认导入 ${plan.pendingCount} 笔'),
+            child: Text(plan.pendingCount == 0
+                ? tr(context, '没有新流水可导入')
+                : (LanguageStore.instance.isEnglish
+                    ? 'Import ${plan.pendingCount} entries'
+                    : '确认导入 ${plan.pendingCount} 笔')),
           ),
         ),
       ),
@@ -299,8 +357,8 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
   }
 
   String _categoryName(String id) {
-    if (id.isEmpty) return '转账';
-    return _store.categoryById(id)?.name ?? '未分类';
+    if (id.isEmpty) return tr(context, '转账');
+    return tr(context, _store.categoryById(id)?.name ?? '未分类');
   }
 
   Widget _section(AppPalette palette, String title, List<Widget> children, {bool warn = false}) {
@@ -365,7 +423,11 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
           ),
           Expanded(
             child: Text(
-              c.ok ? expected : '账单 $expected / 读取 $actual',
+              c.ok
+                  ? expected
+                  : (LanguageStore.instance.isEnglish
+                      ? 'Statement $expected / file $actual'
+                      : '账单 $expected / 读取 $actual'),
               style: TextStyle(fontSize: 12.5, color: c.ok ? palette.textPrimary : palette.danger),
             ),
           ),

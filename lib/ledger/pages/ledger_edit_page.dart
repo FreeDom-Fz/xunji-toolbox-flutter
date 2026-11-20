@@ -7,6 +7,8 @@ import '../data/ledger_icons.dart';
 import '../data/ledger_store.dart';
 import '../models/ledger_models.dart';
 import '../widgets/ledger_widgets.dart';
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 
 /// 记一笔：数字键盘 + 分类格子 + 账户同屏，备注/时间/标签收进「更多」
 ///
@@ -154,7 +156,9 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
     });
     AppToast.show(context,
       SnackBar(
-        content: Text('已记一笔 ${entryTypeLabel(_type)} ${L.money(cents)}'),
+        content: Text(LanguageStore.instance.isEnglish
+            ? 'Saved · ${entryTypeLabel(_type)} ${L.money(cents)}'
+            : '已记一笔 ${entryTypeLabel(_type)} ${L.money(cents)}'),
         duration: const Duration(milliseconds: 1200),
       ),
     );
@@ -174,13 +178,17 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
           children: [
             Text(
               widget.fromShortcut
-                  ? '记一笔'
-                  : (_type == EntryType.expense ? '记支出' : (_type == EntryType.income ? '记收入' : '转账')),
+                  ? tr(context, '记一笔')
+                  : (_type == EntryType.expense
+                      ? tr(context, '记支出')
+                      : (_type == EntryType.income ? tr(context, '记收入') : tr(context, '转账'))),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
             const SizedBox(height: 1),
             Text(
-              '记到 ${_store.bookNameOf(_store.activeBookId)}',
+              LanguageStore.instance.isEnglish
+                  ? 'To ${tr(context, _store.bookNameOf(_store.activeBookId))}'
+                  : '记到 ${_store.bookNameOf(_store.activeBookId)}',
               key: const ValueKey<String>('ledger_edit_book'),
               style: TextStyle(fontSize: 11, fontWeight: FontWeight.w400, color: palette.textTertiary),
             ),
@@ -189,7 +197,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
         actions: [
           TextButton(
             onPressed: _canSave && !_saving ? () => _save(close: true) : null,
-            child: Text('完成', style: TextStyle(color: _canSave ? palette.brandBlue : palette.textTertiary)),
+            child: Text(tr(context, '完成'), style: TextStyle(color: _canSave ? palette.brandBlue : palette.textTertiary)),
           ),
           const SizedBox(width: 8),
         ],
@@ -209,7 +217,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                   if (_type != EntryType.transfer) _buildCategories(palette) else _buildTransferAccounts(palette),
                   if (_type != EntryType.transfer) ...[
                     const SizedBox(height: 14),
-                    _sectionTitle(palette, '账户'),
+                    _sectionTitle(palette, tr(context, '账户')),
                     const SizedBox(height: 8),
                     _buildAccountChips(palette),
                   ],
@@ -274,11 +282,11 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
 
     return Row(
       children: [
-        item(EntryType.expense, '支出'),
+        item(EntryType.expense, tr(context, '支出')),
         const SizedBox(width: 8),
-        item(EntryType.income, '收入'),
+        item(EntryType.income, tr(context, '收入')),
         const SizedBox(width: 8),
-        item(EntryType.transfer, '转账'),
+        item(EntryType.transfer, tr(context, '转账')),
       ],
     );
   }
@@ -310,8 +318,12 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
           const SizedBox(height: 2),
           Text(
             _expr.contains('+') || _expr.contains('-') || _expr.contains('×') || _expr.contains('÷')
-                ? (cents == null ? '算式待补全' : '= ${L.money(cents)}')
-                : (cents == null ? '' : '${entryTypeLabel(_type)}金额'),
+                ? (cents == null ? tr(context, '算式待补全') : '= ${L.money(cents)}')
+                : (cents == null
+                    ? ''
+                    : (LanguageStore.instance.isEnglish
+                        ? '${entryTypeLabel(_type)} amount'
+                        : '${entryTypeLabel(_type)}金额')),
             key: const ValueKey<String>('ledger_amount_preview'),
             style: TextStyle(fontSize: 12, color: cents == null ? palette.danger : palette.textSecondary),
           ),
@@ -323,7 +335,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
   Widget _buildCategories(AppPalette palette) {
     final List<LedgerCategory> cats = _store.categoriesOf(_type);
     if (cats.isEmpty) {
-      return Text('还没有分类，去「记账设置 → 分类管理」里加一个', style: TextStyle(fontSize: 13, color: palette.textTertiary));
+      return Text(tr(context, '还没有分类，去「记账设置 → 分类管理」里加一个'), style: TextStyle(fontSize: 13, color: palette.textTertiary));
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -353,7 +365,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      c.name,
+                      tr(context, c.name),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -394,7 +406,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                     Icon(ledgerIcon(a.iconKey), size: 15, color: active ? palette.brandBlue : palette.textSecondary),
                     const SizedBox(width: 6),
                     Text(
-                      a.name,
+                      tr(context, a.name),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: active ? FontWeight.w600 : FontWeight.w500,
@@ -439,7 +451,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                             border: Border.all(color: active ? palette.brandBlue : palette.cardStroke),
                           ),
                           child: Text(
-                            a.name,
+                            tr(context, a.name),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: active ? FontWeight.w600 : FontWeight.w500,
@@ -461,8 +473,8 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        row('从', _accountId, (String id) => setState(() => _accountId = id)),
-        row('到', _toAccountId, (String id) => setState(() => _toAccountId = id)),
+        row(tr(context, '从'), _accountId, (String id) => setState(() => _accountId = id)),
+        row(tr(context, '到'), _toAccountId, (String id) => setState(() => _toAccountId = id)),
       ],
     );
   }
@@ -481,10 +493,10 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                 children: [
                   Icon(Icons.more_horiz_rounded, size: 18, color: palette.textSecondary),
                   const SizedBox(width: 8),
-                  Text('备注 · 时间 · 标签', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+                  Text(tr(context, '备注 · 时间 · 标签'), style: TextStyle(fontSize: 13, color: palette.textSecondary)),
                   const Spacer(),
                   if (_noteCtrl.text.trim().isNotEmpty || _tags.isNotEmpty)
-                    Text('已填', style: TextStyle(fontSize: 12, color: palette.brandBlue)),
+                    Text(tr(context, '已填'), style: TextStyle(fontSize: 12, color: palette.brandBlue)),
                   const SizedBox(width: 6),
                   Icon(
                     _moreOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
@@ -514,7 +526,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                       TextButton(
                         key: const ValueKey<String>('ledger_pick_time'),
                         onPressed: _pickTime,
-                        child: const Text('改时间'),
+                        child: Text(tr(context, '改时间')),
                       ),
                     ],
                   ),
@@ -525,7 +537,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                     style: TextStyle(fontSize: 13, color: palette.textPrimary),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: '备注（如「午饭 和同事」）',
+                      hintText: tr(context, '备注（如「午饭 和同事」）'),
                       hintStyle: TextStyle(fontSize: 13, color: palette.textTertiary),
                       filled: true,
                       fillColor: palette.surface,
@@ -551,7 +563,7 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
                       ActionChip(
                         key: const ValueKey<String>('ledger_add_tag'),
                         avatar: const Icon(Icons.add_rounded, size: 14),
-                        label: const Text('标签', style: TextStyle(fontSize: 12)),
+                        label: Text(tr(context, '标签'), style: TextStyle(fontSize: 12)),
                         visualDensity: VisualDensity.compact,
                         onPressed: _addTag,
                       ),
@@ -585,16 +597,16 @@ class _LedgerEditPageState extends State<LedgerEditPage> {
     final String? v = await showDialog<String>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('加标签'),
+        title: Text(tr(ctx, '加标签')),
         content: TextField(
           controller: c,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '如「已报销」「待确认」'),
+          decoration: InputDecoration(hintText: tr(ctx, '如「已报销」「待确认」')),
           onSubmitted: (String s) => Navigator.of(ctx).pop(s),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('取消')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: const Text('加上')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(tr(ctx, '取消'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(c.text), child: Text(tr(ctx, '加上'))),
         ],
       ),
     );

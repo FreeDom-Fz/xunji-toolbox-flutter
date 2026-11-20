@@ -1,3 +1,5 @@
+import '../../i18n/app_language.dart';
+
 /// 外部账单（微信支付「账单流水文件」）的中间模型
 ///
 /// 只表达原始账单里的一行，不做任何业务映射；映射与对账在 bill_import.dart。
@@ -7,11 +9,11 @@ enum BillDirection { expense, income, neutral }
 String billDirectionLabel(BillDirection d) {
   switch (d) {
     case BillDirection.expense:
-      return '支出';
+      return LanguageStore.instance.isEnglish ? 'Expense' : '支出';
     case BillDirection.income:
-      return '收入';
+      return LanguageStore.instance.isEnglish ? 'Income' : '收入';
     case BillDirection.neutral:
-      return '中性';
+      return LanguageStore.instance.isEnglish ? 'Neutral' : '中性';
   }
 }
 

@@ -1,5 +1,6 @@
 import '../models/ledger_models.dart';
 import 'bill_models.dart';
+import '../../i18n/app_language.dart';
 import 'ledger_breakdown.dart';
 import 'ledger_store.dart';
 
@@ -110,14 +111,14 @@ class BillPlan {
     int cnt(EntryType t) => countOf(t) + existingCountOf(t);
     return <BillReconcile>[
       BillReconcile(
-        label: '总笔数',
+        label: LanguageStore.instance.isEnglish ? 'Total rows' : '总笔数',
         expected: declared.count,
         actual: cnt(EntryType.expense) + cnt(EntryType.income) + cnt(EntryType.transfer),
         isMoney: false,
       ),
-      BillReconcile(label: '支出', expected: declared.expenseCents, actual: sum(EntryType.expense), isMoney: true),
-      BillReconcile(label: '收入', expected: declared.incomeCents, actual: sum(EntryType.income), isMoney: true),
-      BillReconcile(label: '中性', expected: declared.neutralCents, actual: sum(EntryType.transfer), isMoney: true),
+      BillReconcile(label: LanguageStore.instance.isEnglish ? 'Expense' : '支出', expected: declared.expenseCents, actual: sum(EntryType.expense), isMoney: true),
+      BillReconcile(label: LanguageStore.instance.isEnglish ? 'Income' : '收入', expected: declared.incomeCents, actual: sum(EntryType.income), isMoney: true),
+      BillReconcile(label: LanguageStore.instance.isEnglish ? 'Neutral' : '中性', expected: declared.neutralCents, actual: sum(EntryType.transfer), isMoney: true),
     ];
   }
 
@@ -162,7 +163,7 @@ class BillImporter {
 
     final ({int pairs, int unmatched}) refund = _pairRefunds(drafts, warnings);
     if (refund.unmatched > 0) {
-      warnings.add('有 ${refund.unmatched} 条退款没找到对应支出，仍按收入记入');
+      warnings.add(LanguageStore.instance.isEnglish ? '${refund.unmatched} refund(s) had no matching expense; recorded as income' : '有 ${refund.unmatched} 条退款没找到对应支出，仍按收入记入');
     }
 
     final BillSummary actual = doc.actual;
@@ -170,16 +171,16 @@ class BillImporter {
     final BillSummary? declared = doc.declared;
     if (declared != null && declared.valid) {
       if (declared.count != actual.count) {
-        warnings.add('明细 ${actual.count} 笔 ≠ 说明区 ${declared.count} 笔，可能有个别行没读出来');
+        warnings.add(LanguageStore.instance.isEnglish ? 'Rows read: ${actual.count} vs statement ${declared.count}. Some rows may be missing.' : '明细 ${actual.count} 笔 ≠ 说明区 ${declared.count} 笔，可能有个别行没读出来');
       }
       if (declared.expenseCents != actual.expenseCents) {
-        warnings.add('明细支出 ${L.money(actual.expenseCents)} ≠ 说明区 ${L.money(declared.expenseCents)}');
+        warnings.add(LanguageStore.instance.isEnglish ? 'Expense total ${L.money(actual.expenseCents)} differs from statement ${L.money(declared.expenseCents)}' : '明细支出 ${L.money(actual.expenseCents)} ≠ 说明区 ${L.money(declared.expenseCents)}');
       }
       if (declared.incomeCents != actual.incomeCents) {
-        warnings.add('明细收入 ${L.money(actual.incomeCents)} ≠ 说明区 ${L.money(declared.incomeCents)}');
+        warnings.add(LanguageStore.instance.isEnglish ? 'Income total ${L.money(actual.incomeCents)} differs from statement ${L.money(declared.incomeCents)}' : '明细收入 ${L.money(actual.incomeCents)} ≠ 说明区 ${L.money(declared.incomeCents)}');
       }
       if (declared.neutralCents != actual.neutralCents) {
-        warnings.add('明细中性 ${L.money(actual.neutralCents)} ≠ 说明区 ${L.money(declared.neutralCents)}');
+        warnings.add(LanguageStore.instance.isEnglish ? 'Transfer total ${L.money(actual.neutralCents)} differs from statement ${L.money(declared.neutralCents)}' : '明细中性 ${L.money(actual.neutralCents)} ≠ 说明区 ${L.money(declared.neutralCents)}');
       }
     }
 
@@ -311,7 +312,9 @@ class BillImporter {
         tags: const <String>['微信账单', '充值'],
       );
     }
-    warnings.add('第 ${r.rowIndex} 行是中性交易（${type.isEmpty ? '无类型' : type}），按转账记入，账户请自行确认');
+    warnings.add(LanguageStore.instance.isEnglish
+        ? 'Row ${r.rowIndex} is neutral (${type.isEmpty ? 'no type' : type}), recorded as a transfer; check the account'
+        : '第 ${r.rowIndex} 行是中性交易（${type.isEmpty ? '无类型' : type}），按转账记入，账户请自行确认');
     return BillDraft(
       row: r,
       type: EntryType.transfer,

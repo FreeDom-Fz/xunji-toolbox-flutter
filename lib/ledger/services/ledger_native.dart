@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
+
 /// 记账模块的原生能力：指纹/面容解锁、桌面快捷方式入口
 ///
 /// 通道 `com.example.studyapp/ledger` 由 MainActivity 实现：
@@ -26,7 +28,7 @@ class LedgerNative {
       final bool? v = await channel.invokeMethod<bool>('authenticate', <String, String>{
         'title': title,
         'subtitle': subtitle,
-        'cancel': '取消',
+        'cancel': LanguageStore.instance.isEnglish ? 'Cancel' : '取消',
       });
       return v ?? false;
     } on MissingPluginException {

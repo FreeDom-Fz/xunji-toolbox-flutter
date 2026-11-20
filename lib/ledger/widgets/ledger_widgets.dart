@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../models/ledger_models.dart';
 import '../../theme/app_theme.dart' show AppPalette, paletteOf;
+import '../../i18n/tr.dart';
+import '../../i18n/app_language.dart';
 
 /// 记账模块共用的小部件：数字键盘、饼图、趋势折线、金额文本
 
@@ -143,7 +145,7 @@ class LedgerKeypad extends StatelessWidget {
                       side: BorderSide(color: palette.cardStroke),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text('保存并继续', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    child: Text(tr(context, '保存并继续'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                   ),
                 ),
               ),
@@ -160,7 +162,7 @@ class LedgerKeypad extends StatelessWidget {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: Text(
-                      saving ? '保存中' : '完成',
+                      saving ? tr(context, '保存中') : tr(context, '完成'),
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -189,7 +191,7 @@ class LedgerPieChart extends StatelessWidget {
       return SizedBox(
         height: size,
         child: Center(
-          child: Text('本月还没有数据', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+          child: Text(tr(context, '本月还没有数据'), style: TextStyle(fontSize: 13, color: palette.textTertiary)),
         ),
       );
     }
@@ -334,7 +336,11 @@ class _TrendPainter extends CustomPainter {
     // 否则 24 个月里会出现两个「3 月」，看不出是哪一年。
     void monthLabel(int i, {bool withYear = false}) {
       final double x = n <= 1 ? size.width / 2 : step * i;
-      final String text = withYear ? '${months[i].year % 100}年${months[i].month}月' : '${months[i].month}月';
+      final bool en = LanguageStore.instance.isEnglish;
+      final DateTime d = DateTime(months[i].year, months[i].month, 1);
+      final String text = withYear
+          ? (en ? "${L.monthShort(d)} '${months[i].year % 100}" : '${months[i].year % 100}年${months[i].month}月')
+          : (en ? L.monthShort(d) : '${months[i].month}月');
       final TextPainter tp = TextPainter(
         text: TextSpan(
           text: text,

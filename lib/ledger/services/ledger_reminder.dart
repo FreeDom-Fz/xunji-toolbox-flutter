@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../data/ledger_fixed.dart';
 import '../data/ledger_store.dart';
 import '../models/ledger_models.dart';
@@ -21,17 +22,18 @@ class LedgerReminder {
 
     final List<FixedExpense> items = LedgerFixed.detect(store, marks: store.fixedMarks, hides: store.fixedHides);
     final int total = items.fold<int>(0, (int acc, FixedExpense f) => acc + f.monthlyCents);
+    final bool en = LanguageStore.instance.isEnglish;
     final String detail = items.isEmpty
-        ? '这个月还没有固定支出'
-        : '本月固定支出约 ${L.money(total)}（${items.length} 项）：'
-              '${items.take(3).map((FixedExpense f) => '${f.name} ${L.money(f.monthlyCents)}').join('、')}'
-              '${items.length > 3 ? ' 等' : ''}；记得核对是否已扣款';
+        ? (en ? 'No fixed costs this month' : '这个月还没有固定支出')
+        : (en
+            ? 'Fixed costs this month: about ${L.money(total)} (${items.length} items). ${items.take(3).map((FixedExpense f) => '${f.name} ${L.money(f.monthlyCents)}').join(', ')}${items.length > 3 ? ', …' : ''}. Check whether they were charged.'
+            : '本月固定支出约 ${L.money(total)}（${items.length} 项）：${items.take(3).map((FixedExpense f) => '${f.name} ${L.money(f.monthlyCents)}').join('、')}${items.length > 3 ? ' 等' : ''}；记得核对是否已扣款');
     final List<DateTime> dates = LedgerFixed.nextReminderDates(day: store.fixedReminderDay, count: 3);
     final List<Map<String, Object>> alarms = <Map<String, Object>>[
       for (final DateTime d in dates)
         <String, Object>{
           'id': 930000 + (d.year % 100) * 10000 + d.month * 100 + d.day,
-          'title': '固定支出提醒 · 每月 ${store.fixedReminderDay} 日',
+          'title': en ? 'Fixed cost reminder · day ${store.fixedReminderDay}' : '固定支出提醒 · 每月 ${store.fixedReminderDay} 日',
           'body': detail,
           'at': d.millisecondsSinceEpoch,
         },

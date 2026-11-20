@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../models/ledger_models.dart';
 import 'ledger_store.dart';
 
@@ -157,10 +158,10 @@ class LedgerBreakdown {
   /// 百分比取绝对值小于 0.05% 时算持平，避免 0.0% 这种没意义的噪声。
   static String deltaText(int current, int previous) {
     if (current == 0 && previous == 0) return '—';
-    if (previous == 0) return '新增';
-    if (current == previous) return '持平';
+    if (previous == 0) return LanguageStore.instance.isEnglish ? 'New' : '新增';
+    if (current == previous) return LanguageStore.instance.isEnglish ? 'Flat' : '持平';
     final double pct = (current - previous) / previous * 100;
-    if (pct.abs() < 0.05) return '持平';
+    if (pct.abs() < 0.05) return LanguageStore.instance.isEnglish ? 'Flat' : '持平';
     final String num = pct.abs() >= 1000 ? pct.abs().toStringAsFixed(0) : pct.abs().toStringAsFixed(1);
     final String trimmed = num.endsWith('.0') ? num.substring(0, num.length - 2) : num;
     return '${pct > 0 ? '+' : '−'}$trimmed%';

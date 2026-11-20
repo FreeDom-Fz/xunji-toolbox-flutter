@@ -228,6 +228,78 @@ const Map<String, String> _en = <String, String>{
   '已退款': 'Refunded',
   '未分类': 'Uncategorized',
 
+  // 记账：记一笔、账本锁、导入账单
+  '记一笔': 'New entry',
+  '算式待补全': 'Incomplete expression',
+  '还没有分类，去「记账设置 → 分类管理」里加一个':
+      'No categories yet. Add one under Ledger settings → Category.',
+  '从': 'From',
+  '到': 'To',
+  '备注 · 时间 · 标签': 'Note · Time · Tags',
+  '已填': 'Added',
+  '改时间': 'Change time',
+  '备注（如「午饭 和同事」）': 'Note (e.g. lunch with a colleague)',
+  '标签': 'Tags',
+  '加标签': 'Add tag',
+  '如「已报销」「待确认」': 'e.g. reimbursed, pending',
+  '加上': 'Add',
+  '保存并继续': 'Save & next',
+  '保存中': 'Saving…',
+  '无备注': 'No note',
+  '本月还没有数据': 'No data this month',
+  '未知账户': 'Unknown account',
+  '中性': 'Neutral',
+  '微信账单': 'WeChat statement',
+  '提现': 'Withdrawal',
+  '充值': 'Top-up',
+  '退款': 'Refund',
+  '任务奖励': 'Reward',
+  '解锁记账': 'Unlock ledger',
+  '验证指纹或面容后查看账单': 'Verify your fingerprint or face to open the ledger',
+  '没解锁成功，可以再试一次': 'Unlock failed. Try again.',
+  '这一步会关掉账本锁': 'This turns off the book lock',
+  '当前设备没有可用的指纹或面容识别。关掉锁以后，谁拿到手机都能直接看账单；之后在「记账设置」里可以重新打开。':
+      'No fingerprint or face is set up on this device. With the lock off, anyone holding the phone can open the ledger. You can turn it back on later under Ledger settings.',
+  '先不关': 'Keep it on',
+  '关掉并进入': 'Turn off and enter',
+  '记账已上锁': 'Ledger locked',
+  '正在检查设备解锁能力…': 'Checking device unlock…',
+  '请验证指纹或面容进入': 'Verify with fingerprint or face to enter',
+  '这台设备没有可用的指纹 / 面容识别': 'No fingerprint or face is set up on this device',
+  '再试一次': 'Try again',
+  '验证并进入': 'Verify and enter',
+  '关掉账本锁并进入': 'Turn off the lock and enter',
+  '想保留上锁：去系统设置里录入指纹或面容，再回来验证':
+      'To keep the lock, enrol a fingerprint or face in system settings, then come back',
+  '没拿到文件路径': 'No file path returned',
+  '文件已经不可读了，重新选一次': 'That file can no longer be read. Pick it again.',
+  '文件超过 20MB，不支持这么大的账单': 'File is over 20MB. Statements that large are not supported.',
+  '账单文件': 'statement',
+  '微信支付账单（.xlsx）': 'WeChat Pay statement (.xlsx)',
+  '微信 → 我 → 服务 → 钱包 → 账单 → 常见问题 → 下载账单 → 用于个人对账，填邮箱后会收到一个 xlsx，把它传到手机再在这里选。':
+      'WeChat → Me → Services → Wallet → Bills → FAQ → Download bill → For personal reconciliation. Enter an email and an xlsx arrives; copy it to the phone and pick it here.',
+  '选择账单文件': 'Choose a statement',
+  '换一份账单': 'Choose another',
+  '导入完成': 'Import finished',
+  '账本里的流水已经按日期排好，回上一页就能看到。':
+      'Entries are already sorted by date; go back one screen to see them.',
+  '时间范围未识别': 'Date range not detected',
+  '文件': 'File',
+  '时间范围': 'Date range',
+  '账单昵称': 'Payer nickname',
+  '目标账本': 'Target book',
+  '将要写入': 'Will be written',
+  '中性（提现 / 充值）': 'Transfers (top-up / withdrawal)',
+  '已导入过、跳过': 'Already imported, skipped',
+  '退款配对': 'Refund pairs',
+  '按记住的规则分好': 'Sorted by saved rules',
+  '合计新增': 'New in total',
+  '支出分类预览': 'Expense by category',
+  '提示（不影响导入）': 'Notes (import still allowed)',
+  '没有新流水可导入': 'Nothing new to import',
+  '对账：与账单自带汇总一致': 'Reconcile: matches the statement totals',
+  '对账：有差异，先看清楚再导': 'Reconcile: differences found, review before importing',
+
   // 记账设置页：账本、账户、预算、分类规则、数据
   '切到这个账本': 'Switch to this book',
   '已经是当前账本': 'Already active',
@@ -365,5 +437,11 @@ String tr(BuildContext context, String zh) {
   if (AppLanguageScope.of(context) == AppLanguage.zh) {
     return zh;
   }
+  return _en[zh] ?? zh;
+}
+
+/// 没有 context 时用这个：数据层、纯计算 getter、跨层回调都靠它
+String trText(String zh) {
+  if (!LanguageStore.instance.isEnglish) return zh;
   return _en[zh] ?? zh;
 }

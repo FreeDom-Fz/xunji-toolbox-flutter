@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../models/ledger_models.dart';
 import 'ledger_breakdown.dart';
 import 'ledger_store.dart';
@@ -100,7 +101,9 @@ class FixedRules {
   );
 
   /// 面板上一行摘要
-  String get summary => '连续 $minMonths 月 · 波动 ≤${(maxDeviation * 100).round()}% · 每月 ≤${_tenth(maxPerMonth)} 笔';
+  String get summary => LanguageStore.instance.isEnglish
+      ? '$minMonths months in a row · within ${(maxDeviation * 100).round()}% · up to ${_tenth(maxPerMonth)}/month'
+      : '连续 $minMonths 月 · 波动 ≤${(maxDeviation * 100).round()}% · 每月 ≤${_tenth(maxPerMonth)} 笔';
 
   static String _tenth(double v) {
     final int t = (v * 10).round();

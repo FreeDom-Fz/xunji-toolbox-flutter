@@ -950,7 +950,7 @@ class LedgerPageState extends State<LedgerPage> {
       if (acc != null && e.type != EntryType.transfer) tr(context, acc.name),
       if (e.note.isNotEmpty) e.note,
       // 已退款的支出用右侧角标表示，副标题里不再重复一次
-      ...e.tags.where((String t) => !(e.refunded && t == '已退款')),
+      ...e.tags.where((String t) => !(e.refunded && t == '已退款')).map((String t) => tr(context, t)),
     ].join(' · ');
 
     Widget row = InkWell(
@@ -1105,7 +1105,7 @@ class LedgerPageState extends State<LedgerPage> {
             ],
             if (e.tags.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(LanguageStore.instance.isEnglish ? 'Tags  ${e.tags.join(', ')}' : '标签　${e.tags.join('、')}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
+              Text(LanguageStore.instance.isEnglish ? 'Tags  ${e.tags.map((String t) => tr(context, t)).join(', ')}' : '标签　${e.tags.join('、')}', style: TextStyle(fontSize: 13, color: palette.textSecondary)),
             ],
             const SizedBox(height: 16),
             if (e.type != EntryType.transfer) ...[

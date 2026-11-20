@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../data/ledger_breakdown.dart';
@@ -63,33 +65,51 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   /// 区间跨度（月数）
   int get _spanMonths => (L.monthDiff(_rangeFrom, _rangeTo) + 1);
 
+  // 语言分支集中在这里，避免每个字符串各写一遍三元
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  /// 就地英文：本页文案量大，且多处方法拿不到 context，不走词条表
+  String _s(String zh, String en) => _en ? en : zh;
+
+  /// 「2026 年」/「2026」
+  String _yearText(DateTime d) => _en ? '${d.year}' : '${d.year} 年';
+
+  /// 「2026 年 9 月 – 11 月」/「Sep – Nov 2026」
+  String _ymRange(DateTime f, DateTime t) {
+    if (f.year == t.year) {
+      return _en
+          ? '${L.monthShort(f)} – ${L.monthShort(t)} ${t.year}'
+          : '${f.year} 年 ${f.month} 月 – ${t.month} 月';
+    }
+    return _en
+        ? '${L.monthShort(f)} ${f.year} – ${L.monthShort(t)} ${t.year}'
+        : '${f.year} 年 ${f.month} 月 – ${t.year} 年 ${t.month} 月';
+  }
+
   String get _periodWord {
-    if (_mode == _StatsMode.year) return '今年';
-    return _spanMonths == 1 ? '这个月' : '这段时间';
+    if (_mode == _StatsMode.year) return _en ? 'This year' : '今年';
+    if (_spanMonths == 1) return _en ? 'This month' : '这个月';
+    return _en ? 'This period' : '这段时间';
   }
 
   /// 标题上的区间描述
   String get _rangeLabel {
-    if (_mode == _StatsMode.year) return '${_month.year} 年';
+    if (_mode == _StatsMode.year) return _yearText(_month);
     if (_spanMonths == 1) return L.monthLabel(_rangeTo);
     final bool endsThisMonth = _rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month;
-    if (endsThisMonth) return '近 $_spanMonths 个月';
-    if (_rangeFrom.year == _rangeTo.year) {
-      return '${_rangeTo.year} 年 ${_rangeFrom.month} 月 – ${_rangeTo.month} 月';
-    }
-    return '${_rangeFrom.year} 年 ${_rangeFrom.month} 月 – ${_rangeTo.year} 年 ${_rangeTo.month} 月';
+    if (endsThisMonth) return _en ? 'Last $_spanMonths months' : '近 $_spanMonths 个月';
+    return _ymRange(_rangeFrom, _rangeTo);
   }
 
   /// 区间明细，例如「2026 年 9 月 – 11 月」
   String get _rangeDetail {
     if (_mode == _StatsMode.year) {
       final int endMonth = _month.year == DateTime.now().year ? DateTime.now().month : 12;
-      return '${_month.year} 年 1 月 – $endMonth 月';
+      return _en
+          ? '${L.monthShort(DateTime(_month.year, 1, 1))} – ${L.monthShort(DateTime(_month.year, endMonth, 1))} ${_month.year}'
+          : '${_month.year} 年 1 月 – $endMonth 月';
     }
-    if (_rangeFrom.year == _rangeTo.year) {
-      return '${_rangeFrom.year} 年 ${_rangeFrom.month} 月 – ${_rangeTo.month} 月';
-    }
-    return '${_rangeFrom.year} 年 ${_rangeFrom.month} 月 – ${_rangeTo.year} 年 ${_rangeTo.month} 月';
+    return _ymRange(_rangeFrom, _rangeTo);
   }
 
   /// 把月份对齐到 1 号
@@ -99,8 +119,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   String _prevLabelOf(DateTime f, DateTime t) {
     final DateTime last = t.subtract(const Duration(milliseconds: 1));
     if (f.year == last.year && f.month == last.month) return L.monthLabel(f);
-    if (f.year == last.year) return '${f.year} 年 ${f.month} 月 – ${last.month} 月';
-    return '${f.year} 年 ${f.month} 月 – ${last.year} 年 ${last.month} 月';
+    return _ymRange(f, last);
   }
 
   /// 读一次本机记住的口径：年/月模式 + 区间跨度（止月跟着当前月）
@@ -191,7 +210,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
     final LedgerBreakdown prevSplit = LedgerBreakdown.of(_store, from: prevFrom, to: prevTo, allBooks: _allBooks);
     final (int prevIncome, int prevExpense) = _store.totalsIn(prevFrom, prevTo, allBooks: _allBooks);
     final Map<String, int> prevCatTotals = _store.categoryTotals(_pieType, prevFrom, prevTo, allBooks: _allBooks);
-    final String prevLabel = yearMode ? '${_month.year - 1} 年' : _prevLabelOf(prevFrom, prevTo);
+    final String prevLabel = yearMode ? (_en ? '${_month.year - 1}' : '${_month.year - 1} 年') : _prevLabelOf(prevFrom, prevTo);
     final List<FixedExpense> fixed = LedgerFixed.detect(
       _store,
       marks: _store.fixedMarks,
@@ -265,33 +284,35 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             prevLabel: prevLabel,
           ),
           const SizedBox(height: 18),
-          _sectionHeader(palette, '口径拆分'),
+          _sectionHeader(palette, _s('口径拆分', 'Split')),
           const SizedBox(height: 10),
           _splitCard(palette, split, prev: prevSplit, prevLabel: prevLabel),
           const SizedBox(height: 16),
-          _sectionHeader(palette, _pieType == EntryType.expense ? '支出构成' : '收入构成', trailing: _pieToggle(palette)),
+          _sectionHeader(palette, _pieType == EntryType.expense ? _s('支出构成', 'Where money goes') : _s('收入构成', 'Where money comes from'), trailing: _pieToggle(palette)),
           const SizedBox(height: 10),
           _pieBlock(palette, totals, _pieType == EntryType.expense ? expense : income, prevTotals: prevCatTotals),
           const SizedBox(height: 18),
-          _sectionHeader(palette, '支出 Top 商户'),
+          _sectionHeader(palette, _s('支出 Top 商户', 'Top merchants')),
           const SizedBox(height: 10),
           _merchantCard(palette, split.topMerchants),
           const SizedBox(height: 18),
           _microCard(palette, split),
           const SizedBox(height: 18),
-          _sectionHeader(palette, '固定支出', trailing: _fixedToggle(palette)),
+          _sectionHeader(palette, _s('固定支出', 'Fixed costs'), trailing: _fixedToggle(palette)),
           const SizedBox(height: 10),
           _fixedCard(palette, fixed),
           const SizedBox(height: 18),
           _sectionHeader(
             palette,
             yearMode
-                ? (trendMonths == 12 ? '${_month.year} 年 12 个月趋势' : '${_month.year} 年 1–$trendMonths 月趋势')
+                ? (trendMonths == 12
+                    ? _s('${_month.year} 年 12 个月趋势', '${_month.year} · 12 months')
+                    : _s('${_month.year} 年 1–$trendMonths 月趋势', '${_month.year} · Jan–${L.monthShort(DateTime(_month.year, trendMonths, 1))}'))
                 : (_spanMonths == 1
-                      ? '${_rangeTo.month} 月趋势'
+                      ? _s('${_rangeTo.month} 月趋势', '${L.monthShort(_rangeTo)} trend')
                       : (_rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month
-                            ? '近 $_spanMonths 个月趋势'
-                            : '$_spanMonths 个月趋势')),
+                            ? _s('近 $_spanMonths 个月趋势', 'Last $_spanMonths months')
+                            : _s('$_spanMonths 个月趋势', '$_spanMonths months'))),
             trailing: yearMode ? null : _trendRangeToggle(palette),
           ),
           const SizedBox(height: 6),
@@ -305,9 +326,9 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _legendDot(const Color(kIncomeColor), '收入', palette),
+                    _legendDot(const Color(kIncomeColor), _s('收入', 'Income'), palette),
                     const SizedBox(width: 16),
-                    _legendDot(const Color(kExpenseColor), '支出', palette),
+                    _legendDot(const Color(kExpenseColor), _s('支出', 'Expense'), palette),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -315,13 +336,13 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             ),
           ),
           const SizedBox(height: 18),
-          _sectionHeader(palette, '预算进度'),
+          _sectionHeader(palette, _s('预算进度', 'Budget progress')),
           const SizedBox(height: 10),
           _allBooks
               ? Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(14)),
-                  child: Text('预算按账本单独设置，切回「当前账本」才能看进度', style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
+                  child: Text(_s('预算按账本单独设置，切回「当前账本」才能看进度', 'Budgets are set per book; switch back to This book to see progress'), style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
                 )
               : yearMode
               ? _yearBudgetBlock(palette, split)
@@ -402,21 +423,21 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             children: [
               Flexible(
                 child: chip(
-                  '当前账本 · ${_store.bookNameOf(_store.activeBookId)}',
+                  _s('当前账本 · ${trText(_store.bookNameOf(_store.activeBookId))}', trText(_store.bookNameOf(_store.activeBookId))),
                   !_allBooks,
                   () => setState(() => _allBooks = false),
                   keyName: 'ledger_stats_scope_book',
                 ),
               ),
               const SizedBox(width: 8),
-              chip('全部账本', _allBooks, () => setState(() => _allBooks = true), keyName: 'ledger_stats_scope_all'),
+              chip(_s('全部账本', 'All books'), _allBooks, () => setState(() => _allBooks = true), keyName: 'ledger_stats_scope_all'),
             ],
           ),
         ),
         const SizedBox(width: 8),
-        modeChip('月', _StatsMode.month, 'ledger_stats_mode_month'),
+        modeChip(_s('月', 'Month'), _StatsMode.month, 'ledger_stats_mode_month'),
         const SizedBox(width: 6),
-        modeChip('年', _StatsMode.year, 'ledger_stats_mode_year'),
+        modeChip(_s('年', 'Year'), _StatsMode.year, 'ledger_stats_mode_year'),
       ],
     );
   }
@@ -425,11 +446,11 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   Widget _trendRangeToggle(AppPalette palette) {
     final String label;
     if (_spanMonths == 1) {
-      label = '本月';
+      label = _s('本月', 'This month');
     } else if (_rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month) {
-      label = '$_spanMonths 个月';
+      label = _s('$_spanMonths 个月', '$_spanMonths months');
     } else if (_rangeFrom.year == _rangeTo.year) {
-      label = '${_rangeFrom.month}–${_rangeTo.month} 月';
+      label = _s('${_rangeFrom.month}–${_rangeTo.month} 月', '${L.monthShort(_rangeFrom)}–${L.monthShort(_rangeTo)}');
     } else {
       label = '${_rangeFrom.year % 100}/${_rangeFrom.month}–${_rangeTo.year % 100}/${_rangeTo.month}';
     }
@@ -514,7 +535,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           child: Row(
                             children: [
                               Text(
-                                '${m.year} 年 ${m.month} 月',
+                                _s('${m.year} 年 ${m.month} 月', '${L.monthShort(m)} ${m.year}'),
                                 style: TextStyle(
                                   fontSize: 13.5,
                                   fontWeight: active ? FontWeight.w700 : FontWeight.w500,
@@ -556,7 +577,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 final DateTime? chosen = await _pickOneMonth(
                   palette,
                   value: isFrom ? pickFrom : pickTo,
-                  title: isFrom ? '选择起始月' : '选择结束月',
+                  title: isFrom ? _s('选择起始月', 'Pick start month') : _s('选择结束月', 'Pick end month'),
                 );
                 if (chosen == null) return;
                 setSheet(() {
@@ -573,7 +594,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(11)),
                 child: Text(
-                  '${isFrom ? pickFrom.year : pickTo.year} 年 ${isFrom ? pickFrom.month : pickTo.month} 月',
+                  _s('${isFrom ? pickFrom.year : pickTo.year} 年 ${isFrom ? pickFrom.month : pickTo.month} 月', '${L.monthShort(isFrom ? pickFrom : pickTo)} ${isFrom ? pickFrom.year : pickTo.year}'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
                 ),
               ),
@@ -595,7 +616,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                     border: Border.all(color: active ? palette.brandBlue : Colors.transparent),
                   ),
                   child: Text(
-                    months == 1 ? '本月' : '近 $months 个月',
+                    months == 1 ? _s('本月', 'This month') : _s('近 $months 个月', 'Last $months months'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: active ? FontWeight.w600 : FontWeight.w500,
@@ -616,7 +637,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                     Row(
                       children: [
                         Text(
-                          '统计区间',
+                          _s('统计区间', 'Period'),
                           style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: palette.textPrimary),
                         ),
                         const Spacer(),
@@ -627,15 +648,15 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text('全部按此区间计算', style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.4)),
+                    Text(_s('全部按此区间计算', 'Everything below uses this period'), style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.4)),
                     const SizedBox(height: 14),
                     Row(
                       children: [
-                        Text('从', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                        Text(_s('从', 'From'), style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                         const SizedBox(width: 6),
                         monthBox('ledger_range_from', true),
                         const SizedBox(width: 8),
-                        Text('到', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                        Text(_s('到', 'To'), style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                         const SizedBox(width: 6),
                         monthBox('ledger_range_to', false),
                       ],
@@ -652,8 +673,8 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           alignment: Alignment.center,
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           decoration: BoxDecoration(color: palette.brandBlue, borderRadius: BorderRadius.circular(11)),
-                          child: const Text(
-                            '应用',
+                          child: Text(
+                            _s('应用', 'Apply'),
                             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
                           ),
                         ),
@@ -737,17 +758,19 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
         children: [
           Row(
             children: [
-              cell('收入', L.money(income), const Color(kIncomeColor)),
-              cell('支出', L.money(expense), const Color(kExpenseColor)),
-              cell('结余', L.money(net), net >= 0 ? palette.textPrimary : palette.danger),
+              cell(_s('收入', 'In'), L.money(income), const Color(kIncomeColor)),
+              cell(_s('支出', 'Out'), L.money(expense), const Color(kExpenseColor)),
+              cell(_s('结余', 'Net'), L.money(net), net >= 0 ? palette.textPrimary : palette.danger),
             ],
           ),
           const SizedBox(height: 8),
           Text(
             prevLabel.isEmpty
-                ? '较上一区间：—'
-                : '较 $prevLabel：支出 ${LedgerBreakdown.deltaText(expense, prevExpense)} · '
-                      '收入 ${LedgerBreakdown.deltaText(income, prevIncome)}',
+                ? _s('较上一区间：—', 'vs previous period: —')
+                : _s(
+                    '较 $prevLabel：支出 ${LedgerBreakdown.deltaText(expense, prevExpense)} · 收入 ${LedgerBreakdown.deltaText(income, prevIncome)}',
+                    'vs $prevLabel: out ${LedgerBreakdown.deltaText(expense, prevExpense)} · in ${LedgerBreakdown.deltaText(income, prevIncome)}',
+                  ),
             key: const ValueKey<String>('ledger_stats_prev_overview'),
             style: TextStyle(fontSize: 11.5, color: palette.textTertiary, height: 1.35),
           ),
@@ -786,20 +809,23 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
     }
 
     final String socialValue = s.socialExpenseCents == 0 && s.socialIncomeCents == 0
-        ? '$_periodWord没有转账 / 红包'
-        : '支出 ${L.money(s.socialExpenseCents)} · ${s.socialExpenseCount} 笔';
+        ? _s('$_periodWord没有转账 / 红包', 'No transfers or red packets this period')
+        : _s(
+            '支出 ${L.money(s.socialExpenseCents)} · ${s.socialExpenseCount} 笔',
+            'Out ${L.money(s.socialExpenseCents)} · ${s.socialExpenseCount} entries',
+          );
     final String socialSub = s.socialIncomeCents > 0
-        ? '收入 ${L.money(s.socialIncomeCents)} · ${s.socialIncomeCount} 笔'
+        ? _s('收入 ${L.money(s.socialIncomeCents)} · ${s.socialIncomeCount} 笔', 'In ${L.money(s.socialIncomeCents)} · ${s.socialIncomeCount} entries')
         : '';
     final String transferValue = s.transferCount == 0
-        ? '$_periodWord没有提现 / 充值'
-        : '${L.money(s.transferCents)} · ${s.transferCount} 笔';
-    final String transferSub = s.transferCount == 0 ? '' : '提现 / 充值，不进收支统计';
+        ? _s('$_periodWord没有提现 / 充值', 'No withdrawals or top-ups this period')
+        : _s('${L.money(s.transferCents)} · ${s.transferCount} 笔', '${L.money(s.transferCents)} · ${s.transferCount} entries');
+    final String transferSub = s.transferCount == 0 ? '' : _s('提现 / 充值，不进收支统计', 'Withdrawals and top-ups, excluded from totals');
     final String refundValue = s.refundedExpenseCount == 0
-        ? '$_periodWord没有退款'
-        : '原单 ${L.money(s.refundedExpenseCents)} · ${s.refundedExpenseCount} 笔';
+        ? _s('$_periodWord没有退款', 'No refunds this period')
+        : _s('原单 ${L.money(s.refundedExpenseCents)} · ${s.refundedExpenseCount} 笔', 'Originals ${L.money(s.refundedExpenseCents)} · ${s.refundedExpenseCount} entries');
     final String refundSub = s.refundIncomeCount > 0
-        ? '退回 ${L.money(s.refundIncomeCents)} · ${s.refundIncomeCount} 笔'
+        ? _s('退回 ${L.money(s.refundIncomeCents)} · ${s.refundIncomeCount} 笔', 'Refunded ${L.money(s.refundIncomeCents)} · ${s.refundIncomeCount} entries')
         : '';
 
     return Container(
@@ -808,7 +834,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('真实消费', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+          Text(_s('真实消费', 'Real spending'), style: TextStyle(fontSize: 11, color: palette.textTertiary)),
           const SizedBox(height: 3),
           Text(
             L.money(s.consumptionCents),
@@ -820,22 +846,24 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             ),
           ),
           const SizedBox(height: 2),
-          Text('${s.consumptionCount} 笔 · 已剔除人情往来与退款原单', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+          Text(_s('${s.consumptionCount} 笔 · 已剔除人情往来与退款原单', '${s.consumptionCount} entries · gifts and refunded originals excluded'), style: TextStyle(fontSize: 11, color: palette.textTertiary)),
           if (prev != null && prevLabel.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                '较 $prevLabel ${LedgerBreakdown.deltaText(s.consumptionCents, prev.consumptionCents)}'
-                '（${L.money(prev.consumptionCents)} → ${L.money(s.consumptionCents)}）',
+                _s(
+                  '较 $prevLabel ${LedgerBreakdown.deltaText(s.consumptionCents, prev.consumptionCents)}（${L.money(prev.consumptionCents)} → ${L.money(s.consumptionCents)}）',
+                  'vs $prevLabel: ${LedgerBreakdown.deltaText(s.consumptionCents, prev.consumptionCents)} (${L.money(prev.consumptionCents)} → ${L.money(s.consumptionCents)})',
+                ),
                 key: const ValueKey<String>('ledger_stats_prev_consumption'),
                 style: TextStyle(fontSize: 11, color: palette.textTertiary),
               ),
             ),
           const SizedBox(height: 8),
           Divider(height: 1, thickness: 1, color: palette.cardStroke),
-          line('人情往来', socialValue, sub: socialSub),
-          line('资金搬运', transferValue, sub: transferSub),
-          line('退款冲抵', refundValue, sub: refundSub),
+          line(_s('人情往来', 'Gifts'), socialValue, sub: socialSub),
+          line(_s('资金搬运', 'Transfers'), transferValue, sub: transferSub),
+          line(_s('退款冲抵', 'Refunds'), refundValue, sub: refundSub),
         ],
       ),
     );
@@ -846,7 +874,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(14)),
-        child: Text('$_periodWord还没有支出', style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
+        child: Text(_s('$_periodWord还没有支出', 'No expenses here yet'), style: TextStyle(fontSize: 12.5, color: palette.textTertiary)),
       );
     }
     final List<MerchantTotal> top = merchants.take(6).toList();
@@ -903,7 +931,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
                         ),
                         const SizedBox(height: 1),
-                        Text('${top[i].count} 笔', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+                        Text(_s('${top[i].count} 笔', '${top[i].count} entries'), style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
                       ],
                     ),
                   ],
@@ -928,7 +956,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           Row(
             children: [
               Text(
-                '碎笔（单笔 < ¥${(LedgerBreakdown.microThresholdCents / 100).toStringAsFixed(0)}）',
+                _s('碎笔（单笔 < ¥${(LedgerBreakdown.microThresholdCents / 100).toStringAsFixed(0)}）', 'Small spends (under ¥${(LedgerBreakdown.microThresholdCents / 100).toStringAsFixed(0)})'),
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
               ),
               const Spacer(),
@@ -941,7 +969,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
                     child: Row(
                       children: [
-                        Text(_microExpanded ? '收起' : '展开', style: TextStyle(fontSize: 12, color: palette.brandBlue)),
+                        Text(_microExpanded ? _s('收起', 'Collapse') : _s('展开', 'Expand'), style: TextStyle(fontSize: 12, color: palette.brandBlue)),
                         Icon(
                           _microExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
                           size: 16,
@@ -956,8 +984,11 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           const SizedBox(height: 6),
           Text(
             s.microCount == 0
-                ? '$_periodWord没有 5 元以下的支出'
-                : '${s.microCount} 笔 · ${L.money(s.microCents)} · 占真实消费 ${share.toStringAsFixed(1)}%',
+                ? _s('$_periodWord没有 5 元以下的支出', 'No spends under ¥5 this period')
+                : _s(
+                    '${s.microCount} 笔 · ${L.money(s.microCents)} · 占真实消费 ${share.toStringAsFixed(1)}%',
+                    '${s.microCount} entries · ${L.money(s.microCents)} · ${share.toStringAsFixed(1)}% of real spending',
+                  ),
             style: TextStyle(fontSize: 12.5, color: palette.textSecondary, height: 1.35),
           ),
           if (_microExpanded && s.microMerchants.isNotEmpty) ...[
@@ -978,7 +1009,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       ),
                     ),
                     Text(
-                      '${m.count} 笔 · ${L.money(m.cents)}',
+                      _s('${m.count} 笔 · ${L.money(m.cents)}', '${m.count} entries · ${L.money(m.cents)}'),
                       style: TextStyle(fontSize: 12, color: palette.textTertiary),
                     ),
                   ],
@@ -1000,7 +1031,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('设置', style: TextStyle(fontSize: 12, color: palette.brandBlue)),
+            Text(_s('设置', 'Settings'), style: TextStyle(fontSize: 12, color: palette.brandBlue)),
             Icon(Icons.chevron_right_rounded, size: 16, color: palette.brandBlue),
           ],
         ),
@@ -1084,28 +1115,28 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        '固定支出的识别条件',
+                        _s('固定支出的识别条件', 'How fixed costs are detected'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.textPrimary),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '放宽会多认几个，收紧只留最规整的。手动标记的商户不受这些条件限制。',
+                        _s('放宽会多认几个，收紧只留最规整的。手动标记的商户不受这些条件限制。', 'Looser picks up more, tighter keeps only the regulars. Merchants you tag by hand ignore these rules.'),
                         style: TextStyle(fontSize: 11.5, color: p.textTertiary, height: 1.4),
                       ),
                       const SizedBox(height: 4),
                       sliderRow(
                         id: 'months',
-                        label: '至少连续出现',
+                        label: _s('至少连续出现', 'Appears for at least'),
                         value: rules.minMonths.toDouble(),
                         min: FixedRules.minMonthsFloor.toDouble(),
                         max: FixedRules.minMonthsCeil.toDouble(),
                         divisions: FixedRules.minMonthsCeil - FixedRules.minMonthsFloor,
-                        valueText: '${rules.minMonths} 个月',
+                        valueText: _s('${rules.minMonths} 个月', '${rules.minMonths} months'),
                         onChanged: (double v) => _store.setFixedRules(minMonths: v.round()),
                       ),
                       sliderRow(
                         id: 'deviation',
-                        label: '每月金额波动不超过',
+                        label: _s('每月金额波动不超过', 'Monthly amount varies by'),
                         value: rules.maxDeviation * 100,
                         min: FixedRules.deviationFloorPct.toDouble(),
                         max: FixedRules.deviationCeilPct.toDouble(),
@@ -1115,32 +1146,32 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       ),
                       sliderRow(
                         id: 'permonth',
-                        label: '平均每月最多几笔',
+                        label: _s('平均每月最多几笔', 'Max entries per month'),
                         value: rules.maxPerMonth * 10,
                         min: FixedRules.perMonthFloorTenth.toDouble(),
                         max: FixedRules.perMonthCeilTenth.toDouble(),
                         divisions: FixedRules.perMonthCeilTenth - FixedRules.perMonthFloorTenth,
-                        valueText: '${rules.maxPerMonth.toStringAsFixed(1)} 笔',
+                        valueText: _s('${rules.maxPerMonth.toStringAsFixed(1)} 笔', '${rules.maxPerMonth.toStringAsFixed(1)} entries'),
                         onChanged: (double v) => _store.setFixedRules(perMonthTenth: v.round()),
                       ),
                       sliderRow(
                         id: 'lookback',
-                        label: '往前看几个月',
+                        label: _s('往前看几个月', 'Look back'),
                         value: rules.lookbackMonths.toDouble(),
                         min: FixedRules.lookbackFloor.toDouble(),
                         max: FixedRules.lookbackCeil.toDouble(),
                         divisions: FixedRules.lookbackCeil - FixedRules.lookbackFloor,
-                        valueText: '${rules.lookbackMonths} 个月',
+                        valueText: _s('${rules.lookbackMonths} 个月', '${rules.lookbackMonths} months'),
                         onChanged: (double v) => _store.setFixedRules(lookbackMonths: v.round()),
                       ),
                       sliderRow(
                         id: 'stale',
-                        label: '最近一次距今最多',
+                        label: _s('最近一次距今最多', 'Last seen within'),
                         value: rules.maxStaleMonths.toDouble(),
                         min: FixedRules.staleFloor.toDouble(),
                         max: FixedRules.staleCeil.toDouble(),
                         divisions: FixedRules.staleCeil - FixedRules.staleFloor,
-                        valueText: '${rules.maxStaleMonths} 个月',
+                        valueText: _s('${rules.maxStaleMonths} 个月', '${rules.maxStaleMonths} months'),
                         onChanged: (double v) => _store.setFixedRules(maxStaleMonths: v.round()),
                       ),
                       const SizedBox(height: 2),
@@ -1150,9 +1181,11 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                         decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(10)),
                         child: Text(
                           auto.isEmpty
-                              ? '当前条件下自动认出 0 项'
-                              : '当前条件下自动认出 ${auto.length} 项：${auto.take(4).map((FixedExpense f) => f.name).join('、')}'
-                                    '${auto.length > 4 ? ' 等' : ''}',
+                              ? _s('当前条件下自动认出 0 项', 'Nothing detected under these rules')
+                              : _s(
+                                  '当前条件下自动认出 ${auto.length} 项：${auto.take(4).map((FixedExpense f) => f.name).join('、')}${auto.length > 4 ? ' 等' : ''}',
+                                  'Detected ${auto.length} under these rules: ${auto.take(4).map((FixedExpense f) => f.name).join(', ')}${auto.length > 4 ? ', …' : ''}',
+                                ),
                           key: const ValueKey<String>('ledger_fixed_rules_result'),
                           style: TextStyle(fontSize: 12, color: p.textSecondary, height: 1.45),
                         ),
@@ -1169,14 +1202,14 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                                     setSheet(() {});
                                   },
                             child: Text(
-                              '恢复默认',
+                              _s('恢复默认', 'Reset'),
                               style: TextStyle(fontSize: 12, color: rules.isDefault ? p.textTertiary : p.brandBlue),
                             ),
                           ),
                           const Spacer(),
                           TextButton(
                             onPressed: () => Navigator.of(ctx).pop(),
-                            child: Text('完成', style: TextStyle(fontSize: 13, color: p.brandBlue)),
+                            child: Text(_s('完成', 'Done'), style: TextStyle(fontSize: 13, color: p.brandBlue)),
                           ),
                           const SizedBox(width: 8),
                         ],
@@ -1204,9 +1237,10 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
         children: [
           if (items.isEmpty)
             Text(
-              '还没认出固定支出。自动识别的条件是：同一商户连续 ${FixedRules.fromStore(_store).minMonths} 个月出现、'
-              '每月金额波动 ≤ ${(FixedRules.fromStore(_store).maxDeviation * 100).round()}%、'
-              '平均每月 ≤ ${FixedRules.fromStore(_store).maxPerMonth} 笔；也可以点右上角「设置」手动标或放宽条件。',
+              _s(
+                '还没认出固定支出。自动识别的条件是：同一商户连续 ${FixedRules.fromStore(_store).minMonths} 个月出现、每月金额波动 ≤ ${(FixedRules.fromStore(_store).maxDeviation * 100).round()}%、平均每月 ≤ ${FixedRules.fromStore(_store).maxPerMonth} 笔；也可以点右上角「设置」手动标或放宽条件。',
+                'No fixed costs detected yet. Auto-detection needs the same merchant for ${FixedRules.fromStore(_store).minMonths} months, monthly variation within ${(FixedRules.fromStore(_store).maxDeviation * 100).round()}%, and at most ${FixedRules.fromStore(_store).maxPerMonth} entries a month. Tap Settings to tag one by hand or loosen the rules.',
+              ),
               key: const ValueKey<String>('ledger_fixed_empty'),
               style: TextStyle(fontSize: 12, color: palette.textTertiary, height: 1.45),
             )
@@ -1215,12 +1249,12 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
               children: [
                 Expanded(
                   child: Text(
-                    '每月约 ${L.money(total)} · ${items.length} 项',
+                    _s('每月约 ${L.money(total)} · ${items.length} 项', 'About ${L.money(total)} a month · ${items.length} items'),
                     key: const ValueKey<String>('ledger_fixed_total'),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
                   ),
                 ),
-                Text('固定支出', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+                Text(_s('固定支出', 'Fixed costs'), style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
               ],
             ),
             const SizedBox(height: 6),
@@ -1242,7 +1276,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                         ),
                       ),
                       Text(
-                        '${items[i].months} 个月 · 每月 ${L.money(items[i].monthlyCents)}',
+                        _s('${items[i].months} 个月 · 每月 ${L.money(items[i].monthlyCents)}', '${items[i].months} months · ${L.money(items[i].monthlyCents)} a month'),
                         style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                       ),
                     ],
@@ -1254,7 +1288,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           ],
           const SizedBox(height: 8),
           Text(
-            remind ? '每月 ${_store.fixedReminderDay} 日提醒已开' : '每月提醒未开，点右上角「设置」可以开',
+            remind ? _s('每月 ${_store.fixedReminderDay} 日提醒已开', 'Monthly reminder on, day ${_store.fixedReminderDay}') : _s('每月提醒未开，点右上角「设置」可以开', 'Monthly reminder off; tap Settings to turn it on'),
             key: const ValueKey<String>('ledger_fixed_remind_state'),
             style: TextStyle(fontSize: 10.5, color: palette.textTertiary),
           ),
@@ -1324,7 +1358,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '固定支出设置',
+                      _s('固定支出设置', 'Fixed cost settings'),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.textPrimary),
                     ),
                     const SizedBox(height: 4),
@@ -1343,18 +1377,20 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text('识别条件', style: TextStyle(fontSize: 12.5, color: p.textPrimary)),
+                                  Text(_s('识别条件', 'Detection rules'), style: TextStyle(fontSize: 12.5, color: p.textPrimary)),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${FixedRules.fromStore(_store).summary} · 回看 ${_store.fixedLookbackMonths} 个月'
-                                    '${FixedRules.fromStore(_store).isDefault ? '（默认）' : ''}',
+                                    _s(
+                                      '${FixedRules.fromStore(_store).summary} · 回看 ${_store.fixedLookbackMonths} 个月${FixedRules.fromStore(_store).isDefault ? '（默认）' : ''}',
+                                      '${trText(FixedRules.fromStore(_store).summary)} · ${_store.fixedLookbackMonths} months back${FixedRules.fromStore(_store).isDefault ? ' (default)' : ''}',
+                                    ),
                                     key: const ValueKey<String>('ledger_fixed_rules_summary'),
                                     style: TextStyle(fontSize: 11, color: p.textTertiary, height: 1.35),
                                   ),
                                 ],
                               ),
                             ),
-                            Text('调整', style: TextStyle(fontSize: 12, color: p.brandBlue)),
+                            Text(_s('调整', 'Adjust'), style: TextStyle(fontSize: 12, color: p.brandBlue)),
                             Icon(Icons.chevron_right_rounded, size: 16, color: p.brandBlue),
                           ],
                         ),
@@ -1365,9 +1401,9 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       key: const ValueKey<String>('ledger_fixed_remind_switch'),
                       contentPadding: EdgeInsets.zero,
                       value: remind,
-                      title: Text('每月提醒', style: TextStyle(fontSize: 13.5, color: p.textPrimary)),
+                      title: Text(_s('每月提醒', 'Monthly reminder'), style: TextStyle(fontSize: 13.5, color: p.textPrimary)),
                       subtitle: Text(
-                        remind ? '每月 ${_store.fixedReminderDay} 日上午 9 点提醒一次当月固定支出' : '开了会在每月固定日子弹一条通知，提示核对固定支出',
+                        remind ? _s('每月 ${_store.fixedReminderDay} 日上午 9 点提醒一次当月固定支出', 'Notifies once at 9 AM on day ${_store.fixedReminderDay} to review fixed costs') : _s('开了会在每月固定日子弹一条通知，提示核对固定支出', 'Turns on a monthly notification to review fixed costs'),
                         style: TextStyle(fontSize: 11, color: p.textTertiary),
                       ),
                       onChanged: (bool v) async {
@@ -1376,14 +1412,14 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                         if (mounted) setState(() {});
                         final bool granted = await _syncFixedReminders(ask: true);
                         if (!granted && v && mounted) {
-                          AppToast.show(context, const SnackBar(content: Text('通知权限没给，提醒暂时不会弹；可在系统设置里打开')));
+                          AppToast.show(context, SnackBar(content: Text(_s('通知权限没给，提醒暂时不会弹；可在系统设置里打开', 'Notifications are not allowed, so the reminder stays off; enable them in system settings'))));
                         }
                         if (mounted) setState(() {});
                       },
                     ),
                     if (remind) ...[
                       const SizedBox(height: 2),
-                      Text('提醒日', style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
+                      Text(_s('提醒日', 'Reminder day'), style: TextStyle(fontSize: 11.5, color: p.textSecondary)),
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 8,
@@ -1406,7 +1442,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  '$d 日',
+                                  _s('$d 日', 'Day $d'),
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: _store.fixedReminderDay == d ? p.brandBlue : p.textTertiary,
@@ -1425,7 +1461,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                       child: candidates.isEmpty
                           ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              child: Text('这个区间里还没有可选的商户', style: TextStyle(fontSize: 12.5, color: p.textTertiary)),
+                              child: Text(_s('这个区间里还没有可选的商户', 'No merchants in this period yet'), style: TextStyle(fontSize: 12.5, color: p.textTertiary)),
                             )
                           : ListView.builder(
                               key: const ValueKey<String>('ledger_fixed_candidates'),
@@ -1452,7 +1488,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                                   subtitle: f == null
                                       ? null
                                       : Text(
-                                          '${f.months} 个月 · 每月 ${L.money(f.monthlyCents)}',
+                                          _s('${f.months} 个月 · 每月 ${L.money(f.monthlyCents)}', '${f.months} months · ${L.money(f.monthlyCents)} a month'),
                                           style: TextStyle(fontSize: 11, color: p.textTertiary),
                                         ),
                                   onChanged: (bool? v) async {
@@ -1472,18 +1508,18 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           key: const ValueKey<String>('ledger_fixed_test'),
                           onPressed: () async {
                             final bool ok = await LedgerNative.testAlarm(
-                              title: '固定支出测试提醒',
-                              body: '这条是记账自检通知，15 秒后弹出；能收到就说明提醒链路是通的',
+                              title: _s('固定支出测试提醒', 'Fixed cost test reminder'),
+                              body: _s('这条是记账自检通知，15 秒后弹出；能收到就说明提醒链路是通的', 'Ledger self-check: it shows up in 15 seconds. If you get it, reminders work.'),
                             );
                             if (!mounted) return;
-                            AppToast.show(context, SnackBar(content: Text(ok ? '15 秒后弹测试通知，注意看通知栏' : '排不上测试通知，先检查通知权限')));
+                            AppToast.show(context, SnackBar(content: Text(ok ? _s('15 秒后弹测试通知，注意看通知栏', 'Test notification in 15 seconds; watch the shade') : _s('排不上测试通知，先检查通知权限', 'Could not schedule the test; check notification permission'))));
                           },
-                          child: Text('试一条通知', style: TextStyle(fontSize: 12, color: p.brandBlue)),
+                          child: Text(_s('试一条通知', 'Send a test'), style: TextStyle(fontSize: 12, color: p.brandBlue)),
                         ),
                         const Spacer(),
                         TextButton(
                           onPressed: () => Navigator.of(ctx).pop(),
-                          child: Text('完成', style: TextStyle(fontSize: 13, color: p.brandBlue)),
+                          child: Text(_s('完成', 'Done'), style: TextStyle(fontSize: 13, color: p.brandBlue)),
                         ),
                       ],
                     ),
@@ -1514,7 +1550,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
       );
     }
 
-    return Row(children: [item(EntryType.expense, '支出'), item(EntryType.income, '收入')]);
+    return Row(children: [item(EntryType.expense, _s('支出', 'Expense')), item(EntryType.income, _s('收入', 'Income'))]);
   }
 
   Widget _pieBlock(
@@ -1528,7 +1564,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
         height: 120,
         alignment: Alignment.center,
         decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(14)),
-        child: Text('$_periodWord还没有记录', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+        child: Text(_s('$_periodWord还没有记录', 'No records here yet'), style: TextStyle(fontSize: 13, color: palette.textTertiary)),
       );
     }
     final List<PieSlice> slices = <PieSlice>[];
@@ -1536,7 +1572,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
       ..sort((MapEntry<String, int> a, MapEntry<String, int> b) => b.value.compareTo(a.value));
     for (final MapEntry<String, int> e in sorted) {
       final LedgerCategory? c = _store.categoryById(e.key);
-      slices.add(PieSlice(label: c?.name ?? '未分类', value: e.value, color: Color(c?.color ?? 0xFF8A6A5B)));
+      slices.add(PieSlice(label: trText(c?.name ?? '未分类'), value: e.value, color: Color(c?.color ?? 0xFF8A6A5B)));
     }
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
@@ -1551,7 +1587,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('合计 ${L.money(total)}', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                    Text(_s('合计 ${L.money(total)}', 'Total ${L.money(total)}'), style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                     const SizedBox(height: 6),
                     for (final PieSlice s in slices.take(3))
                       Padding(
@@ -1645,7 +1681,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '$_rangeLabel · ${list.length} 笔 · 合计 ${L.money(sum)}',
+                            _s('$_rangeLabel · ${list.length} 笔 · 合计 ${L.money(sum)}', '$_rangeLabel · ${list.length} entries · ${L.money(sum)}'),
                             style: TextStyle(fontSize: 11.5, color: p.textTertiary),
                           ),
                           const SizedBox(height: 6),
@@ -1669,7 +1705,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text('在流水列表里看', style: TextStyle(fontSize: 12, color: p.brandBlue)),
+                                Text(_s('在流水列表里看', 'Open in the list'), style: TextStyle(fontSize: 12, color: p.brandBlue)),
                                 Icon(Icons.chevron_right_rounded, size: 14, color: p.brandBlue),
                               ],
                             ),
@@ -1691,7 +1727,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 child: list.isEmpty
                     ? Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text('这个区间里没有相关流水', style: TextStyle(fontSize: 12.5, color: p.textTertiary)),
+                        child: Text(_s('这个区间里没有相关流水', 'No matching entries in this period'), style: TextStyle(fontSize: 12.5, color: p.textTertiary)),
                       )
                     : ListView.separated(
                         key: const ValueKey<String>('ledger_drill_list'),
@@ -1711,9 +1747,10 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                           final int sep = note.indexOf(' · ');
                           final String detail = sep > 0 ? note.substring(sep + 3).trim() : '';
                           final bool detailIsNoise = detail.startsWith('商户单号') || detail.isEmpty;
+                          // tags 是存储值（中文），显示处才翻
                           final List<String> marks = <String>[
-                            if (e.refunded) '已退款',
-                            ...e.tags.where((String t) => t == LedgerBreakdown.refundTag || t == '转账' || t == '红包'),
+                            if (e.refunded) trText('已退款'),
+                            ...e.tags.where((String t) => t == LedgerBreakdown.refundTag || t == '转账' || t == '红包').map(trText),
                           ];
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: 9),
@@ -1736,7 +1773,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        merchantName.isEmpty ? (note.isEmpty ? '无备注' : note) : merchantName,
+                                        merchantName.isEmpty ? (note.isEmpty ? trText('无备注') : note) : merchantName,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(fontSize: 12.5, color: p.textPrimary, height: 1.3),
@@ -1791,7 +1828,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
     return GestureDetector(
       key: ValueKey<String>('ledger_drill_cat_${e.key}'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => _drill(title: c?.name ?? '未分类', categoryId: e.key, type: _pieType),
+      onTap: () => _drill(title: trText(c?.name ?? '未分类'), categoryId: e.key, type: _pieType),
       child: _rankRowBody(palette, rank, e, total, c, ratio, prevCents),
     );
   }
@@ -1828,7 +1865,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        c?.name ?? '未分类',
+                        trText(c?.name ?? '未分类'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 13, color: palette.textPrimary),
@@ -1877,7 +1914,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
         child: Divider(height: 1, thickness: 1, color: palette.cardStroke),
       ),
       Text(
-        '分类预算（月预算 × $monthsCount 个月）',
+        _s('分类预算（月预算 × $monthsCount 个月）', 'Category budgets (monthly × $monthsCount months)'),
         key: const ValueKey<String>('ledger_span_cat_title'),
         style: TextStyle(fontSize: 10.5, color: palette.textTertiary),
       ),
@@ -1898,7 +1935,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(c?.name ?? '分类', style: TextStyle(fontSize: 12, color: palette.textPrimary)),
+                        child: Text(trText(c?.name ?? '分类'), style: TextStyle(fontSize: 12, color: palette.textPrimary)),
                       ),
                       Text(
                         '${L.plain(used)} / ${L.plain(cap)}',
@@ -1945,7 +1982,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           Row(
             children: [
               Expanded(
-                child: Text('区间消费（$monthsCount 个月）', style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                child: Text(_s('区间消费（$monthsCount 个月）', 'Spending in this period ($monthsCount months)'), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
               ),
               Text(
                 L.money(s.consumptionCents),
@@ -1955,7 +1992,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           ),
           const SizedBox(height: 5),
           Text(
-            hasBudget ? '${L.plain(s.consumptionCents)} / ${L.plain(cap)}' : '月均 ${L.money(avg)} · 按 $monthsCount 个月算',
+            hasBudget ? '${L.plain(s.consumptionCents)} / ${L.plain(cap)}' : _s('月均 ${L.money(avg)} · 按 $monthsCount 个月算', 'Avg ${L.money(avg)} · over $monthsCount months'),
             key: const ValueKey<String>('ledger_span_budget_used'),
             style: TextStyle(fontSize: 12, color: over ? palette.danger : palette.textSecondary),
           ),
@@ -1973,19 +2010,19 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             const SizedBox(height: 6),
             Text(
               over
-                  ? '超出累计上限 ${L.money(-left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}'
-                  : '还剩 ${L.money(left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}',
+                  ? _s('超出累计上限 ${L.money(-left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}', 'Over the cap by ${L.money(-left)} · avg ${L.money(avg)}, budget ${L.money(monthly)}')
+                  : _s('还剩 ${L.money(left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}', 'Left ${L.money(left)} · avg ${L.money(avg)}, budget ${L.money(monthly)}'),
               key: const ValueKey<String>('ledger_span_budget_left'),
               style: TextStyle(fontSize: 11.5, color: over ? palette.danger : palette.textSecondary),
             ),
             const SizedBox(height: 6),
             Text(
-              '上限按「月预算 × $monthsCount 个月」算；某个月单独超没超，切回单月看',
+              _s('上限按「月预算 × $monthsCount 个月」算；某个月单独超没超，切回单月看', 'The cap is the monthly budget × $monthsCount months; switch to a single month to see its own overspend'),
               style: TextStyle(fontSize: 10.5, color: palette.textTertiary),
             ),
           ] else ...[
             const SizedBox(height: 6),
-            Text('还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+            Text(_s(_s('还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限', 'No budget yet; add a monthly cap in Ledger settings > Budgets'), 'No budget yet; add a monthly cap in Ledger settings > Budgets'), style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
           ],
           ..._catBudgetRows(
             palette,
@@ -2018,7 +2055,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             children: [
               Expanded(
                 child: Text(
-                  months == 12 ? '年度消费' : '年度消费（已过 $months 个月）',
+                  months == 12 ? _s('年度消费', 'Yearly spending') : _s('年度消费（已过 $months 个月）', 'Yearly spending ($months months so far)'),
                   style: TextStyle(fontSize: 13, color: palette.textPrimary),
                 ),
               ),
@@ -2030,7 +2067,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           ),
           const SizedBox(height: 5),
           Text(
-            hasBudget ? '${L.plain(s.consumptionCents)} / ${L.plain(cap)}' : '月均 ${L.money(avg)} · 按已过 $months 个月算',
+            hasBudget ? '${L.plain(s.consumptionCents)} / ${L.plain(cap)}' : _s('月均 ${L.money(avg)} · 按已过 $months 个月算', 'Avg ${L.money(avg)} · over $months months so far'),
             key: const ValueKey<String>('ledger_span_budget_used'),
             style: TextStyle(fontSize: 12, color: over ? palette.danger : palette.textSecondary),
           ),
@@ -2048,19 +2085,19 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
             const SizedBox(height: 6),
             Text(
               over
-                  ? '超出累计上限 ${L.money(-left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}'
-                  : '还剩 ${L.money(left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}',
+                  ? _s('超出累计上限 ${L.money(-left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}', 'Over the cap by ${L.money(-left)} · avg ${L.money(avg)}, budget ${L.money(monthly)}')
+                  : _s('还剩 ${L.money(left)} · 月均 ${L.money(avg)}，月预算 ${L.money(monthly)}', 'Left ${L.money(left)} · avg ${L.money(avg)}, budget ${L.money(monthly)}'),
               key: const ValueKey<String>('ledger_span_budget_left'),
               style: TextStyle(fontSize: 11.5, color: over ? palette.danger : palette.textSecondary),
             ),
             const SizedBox(height: 6),
             Text(
-              '上限按「月预算 × $months 个月」算；某个月单独超没超，切回「月」看',
+              _s('上限按「月预算 × $months 个月」算；某个月单独超没超，切回「月」看', 'The cap is the monthly budget × $months months; switch back to Month to see a single month'),
               style: TextStyle(fontSize: 10.5, color: palette.textTertiary),
             ),
           ] else ...[
             const SizedBox(height: 6),
-            Text('还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+            Text(_s(_s('还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限', 'No budget yet; add a monthly cap in Ledger settings > Budgets'), 'No budget yet; add a monthly cap in Ledger settings > Budgets'), style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
           ],
           ..._catBudgetRows(palette, months, DateTime(_month.year, 1, 1), DateTime(_month.year, months + 1, 1)),
         ],
@@ -2078,7 +2115,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
           children: [
             Expanded(
               child: Text(
-                '还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限',
+                _s('还没有设置预算，可以在「记账设置 → 预算」里加一个月度上限', 'No budget yet; add a monthly cap in Ledger settings > Budgets'),
                 style: TextStyle(fontSize: 12.5, color: palette.textTertiary),
               ),
             ),
@@ -2098,7 +2135,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('总预算', style: TextStyle(fontSize: 13, color: palette.textPrimary)),
+                    child: Text(_s('总预算', 'Total budget'), style: TextStyle(fontSize: 13, color: palette.textPrimary)),
                   ),
                   Text(
                     '${L.plain(expense)} / ${L.plain(b.totalCents)}',
@@ -2117,7 +2154,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                 ),
               ),
               const SizedBox(height: 4),
-              Text('按真实消费算，不含人情往来与退款原单', style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
+              Text(_s('按真实消费算，不含人情往来与退款原单', 'Based on real spending; gifts and refunded originals excluded'), style: TextStyle(fontSize: 10.5, color: palette.textTertiary)),
             ],
           ),
         ),
@@ -2139,7 +2176,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(c?.name ?? '分类', style: TextStyle(fontSize: 12.5, color: palette.textPrimary)),
+                    child: Text(trText(c?.name ?? '分类'), style: TextStyle(fontSize: 12.5, color: palette.textPrimary)),
                   ),
                   Text(
                     '${L.plain(used)} / ${L.plain(e.value)}',

@@ -6,6 +6,7 @@ import '../models/ledger_models.dart';
 import '../services/ledger_native.dart';
 import 'ledger_edit_page.dart';
 import 'ledger_page.dart';
+import '../../i18n/tr.dart';
 
 /// 账本锁：进记账前先过指纹/面容，失败就停在锁屏，不把账单露在外面
 class LedgerLockPage extends StatefulWidget {
@@ -52,14 +53,18 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
       _failed = false;
       _error = null;
     });
-    final bool ok = await LedgerNative.authenticate(title: '解锁记账', subtitle: '验证指纹或面容后查看账单');
+    final String failText = tr(context, '没解锁成功，可以再试一次');
+    final bool ok = await LedgerNative.authenticate(
+      title: tr(context, '解锁记账'),
+      subtitle: tr(context, '验证指纹或面容后查看账单'),
+    );
     if (!mounted) return;
     if (ok) {
       _enter();
     } else {
       setState(() {
         _failed = true;
-        _error = '没解锁成功，可以再试一次';
+        _error = failText;
       });
     }
   }
@@ -78,11 +83,11 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('这一步会关掉账本锁'),
-        content: const Text('当前设备没有可用的指纹或面容识别。关掉锁以后，谁拿到手机都能直接看账单；之后在「记账设置」里可以重新打开。'),
+        title: Text(tr(ctx, '这一步会关掉账本锁')),
+        content: Text(tr(ctx, '当前设备没有可用的指纹或面容识别。关掉锁以后，谁拿到手机都能直接看账单；之后在「记账设置」里可以重新打开。')),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('先不关')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('关掉并进入')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(tr(ctx, '先不关'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(tr(ctx, '关掉并进入'))),
         ],
       ),
     );
@@ -116,12 +121,16 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
               ),
               const SizedBox(height: 18),
               Text(
-                '记账已上锁',
+                tr(context, '记账已上锁'),
                 style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
               const SizedBox(height: 8),
               Text(
-                _checking ? '正在检查设备解锁能力…' : (_available ? '请验证指纹或面容进入' : '这台设备没有可用的指纹 / 面容识别'),
+                _checking
+                    ? tr(context, '正在检查设备解锁能力…')
+                    : (_available
+                        ? tr(context, '请验证指纹或面容进入')
+                        : tr(context, '这台设备没有可用的指纹 / 面容识别')),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 13, color: palette.textSecondary),
               ),
@@ -140,7 +149,7 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
                       backgroundColor: palette.brandBlue,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: Text(_failed ? '再试一次' : '验证并进入'),
+                    child: Text(_failed ? tr(context, '再试一次') : tr(context, '验证并进入')),
                   ),
                 ),
               if (!_available && !_checking) ...[
@@ -153,12 +162,12 @@ class _LedgerLockPageState extends State<LedgerLockPage> {
                       backgroundColor: palette.brandBlue,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
-                    child: const Text('关掉账本锁并进入'),
+                    child: Text(tr(context, '关掉账本锁并进入')),
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  '想保留上锁：去系统设置里录入指纹或面容，再回来验证',
+                  tr(context, '想保留上锁：去系统设置里录入指纹或面容，再回来验证'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: palette.textTertiary),
                 ),

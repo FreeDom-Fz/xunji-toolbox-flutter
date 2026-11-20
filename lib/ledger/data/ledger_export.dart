@@ -1,4 +1,6 @@
 import '../../export/export_writer.dart';
+import '../../i18n/app_language.dart';
+import '../../i18n/tr.dart';
 import '../models/ledger_models.dart';
 import 'ledger_store.dart';
 
@@ -22,12 +24,14 @@ class LedgerExport {
   /// 多账本后导出**全部账本**，用「账本」列区分；只想看一本时按该列筛选即可。
   static String buildCsv(List<LedgerEntry> entries, LedgerStore store) {
     final StringBuffer buf = StringBuffer();
-    buf.writeln(<String>['账本', '日期', '时间', '类型', '分类', '账户', '金额', '备注', '标签'].map(_cell).join(','));
+    final bool en = LanguageStore.instance.isEnglish;
+    buf.writeln(<String>['账本', '日期', '时间', '类型', '分类', '账户', '金额', '备注', '标签'].map((String h) => _cell(trText(h))).join(','));
     for (final LedgerEntry e in entries) {
-      final String catName = e.type == EntryType.transfer ? '转账' : (store.categoryById(e.categoryId)?.name ?? '未分类');
-      final String accName = store.accountById(e.accountId)?.name ?? '未知账户';
+      final String catName = trText(e.type == EntryType.transfer ? '转账' : (store.categoryById(e.categoryId)?.name ?? '未分类'));
+      // 文件内容跟着界面语言，方便英文用户直接用 Excel 打开
+      final String accName = trText(store.accountById(e.accountId)?.name ?? '未知账户');
       final String accText = e.type == EntryType.transfer
-          ? '$accName → ${store.accountById(e.toAccountId)?.name ?? '未知账户'}'
+          ? '$accName → ${trText(store.accountById(e.toAccountId)?.name ?? '未知账户')}'
           : accName;
       buf.writeln(
         <String>[
@@ -39,7 +43,7 @@ class LedgerExport {
           accText,
           amountText(e.amountCents),
           e.note,
-          e.tags.join('、'),
+          e.tags.map(trText).join(en ? ', ' : '、'),
         ].map(_cell).join(','),
       );
     }
@@ -48,12 +52,12 @@ class LedgerExport {
   }
 
   static Future<String?> shareCsv(List<LedgerEntry> entries, LedgerStore store) {
-    final String name = '寻烬-记账-${ExportWriter.stamp()}.csv';
+    final String name = LanguageStore.instance.isEnglish ? 'Xunji-Ledger-${ExportWriter.stamp()}.csv' : '寻烬-记账-${ExportWriter.stamp()}.csv';
     return ExportWriter.shareText(content: buildCsv(entries, store), fileName: name, mime: 'text/csv');
   }
 
   static Future<String?> shareBackup(String json) {
-    final String name = '寻烬-记账备份-${ExportWriter.stamp()}.json';
+    final String name = LanguageStore.instance.isEnglish ? 'Xunji-Ledger-backup-${ExportWriter.stamp()}.json' : '寻烬-记账备份-${ExportWriter.stamp()}.json';
     return ExportWriter.shareText(content: json, fileName: name, mime: 'application/json');
   }
 }

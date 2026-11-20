@@ -1,6 +1,7 @@
 import 'package:excel/excel.dart';
 
 import 'bill_models.dart';
+import '../../i18n/app_language.dart';
 
 /// 解析失败时抛这个，页面直接把 message 展示给用户
 class BillParseException implements Exception {
@@ -28,10 +29,10 @@ class BillParser {
     try {
       book = Excel.decodeBytes(bytes);
     } catch (error) {
-      throw BillParseException('这个文件读不出来，可能不是 xlsx（$error）');
+      throw BillParseException(LanguageStore.instance.isEnglish ? 'Cannot read this file; it may not be an xlsx ($error)' : '这个文件读不出来，可能不是 xlsx（$error）');
     }
     if (book.tables.isEmpty) {
-      throw const BillParseException('文件里没有工作表');
+      throw BillParseException(LanguageStore.instance.isEnglish ? 'No worksheet in this file' : '文件里没有工作表');
     }
     // 微信账单只有一张 Sheet1；多表时取第一张有内容的
     Sheet? sheet;
@@ -42,7 +43,7 @@ class BillParser {
       }
     }
     if (sheet == null) {
-      throw const BillParseException('工作表是空的');
+      throw BillParseException(LanguageStore.instance.isEnglish ? 'The worksheet is empty' : '工作表是空的');
     }
     return parseSheet(sheet.rows, fileName: fileName);
   }
@@ -51,14 +52,14 @@ class BillParser {
   static BillDoc parseSheet(List<List<Data?>> rows, {String fileName = ''}) {
     final int headerRow = _findHeaderRow(rows);
     if (headerRow < 0) {
-      throw const BillParseException('找不到表头：这份文件不像微信支付账单');
+      throw BillParseException(LanguageStore.instance.isEnglish ? 'No header row: this does not look like a WeChat Pay statement' : '找不到表头：这份文件不像微信支付账单');
     }
     final Map<String, int> cols = _mapColumns(_textsOf(rows[headerRow]));
 
     final List<String> warnings = <String>[];
     for (final String need in <String>['time', 'direction', 'amount']) {
       if (!cols.containsKey(need)) {
-        throw BillParseException('表头缺列：${_columnLabel(need)}');
+        throw BillParseException(LanguageStore.instance.isEnglish ? 'Missing column: ${_columnLabel(need)}' : '表头缺列：${_columnLabel(need)}');
       }
     }
 
@@ -72,12 +73,12 @@ class BillParser {
       final int cents = parseBillCents(rawAmount);
       if (time == null) {
         if (rawTime.isNotEmpty || rawAmount.isNotEmpty) {
-          warnings.add('第 ${i + 1} 行时间读不出来：$rawTime（已跳过）');
+          warnings.add(LanguageStore.instance.isEnglish ? 'Row ${i + 1}: cannot read time "$rawTime", skipped' : '第 ${i + 1} 行时间读不出来：$rawTime（已跳过）');
         }
         continue;
       }
       if (rawAmount.isEmpty) {
-        warnings.add('第 ${i + 1} 行没有金额（已跳过）');
+        warnings.add(LanguageStore.instance.isEnglish ? 'Row ${i + 1} has no amount (skipped)' : '第 ${i + 1} 行没有金额（已跳过）');
         continue;
       }
       out.add(
@@ -98,7 +99,7 @@ class BillParser {
       );
     }
     if (out.isEmpty) {
-      throw const BillParseException('表里没有可导入的明细');
+      throw BillParseException(LanguageStore.instance.isEnglish ? 'No importable rows in this sheet' : '表里没有可导入的明细');
     }
 
     final List<String> head = <String>[];
@@ -236,8 +237,8 @@ class BillParser {
         expenseCents: expenseCents,
         neutralCents: neutralCents,
       );
-      if (incomeCount == null) warnings.add('说明区有总笔数，但没读到收入笔数');
-      if (expenseCount == 0 && expenseCents == 0) warnings.add('说明区没读到支出汇总');
+      if (incomeCount == null) warnings.add(LanguageStore.instance.isEnglish ? 'The summary states a total but no income count' : '说明区有总笔数，但没读到收入笔数');
+      if (expenseCount == 0 && expenseCents == 0) warnings.add(LanguageStore.instance.isEnglish ? 'No expense total found in the summary' : '说明区没读到支出汇总');
     }
 
     return _HeadInfo(

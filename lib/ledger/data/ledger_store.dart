@@ -1,3 +1,5 @@
+import '../../i18n/app_language.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -229,7 +231,8 @@ class LedgerStore extends ChangeNotifier {
   /// 新建账本：自带一份独立账户（现金 / 微信 / 支付宝 / 银行卡），预算与规则为空
   Future<LedgerBook> addBook(String name) async {
     final String trimmed = name.trim();
-    final String bookName = trimmed.isEmpty ? '账本 ${_books.length + 1}' : trimmed;
+    final String bookName =
+        trimmed.isEmpty ? (LanguageStore.instance.isEnglish ? 'Book ${_books.length + 1}' : '账本 ${_books.length + 1}') : trimmed;
     final String id = 'bk_${DateTime.now().microsecondsSinceEpoch}';
     final LedgerBook book = LedgerBook(
       id: id,
@@ -1220,7 +1223,7 @@ class LedgerStore extends ChangeNotifier {
   Future<String> restoreFromJson(String raw) async {
     final Map<String, dynamic> j = jsonDecode(raw) as Map<String, dynamic>;
     if ((j['kind'] ?? '') != 'ledger-backup') {
-      throw const FormatException('不是记账备份文件');
+      throw FormatException(LanguageStore.instance.isEnglish ? 'Not a ledger backup file' : '不是记账备份文件');
     }
     final int version = (j['version'] as num?)?.toInt() ?? 1;
 
@@ -1285,7 +1288,9 @@ class LedgerStore extends ChangeNotifier {
     _sortEntries();
     _invalidateCache();
     await _save();
-    return '已恢复 ${_entries.length} 笔流水、${_categories.length} 个分类、${_books.length} 个账本';
+    return LanguageStore.instance.isEnglish
+        ? 'Restored ${_entries.length} entries, ${_categories.length} categories and ${_books.length} books'
+        : '已恢复 ${_entries.length} 笔流水、${_categories.length} 个分类、${_books.length} 个账本';
   }
 
   /// 清空流水：只清当前账本，保留分类、账户、预算与规则
