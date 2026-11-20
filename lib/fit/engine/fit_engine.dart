@@ -1,4 +1,24 @@
+import '../../i18n/app_language.dart';
 import '../models/fit_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+const List<String> _monthsEn = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const List<String> _weekdaysEn = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /// 体重与训练统计的纯函数
 class FitEngine {
@@ -30,10 +50,24 @@ class FitEngine {
   /// 变化文案：`-1.2 kg` / `+0.4 kg` / `没变`
   static String deltaText(int fromTenth, int toTenth) {
     final int diff = toTenth - fromTenth;
-    if (diff == 0) return '没变';
+    if (diff == 0) return _en ? 'No change' : '没变';
     final String sign = diff > 0 ? '+' : '-';
     return '$sign${kgText(diff.abs())} kg';
   }
+
+  /// 月日：中文 `11 月 20 日`，英文 `Nov 20`
+  static String dayLabel(DateTime d) =>
+      _en ? '${_monthsEn[d.month - 1]} ${d.day}' : '${d.month} 月 ${d.day} 日';
+
+  /// 完整日期：中文 `2026 年 11 月 20 日`，英文 `Nov 20, 2026`
+  static String fullDayLabel(DateTime d) => _en
+      ? '${_monthsEn[d.month - 1]} ${d.day}, ${d.year}'
+      : '${d.year} 年 ${d.month} 月 ${d.day} 日';
+
+  /// 训练分组抬头：中文 `11 月 20 日 周五`，英文 `Fri, Nov 20`
+  static String dayHeadLabel(DateTime d) => _en
+      ? '${weekdayLabel(d)}, ${_monthsEn[d.month - 1]} ${d.day}'
+      : '${d.month} 月 ${d.day} 日 ${weekdayLabel(d)}';
 
   /// 最近 N 条记录的平均体重（0.1 公斤）
   static int averageOf(List<WeightRecord> byDayDesc, int n) {
@@ -94,6 +128,6 @@ class FitEngine {
 
   static String weekdayLabel(DateTime d) {
     const List<String> names = <String>['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    return names[d.weekday - 1];
+    return _en ? _weekdaysEn[d.weekday - 1] : names[d.weekday - 1];
   }
 }
