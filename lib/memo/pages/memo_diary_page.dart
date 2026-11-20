@@ -8,6 +8,7 @@ import '../../note/note_editor.dart';
 import '../../note/note_editor_controller.dart';
 import '../../note/note_toolbar.dart';
 import '../../pages/note_share_preview_page.dart';
+import '../../i18n/app_language.dart';
 import '../../services/image_service.dart';
 import '../../services/share_service.dart';
 import '../../theme/app_theme.dart';
@@ -16,6 +17,10 @@ import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
 import '../widgets/memo_widgets.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 日记：独立编辑页，可选标题，一天可以写多篇
 ///
@@ -176,8 +181,12 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              row('从相册选择', Icons.photo_library_outlined, _ImageSource.gallery),
-              row('拍照', Icons.photo_camera_outlined, _ImageSource.camera),
+              row(
+                _s('从相册选择', 'Choose from gallery'),
+                Icons.photo_library_outlined,
+                _ImageSource.gallery,
+              ),
+              row(_s('拍照', 'Take a photo'), Icons.photo_camera_outlined, _ImageSource.camera),
               const SizedBox(height: 8),
             ],
           ),
@@ -190,7 +199,12 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
           ? await ImageService.pickFromGallery()
           : await ImageService.takePhoto();
     } on PlatformException catch (error) {
-      if (mounted) _snack(error.message ?? '打不开相机或相册');
+      if (mounted) {
+        _snack(
+          error.message ??
+              _s('打不开相机或相册', 'Cannot open the camera or gallery'),
+        );
+      }
       return null;
     }
   }
@@ -255,7 +269,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
               Padding(
                 padding: const EdgeInsets.only(top: 18, bottom: 6),
                 child: Text(
-                  '分享日记',
+                  _s('分享日记', 'Share this entry'),
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w600,
@@ -263,8 +277,22 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                   ),
                 ),
               ),
-              row('以文字形式分享', '只发标题和正文文字，正文里的图片不跟着走', 'text'),
-              row('以图片形式分享', '把整篇渲染成一张长图，文字和图片一起发出去', 'image'),
+              row(
+                _s('以文字形式分享', 'Share as text'),
+                _s(
+                  '只发标题和正文文字，正文里的图片不跟着走',
+                  'Sends the title and body text only; images stay behind',
+                ),
+                'text',
+              ),
+              row(
+                _s('以图片形式分享', 'Share as an image'),
+                _s(
+                  '把整篇渲染成一张长图，文字和图片一起发出去',
+                  'Renders the whole entry as one tall image, words and pictures together',
+                ),
+                'image',
+              ),
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -280,7 +308,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                       ),
                     ),
                     child: Text(
-                      '取消',
+                      _s('取消', 'Cancel'),
                       style: TextStyle(
                         fontSize: 15,
                         color: palette.textPrimary,
@@ -303,7 +331,9 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => NoteSharePreviewPage(
-            title: _title.text.trim().isEmpty ? '未命名' : _title.text.trim(),
+            title: _title.text.trim().isEmpty
+                ? _s('未命名', 'Untitled')
+                : _title.text.trim(),
             updatedAt: (_updatedAt ?? DateTime.now()).millisecondsSinceEpoch,
             doc: _doc,
           ),
@@ -318,12 +348,14 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
         ? ''
         : plain.split('\n').first.trim();
     final String title = _title.text.trim().isEmpty
-        ? (firstLine.isEmpty ? '未命名' : firstLine)
+        ? (firstLine.isEmpty ? _s('未命名', 'Untitled') : firstLine)
         : _title.text.trim();
     final String text = plain.isEmpty ? title : '$title\n\n$plain';
     final bool ok = await ShareService.shareText(title: title, text: text);
     if (!mounted) return;
-    if (!ok) _snack('当前设备没有可用的分享面板');
+    if (!ok) {
+      _snack(_s('当前设备没有可用的分享面板', 'No share sheet available on this device'));
+    }
   }
 
   @override
@@ -350,12 +382,14 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
           child: Column(
             children: <Widget>[
               MemoTopBar(
-                title: '日记',
+                title: _s('日记', 'Diary'),
                 onBack: _close,
                 actions: <Widget>[
                   Center(
                     child: Text(
-                      _dirty ? '正在保存…' : '已自动保存',
+                      _dirty
+                          ? _s('正在保存…', 'Saving…')
+                          : _s('已自动保存', 'Saved'),
                       style: TextStyle(
                         fontSize: 11,
                         color: _dirty
@@ -366,7 +400,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                   ),
                   IconButton(
                     onPressed: _openShareSheet,
-                    tooltip: '分享',
+                    tooltip: _s('分享', 'Share'),
                     icon: Icon(
                       Icons.share_outlined,
                       size: 22,
@@ -433,7 +467,7 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                       // 认知树文件页用的是 isDense，这里同构：
                                       // 标题框的左右内边距、行高都跟那边一样
                                       isDense: true,
-                                      hintText: '标题',
+                                      hintText: _s('标题', 'Title'),
                                       hintStyle: TextStyle(
                                         fontSize: 19,
                                         fontWeight: FontWeight.w700,
@@ -462,7 +496,12 @@ class _MemoDiaryPageState extends State<MemoDiaryPage> {
                                             ),
                                           ),
                                         ),
-                                        Text('$chars字', style: metaStyle),
+                                        Text(
+                                          _en
+                                              ? '$chars characters'
+                                              : '$chars字',
+                                          style: metaStyle,
+                                        ),
                                       ],
                                     ),
                                   ),

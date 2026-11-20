@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
 
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 import '../util/note_meta.dart';
 
@@ -12,13 +13,19 @@ import '../util/note_meta.dart';
 /// 抽成纯函数是为了让顺序能被单测锁住，不用去模拟长按手势。
 /// 放不下时 flutter_quill 自带的溢出机制会把后面几项折成「⋮」，
 /// 这里不自己拼二级菜单，避免多一套展开状态。
-List<String> noteSelectionMenuLabels({String? url, required bool hasSelection}) => [
-  if (url != null) '跳转浏览器',
-  if (url != null) '复制链接',
-  if (hasSelection) '剪切',
-  if (hasSelection) '复制',
-  '粘贴',
-  '全选',
+///
+/// 默认返回中文标签；[en] 为真时返回英文标签（键位顺序完全一致）。
+List<String> noteSelectionMenuLabels({
+  String? url,
+  required bool hasSelection,
+  bool en = false,
+}) => [
+  if (url != null) en ? 'Open in browser' : '跳转浏览器',
+  if (url != null) en ? 'Copy link' : '复制链接',
+  if (hasSelection) en ? 'Cut' : '剪切',
+  if (hasSelection) en ? 'Copy' : '复制',
+  en ? 'Paste' : '粘贴',
+  en ? 'Select all' : '全选',
 ];
 
 /// 中文选区菜单。接管 flutter_quill 默认那套英文按钮，并把「跳转浏览器 /
@@ -65,19 +72,25 @@ Widget buildNoteContextMenu({
 
   void selectAll() => rawState.selectAll(SelectionChangedCause.toolbar);
 
+  final labels = noteSelectionMenuLabels(
+    url: url,
+    hasSelection: hasSelection,
+    en: LanguageStore.instance.isEnglish,
+  );
+  // 动作按同一顺序排，跟标签一一对应，不靠文本比对
+  final actions = <VoidCallback>[
+    if (url != null) () {
+      rawState.hideToolbar();
+      onOpenLink(url);
+    },
+    if (url != null) copyLink,
+    if (hasSelection) cut,
+    if (hasSelection) copy,
+    paste,
+    selectAll,
+  ];
   final children = <Widget>[
-    for (final label in noteSelectionMenuLabels(url: url, hasSelection: hasSelection))
-      item(label, switch (label) {
-        '跳转浏览器' => () {
-          rawState.hideToolbar();
-          onOpenLink(url!);
-        },
-        '复制链接' => copyLink,
-        '剪切' => cut,
-        '复制' => copy,
-        '粘贴' => paste,
-        _ => selectAll,
-      }),
+    for (var i = 0; i < labels.length; i++) item(labels[i], actions[i]),
   ];
 
   return AdaptiveTextSelectionToolbar(anchors: rawState.contextMenuAnchors, children: children);

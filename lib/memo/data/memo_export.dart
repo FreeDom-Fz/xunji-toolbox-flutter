@@ -1,4 +1,5 @@
 import '../../export/export_writer.dart';
+import '../../i18n/app_language.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
@@ -13,18 +14,19 @@ class MemoExport {
   static String _cell(String v) => '"${v.replaceAll('"', '""')}"';
 
   static String buildCsv(MemoStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     final StringBuffer buf = StringBuffer();
     buf.writeln(
       <String>[
-        '类型',
-        '标题',
-        '内容',
-        '创建时间',
-        '最后修改',
-        '完成状态',
-        '完成时间',
-        '截止时间',
-        '是否在回收站',
+        en ? 'Kind' : '类型',
+        en ? 'Title' : '标题',
+        en ? 'Content' : '内容',
+        en ? 'Created' : '创建时间',
+        en ? 'Edited' : '最后修改',
+        en ? 'Done' : '完成状态',
+        en ? 'Done at' : '完成时间',
+        en ? 'Due at' : '截止时间',
+        en ? 'In trash' : '是否在回收站',
       ].map(_cell).join(','),
     );
     for (final MemoItem e in store.allItems) {
@@ -35,10 +37,12 @@ class MemoExport {
           e.body.replaceAll('\n', ' / '),
           MemoEngine.stampText(e.createdAt),
           MemoEngine.stampText(e.updatedAt),
-          e.kind == MemoKind.todo ? (e.done ? '已完成' : '未完成') : '',
+          e.kind == MemoKind.todo
+              ? (e.done ? (en ? 'Done' : '已完成') : (en ? 'Open' : '未完成'))
+              : '',
           e.doneAt == null ? '' : MemoEngine.stampText(e.doneAt!),
           e.dueAt == null ? '' : MemoEngine.stampText(e.dueAt!),
-          e.deleted ? '是' : '否',
+          e.deleted ? (en ? 'Yes' : '是') : (en ? 'No' : '否'),
         ].map(_cell).join(','),
       );
     }
@@ -47,17 +51,23 @@ class MemoExport {
   }
 
   static Future<String?> shareBackup(MemoStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     return ExportWriter.shareText(
       content: store.buildBackupJson(),
-      fileName: '寻烬-便签备份-${ExportWriter.stamp()}.json',
+      fileName: en
+          ? 'Xunji-notes-backup-${ExportWriter.stamp()}.json'
+          : '寻烬-便签备份-${ExportWriter.stamp()}.json',
       mime: 'application/json',
     );
   }
 
   static Future<String?> shareCsv(MemoStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     return ExportWriter.shareText(
       content: buildCsv(store),
-      fileName: '寻烬-便签-${ExportWriter.stamp()}.csv',
+      fileName: en
+          ? 'Xunji-notes-${ExportWriter.stamp()}.csv'
+          : '寻烬-便签-${ExportWriter.stamp()}.csv',
       mime: 'text/csv',
     );
   }

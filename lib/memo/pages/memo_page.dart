@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/spring_reorder_list.dart';
@@ -18,6 +19,18 @@ import 'memo_detail_page.dart';
 import 'memo_diary_page.dart';
 import 'memo_quick_page.dart';
 import 'memo_trash_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
+
+/// 空态里「没有哪一类记录」的名词，英文要区分单复数习惯，直接用复数
+String _kindNoun(MemoKind? kind) {
+  if (kind == null) return 'records';
+  if (kind == MemoKind.todo) return 'to-dos';
+  if (kind == MemoKind.quick) return 'quick notes';
+  return 'diaries';
+}
 
 /// 便签主页：一条按自然日期倒序的时间轴，外加类型 / 时间 / 排序三处筛选
 ///
@@ -163,20 +176,23 @@ class _MemoPageState extends State<MemoPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             _grabber(palette),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '记录类型',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  _s('记录类型', 'Record type'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_type_all'),
-              label: '全部',
-              subtitle: '三类记录混在一条时间轴上',
+              label: _s('全部', 'All'),
+              subtitle: _s('三类记录混在一条时间轴上', 'All three kinds on one timeline'),
               checked: _type == null,
               onTap: () => Navigator.of(context).pop('all'),
             ),
@@ -202,11 +218,14 @@ class _MemoPageState extends State<MemoPage> {
   String _typeSubtitle(MemoKind kind) {
     switch (kind) {
       case MemoKind.quick:
-        return '随手速记，纯文本实时保存';
+        return _s('随手速记，纯文本实时保存', 'Plain text, saved as you type');
       case MemoKind.todo:
-        return '清单视图，可勾选、可拖拽排序';
+        return _s(
+          '清单视图，可勾选、可拖拽排序',
+          'A checklist: check off, drag to reorder',
+        );
       case MemoKind.diary:
-        return '独立编辑页，可选标题';
+        return _s('独立编辑页，可选标题', 'Its own page, title optional');
     }
   }
 
@@ -224,25 +243,28 @@ class _MemoPageState extends State<MemoPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             _grabber(palette),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '时间范围',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  _s('时间范围', 'Date range'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_all'),
-              label: '全部时间',
+              label: _s('全部时间', 'All time'),
               checked: _range.isAll,
               onTap: () => Navigator.of(context).pop(const MemoRange.all()),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_today'),
-              label: '今天',
+              label: _s('今天', 'Today'),
               subtitle: MemoEngine.dateText(DateTime.now()),
               checked:
                   _range.kind == MemoRangeKind.day &&
@@ -254,25 +276,31 @@ class _MemoPageState extends State<MemoPage> {
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_month'),
-              label: '本月',
-              subtitle:
-                  '${DateTime.now().year} 年 ${DateTime.now().month} 月 · 带月度汇总',
+              label: _s('本月', 'This month'),
+              subtitle: _en
+                  ? '${MemoEngine.monthName(DateTime.now().month)} ${DateTime.now().year} · with a monthly summary'
+                  : '${DateTime.now().year} 年 ${DateTime.now().month} 月 · 带月度汇总',
               checked: _range.kind == MemoRangeKind.month,
               onTap: () =>
                   Navigator.of(context).pop(MemoRange.month(DateTime.now())),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_year'),
-              label: '本年',
-              subtitle: '${DateTime.now().year} 年 · 带年度汇总',
+              label: _s('本年', 'This year'),
+              subtitle: _en
+                  ? '${DateTime.now().year} · with a yearly summary'
+                  : '${DateTime.now().year} 年 · 带年度汇总',
               checked: _range.kind == MemoRangeKind.year,
               onTap: () =>
                   Navigator.of(context).pop(MemoRange.year(DateTime.now())),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_range_calendar'),
-              label: '按日历选日期…',
-              subtitle: '有记录的日期带圆点，点日期直达当日',
+              label: _s('按日历选日期…', 'Pick a date…'),
+              subtitle: _s(
+                '有记录的日期带圆点，点日期直达当日',
+                'Dots mark days with records; tap one to jump there',
+              ),
               onTap: () => Navigator.of(context).pop('calendar'),
             ),
             const SizedBox(height: 10),
@@ -307,27 +335,36 @@ class _MemoPageState extends State<MemoPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             _grabber(palette),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '排序方式',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  _s('排序方式', 'Sort by'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_sort_updated'),
-              label: '最近修改',
-              subtitle: '按最后修改时间倒序，刚动过的在最上面',
+              label: _s('最近修改', 'Last edited'),
+              subtitle: _s(
+                '按最后修改时间倒序，刚动过的在最上面',
+                'Newest edit first',
+              ),
               checked: _sort == MemoSort.updated,
               onTap: () => Navigator.of(context).pop(MemoSort.updated),
             ),
             MemoSheetChoice(
               key: const ValueKey<String>('memo_sort_created'),
-              label: '创建时间',
-              subtitle: '按创建时间倒序，只看写下那一刻的先后',
+              label: _s('创建时间', 'Created'),
+              subtitle: _s(
+                '按创建时间倒序，只看写下那一刻的先后',
+                'Newest first, by when they were written',
+              ),
               checked: _sort == MemoSort.created,
               onTap: () => Navigator.of(context).pop(MemoSort.created),
             ),
@@ -353,32 +390,45 @@ class _MemoPageState extends State<MemoPage> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             _grabber(palette),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 4),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  '导出',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  _s('导出', 'Export'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ),
             MemoSheetChoice(
-              label: 'JSON 备份',
-              subtitle: '完整字段，含回收站；导出文件是明文',
+              label: _s('JSON 备份', 'JSON backup'),
+              subtitle: _s(
+                '完整字段，含回收站；导出文件是明文',
+                'All fields, trash included; the file is not encrypted',
+              ),
               onTap: () async {
                 Navigator.of(context).pop();
                 final String? path = await MemoExport.shareBackup(_store);
-                if (path == null && mounted) _toast('导出没成功，稍后再试');
+                if (path == null && mounted) {
+                  _toast(_s('导出没成功，稍后再试', 'Export failed, try again later'));
+                }
               },
             ),
             MemoSheetChoice(
-              label: 'CSV 表格',
-              subtitle: '给表格工具看，类型 / 内容 / 时间列',
+              label: _s('CSV 表格', 'CSV table'),
+              subtitle: _s(
+                '给表格工具看，类型 / 内容 / 时间列',
+                'For spreadsheet apps: kind, content, time',
+              ),
               onTap: () async {
                 Navigator.of(context).pop();
                 final String? path = await MemoExport.shareCsv(_store);
-                if (path == null && mounted) _toast('导出没成功，稍后再试');
+                if (path == null && mounted) {
+                  _toast(_s('导出没成功，稍后再试', 'Export failed, try again later'));
+                }
               },
             ),
             const SizedBox(height: 10),
@@ -444,7 +494,15 @@ class _MemoPageState extends State<MemoPage> {
     if (granted) return;
     final bool asked = await MemoNative.requestNotificationPermission();
     if (!mounted) return;
-    if (!asked) _toast('通知权限没开，到点不会弹提醒；可在系统设置里给「寻烬工具箱」打开通知');
+    if (!asked) {
+      _toast(
+        _s(
+          '通知权限没开，到点不会弹提醒；可在系统设置里给「寻烬工具箱」打开通知',
+          'Notifications are off, so due reminders will not fire. '
+              'Allow notifications for Xunji Toolbox in system settings',
+        ),
+      );
+    }
   }
 
   Future<void> _openTrash() async {
@@ -520,9 +578,13 @@ class _MemoPageState extends State<MemoPage> {
     AppToast.show(
       context,
       SnackBar(
-        content: Text('已删除「${item.displayTitle}」'),
+        content: Text(
+          _en
+              ? 'Deleted "${item.displayTitle}"'
+              : '已删除「${item.displayTitle}」',
+        ),
         action: SnackBarAction(
-          label: '撤销',
+          label: _s('撤销', 'Undo'),
           onPressed: () => _store.restore(item.id),
         ),
       ),
@@ -546,10 +608,13 @@ class _MemoPageState extends State<MemoPage> {
       context,
       SnackBar(
         content: Text(
-          '已删除 ${ids.length} 条，${MemoStore.trashKeepDays} 天内可恢复',
+          _en
+              ? 'Deleted ${ids.length} items, recoverable for '
+                    '${MemoStore.trashKeepDays} days'
+              : '已删除 ${ids.length} 条，${MemoStore.trashKeepDays} 天内可恢复',
         ),
         action: SnackBarAction(
-          label: '撤销',
+          label: _s('撤销', 'Undo'),
           onPressed: () => _store.restoreMany(ids),
         ),
       ),
@@ -659,16 +724,22 @@ class _MemoPageState extends State<MemoPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: Text('清空 $count 条已完成待办？'),
-        content: const Text('清空后这些待办会直接消失，不进回收站。'),
+        title: Text(
+          _en
+              ? 'Clear $count completed to-dos?'
+              : '清空 $count 条已完成待办？',
+        ),
+        content: Text(
+          _s('清空后这些待办会直接消失，不进回收站。', 'They disappear at once and do not go to trash.'),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('清空'),
+            child: Text(_s('清空', 'Clear')),
           ),
         ],
       ),
@@ -679,7 +750,10 @@ class _MemoPageState extends State<MemoPage> {
   Widget _todoList(AppPalette palette) {
     final List<MemoItem> items = _selectableScope;
     if (items.isEmpty) {
-      return const MemoEmpty(text: '还没有待办', icon: Icons.checklist_rounded);
+      return MemoEmpty(
+        text: _s('还没有待办', 'No to-dos yet'),
+        icon: Icons.checklist_rounded,
+      );
     }
     final List<MemoItem> undone = items.where((MemoItem e) => !e.done).toList();
     final List<MemoItem> done = items.where((MemoItem e) => e.done).toList();
@@ -691,7 +765,11 @@ class _MemoPageState extends State<MemoPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: 6, left: 2),
             child: Text(
-              _selecting ? '点一条即勾选' : '长按拖动调整顺序 · ${undone.length} 条未完成',
+              _selecting
+                  ? _s('点一条即勾选', 'Tap a row to select')
+                  : _en
+                  ? 'Long press to drag · ${undone.length} open'
+                  : '长按拖动调整顺序 · ${undone.length} 条未完成',
               style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
             ),
           ),
@@ -711,7 +789,7 @@ class _MemoPageState extends State<MemoPage> {
             child: Row(
               children: <Widget>[
                 Text(
-                  '已完成 ${done.length} 条',
+                  _en ? 'Completed ${done.length}' : '已完成 ${done.length} 条',
                   style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
                 ),
                 const Spacer(),
@@ -724,7 +802,7 @@ class _MemoPageState extends State<MemoPage> {
                       visualDensity: VisualDensity.compact,
                       foregroundColor: palette.textSecondary,
                     ),
-                    child: const Text('清空已完成'),
+                    child: Text(_s('清空已完成', 'Clear completed')),
                   ),
               ],
             ),
@@ -742,7 +820,9 @@ class _MemoPageState extends State<MemoPage> {
     if (groups.isEmpty) {
       return MemoEmpty(
         text: _range.isAll && _type == null
-            ? '还没有记录'
+            ? _s('还没有记录', 'Nothing here yet')
+            : _en
+            ? 'No ${_kindNoun(_type)} in this range'
             : '这个范围里没有${_type == null ? '记录' : _type!.label}',
         icon: Icons.event_note_rounded,
       );
@@ -775,7 +855,9 @@ class _MemoPageState extends State<MemoPage> {
                   ),
                   const Spacer(),
                   Text(
-                    '${group.items.length} 条',
+                    _en
+                        ? '${group.items.length}'
+                        : '${group.items.length} 条',
                     style: TextStyle(fontSize: 11, color: palette.textTertiary),
                   ),
                 ],
@@ -813,10 +895,18 @@ class _MemoPageState extends State<MemoPage> {
               return Column(
                 children: <Widget>[
                   MemoTopBar(
-                    title: _selecting ? '已选 ${_selected.length} 条' : '便签',
+                    title: _selecting
+                        ? (_en
+                              ? '${_selected.length} selected'
+                              : '已选 ${_selected.length} 条')
+                        : _s('便签', 'Notes'),
                     subtitle: _selecting
-                        ? '删除后 ${MemoStore.trashKeepDays} 天内可在回收站找回'
-                        : '${_store.activeCount} 条',
+                        ? (_en
+                              ? 'Trash keeps them ${MemoStore.trashKeepDays} days'
+                              : '删除后 ${MemoStore.trashKeepDays} 天内可在回收站找回')
+                        : (_en
+                              ? '${_store.activeCount} items'
+                              : '${_store.activeCount} 条'),
                     onBack: _selecting ? _exitSelecting : null,
                     actions: _selecting
                         ? <Widget>[
@@ -827,7 +917,11 @@ class _MemoPageState extends State<MemoPage> {
                                 foregroundColor: palette.textSecondary,
                                 visualDensity: VisualDensity.compact,
                               ),
-                              child: Text(_allSelected ? '取消全选' : '全选'),
+                              child: Text(
+                                _allSelected
+                                    ? _s('取消全选', 'Deselect all')
+                                    : _s('全选', 'Select all'),
+                              ),
                             ),
                             TextButton(
                               key: const ValueKey<String>('memo_select_exit'),
@@ -835,23 +929,23 @@ class _MemoPageState extends State<MemoPage> {
                               style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
                               ),
-                              child: const Text('完成'),
+                              child: Text(_s('完成', 'Done')),
                             ),
                           ]
                         : <Widget>[
                             MemoIconAction(
                               icon: Icons.calendar_month_rounded,
-                              tooltip: '日历',
+                              tooltip: _s('日历', 'Calendar'),
                               onTap: _openCalendar,
                             ),
                             MemoIconAction(
                               icon: Icons.restore_from_trash_outlined,
-                              tooltip: '回收站',
+                              tooltip: _s('回收站', 'Trash'),
                               onTap: _openTrash,
                             ),
                             MemoIconAction(
                               icon: Icons.ios_share_rounded,
-                              tooltip: '导出',
+                              tooltip: _s('导出', 'Export'),
                               onTap: _openExportSheet,
                             ),
                             TextButton(
@@ -862,7 +956,7 @@ class _MemoPageState extends State<MemoPage> {
                               style: TextButton.styleFrom(
                                 visualDensity: VisualDensity.compact,
                               ),
-                              child: const Text('选择'),
+                              child: Text(_s('选择', 'Select')),
                             ),
                           ],
                   ),
@@ -876,7 +970,7 @@ class _MemoPageState extends State<MemoPage> {
                           children: <Widget>[
                             MemoPill(
                               key: const ValueKey<String>('memo_type_pill'),
-                              label: _type?.label ?? '全部',
+                              label: _type?.label ?? _s('全部', 'All'),
                               dotColor: dot,
                               onTap: _openTypeSheet,
                             ),
@@ -955,7 +1049,7 @@ class _MemoPageState extends State<MemoPage> {
                   side: BorderSide(color: palette.cardStroke),
                   foregroundColor: Color(MemoKind.todo.colorValue),
                 ),
-                child: const Text('标为完成'),
+                child: Text(_s('标为完成', 'Mark done')),
               ),
             ),
             const SizedBox(width: 8),
@@ -971,7 +1065,11 @@ class _MemoPageState extends State<MemoPage> {
                 foregroundColor: Colors.white,
               ),
               icon: const Icon(Icons.delete_outline_rounded, size: 18),
-              label: Text(count == 0 ? '删除' : '删除 $count 条'),
+              label: Text(
+                count == 0
+                    ? _s('删除', 'Delete')
+                    : (_en ? 'Delete $count' : '删除 $count 条'),
+              ),
             ),
           ),
         ],
@@ -988,7 +1086,7 @@ class _MemoPageState extends State<MemoPage> {
             child: _ActionButton(
               key: const ValueKey<String>('memo_new_quick'),
               icon: Icons.edit_note_rounded,
-              label: '随手记',
+              label: MemoKind.quick.label,
               color: Color(MemoKind.quick.colorValue),
               onTap: _newQuick,
             ),
@@ -998,7 +1096,7 @@ class _MemoPageState extends State<MemoPage> {
             child: _ActionButton(
               key: const ValueKey<String>('memo_new_todo'),
               icon: Icons.checklist_rounded,
-              label: '待办',
+              label: MemoKind.todo.label,
               color: Color(MemoKind.todo.colorValue),
               onTap: _newTodo,
             ),
@@ -1008,7 +1106,7 @@ class _MemoPageState extends State<MemoPage> {
             child: _ActionButton(
               key: const ValueKey<String>('memo_new_diary'),
               icon: Icons.book_outlined,
-              label: '日记',
+              label: MemoKind.diary.label,
               color: Color(MemoKind.diary.colorValue),
               onTap: _newDiary,
             ),

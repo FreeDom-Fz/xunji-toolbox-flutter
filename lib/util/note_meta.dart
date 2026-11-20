@@ -13,6 +13,19 @@ String formatNoteTime(int millis) {
   return '${t.month}月${t.day}日 ${am ? '上午' : '下午'}$hour:$minute';
 }
 
+/// 英文态的时间样式：`Nov 12, 10:09 AM`
+String formatNoteTimeEn(int millis) {
+  final t = DateTime.fromMillisecondsSinceEpoch(millis);
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final am = t.hour < 12;
+  var hour = t.hour % 12;
+  if (hour == 0) {
+    hour = 12;
+  }
+  final minute = t.minute.toString().padLeft(2, '0');
+  return '${months[t.month - 1]} ${t.day}, $hour:$minute ${am ? 'AM' : 'PM'}';
+}
+
 /// 字数：不算空白字符，换行和空格都不计
 int countNoteChars(String text) {
   var count = 0;

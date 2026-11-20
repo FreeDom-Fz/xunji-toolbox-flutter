@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../data/note_doc.dart';
+import '../../i18n/app_language.dart';
 
 /// 三类记录：随手记 / 待办 / 日记
 ///
@@ -12,13 +13,14 @@ enum MemoKind { quick, todo, diary }
 
 extension MemoKindX on MemoKind {
   String get label {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (this) {
       case MemoKind.quick:
-        return '随手记';
+        return en ? 'Quick note' : '随手记';
       case MemoKind.todo:
-        return '待办';
+        return en ? 'To-do' : '待办';
       case MemoKind.diary:
-        return '日记';
+        return en ? 'Diary' : '日记';
     }
   }
 
@@ -85,7 +87,8 @@ class MemoItem {
   String get displayTitle {
     if (kind == MemoKind.diary && title.trim().isNotEmpty) return title.trim();
     final String first = body.trim().split('\n').first.trim();
-    return first.isEmpty ? '（空）' : first;
+    if (first.isNotEmpty) return first;
+    return LanguageStore.instance.isEnglish ? '(Empty)' : '（空）';
   }
 
   /// 首行之外的剩余正文，用于卡片上那行灰字

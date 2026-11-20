@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
 
 import '../data/note_quill_bridge.dart';
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 
 /// 本地图片块的渲染器：flutter_quill 只认 URL，本地文件路径要靠自定义 embed。
@@ -56,7 +57,10 @@ class NoteImageEmbedBuilder extends q.EmbedBuilder {
                   height: 120,
                   alignment: Alignment.center,
                   color: palette.surfaceContainer,
-                  child: Text('图片已丢失', style: TextStyle(color: palette.textTertiary)),
+                  child: Text(
+                    LanguageStore.instance.isEnglish ? 'Image missing' : '图片已丢失',
+                    style: TextStyle(color: palette.textTertiary),
+                  ),
                 ),
         ),
       ),

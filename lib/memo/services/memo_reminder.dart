@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../i18n/app_language.dart';
 import '../data/memo_store.dart';
 import '../models/memo_models.dart';
 import 'memo_native.dart';
@@ -35,7 +36,9 @@ class MemoReminder {
       alarms.add(<String, Object?>{
         'id': stableId(e.id),
         'memoId': e.id,
-        'title': '待办提醒',
+        'title': LanguageStore.instance.isEnglish
+            ? 'To-do reminder'
+            : '待办提醒',
         'body': e.displayTitle,
         'at': due.millisecondsSinceEpoch,
       });

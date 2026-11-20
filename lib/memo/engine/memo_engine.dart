@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../i18n/app_language.dart';
 import '../data/memo_store.dart';
 import '../models/memo_models.dart';
 
@@ -29,37 +30,66 @@ class MemoEngine {
   static String stampText(DateTime t) =>
       '${dateText(t)} ${_pad(t.hour)}:${_pad(t.minute)}:${_pad(t.second)}';
 
-  static String weekdayLabel(DateTime t) => '周${'一二三四五六日'[t.weekday - 1]}';
+  static const List<String> _monthsEn = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  static const List<String> _weekdaysEn = <String>[
+    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun',
+  ];
+
+  /// 英文月份短名，供本模块各处日期文案共用
+  static String monthName(int month) => _monthsEn[month - 1];
+
+  static String weekdayLabel(DateTime t) {
+    if (LanguageStore.instance.isEnglish) return _weekdaysEn[t.weekday - 1];
+    return '周${'一二三四五六日'[t.weekday - 1]}';
+  }
 
   /// 日记编辑页标题下那行元信息：「11月18日 下午3:28」
   /// 12 小时制不补零，和系统时钟显示习惯一致。
   static String diaryStampText(DateTime t) {
     final int hour12 = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    if (LanguageStore.instance.isEnglish) {
+      final String period = t.hour < 12 ? 'AM' : 'PM';
+      return '${monthName(t.month)} ${t.day}, $hour12:${_pad(t.minute)} $period';
+    }
     final String period = t.hour < 12 ? '上午' : '下午';
     return '${t.month}月${t.day}日 $period$hour12:${_pad(t.minute)}';
   }
 
   /// 分组头部的主文案：今天 / 昨天 / 11月13日
   static String dayHeadline(DateTime day) {
+    final bool en = LanguageStore.instance.isEnglish;
     final DateTime today = dateOnly(DateTime.now());
     final int diff = today.difference(dateOnly(day)).inDays;
-    if (diff == 0) return '今天';
-    if (diff == 1) return '昨天';
+    if (diff == 0) return en ? 'Today' : '今天';
+    if (diff == 1) return en ? 'Yesterday' : '昨天';
+    if (en) {
+      final String md = '${monthName(day.month)} ${day.day}';
+      return day.year == today.year ? md : '$md, ${day.year}';
+    }
     if (day.year == today.year) return '${day.month}月${day.day}日';
     return '${day.year}年${day.month}月${day.day}日';
   }
 
   /// 截止时间的说法：今天 18:00 / 已逾期 2 天 / 明天 09:00
   static String dueText(DateTime due, {DateTime? now}) {
+    final bool en = LanguageStore.instance.isEnglish;
     final DateTime at = now ?? DateTime.now();
     final DateTime dueDay = dateOnly(due);
     final int diff = dueDay.difference(dateOnly(at)).inDays;
     final String time = timeText(due);
-    if (diff == 0) return '今天 $time';
-    if (diff == 1) return '明天 $time';
-    if (diff == -1) return '已逾期 1 天';
-    if (diff < -1) return '已逾期 ${-diff} 天';
-    if (due.year == at.year) return '${due.month}月${due.day}日 $time';
+    if (diff == 0) return en ? 'Today $time' : '今天 $time';
+    if (diff == 1) return en ? 'Tomorrow $time' : '明天 $time';
+    if (diff == -1) return en ? 'Overdue 1 day' : '已逾期 1 天';
+    if (diff < -1) return en ? 'Overdue ${-diff} days' : '已逾期 ${-diff} 天';
+    if (due.year == at.year) {
+      return en
+          ? '${monthName(due.month)} ${due.day} $time'
+          : '${due.month}月${due.day}日 $time';
+    }
     return '${dateText(due)} $time';
   }
 
@@ -161,14 +191,31 @@ class MemoStats {
 
   /// 「11 篇日记 · 待办 8 完成 5（63%）· 随手记 12 条」
   String get line {
-    if (empty) return '这个周期还没有记录';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (empty) return en ? 'No records in this period' : '这个周期还没有记录';
     final List<String> parts = <String>[];
-    if (diary > 0) parts.add('$diary 篇日记');
+    if (diary > 0) {
+      parts.add(
+        en
+            ? (diary == 1 ? '1 diary' : '$diary diaries')
+            : '$diary 篇日记',
+      );
+    }
     if (todo > 0) {
       final int percent = (doneRate * 100).round();
-      parts.add('待办 $todo 完成 $todoDone（$percent%）');
+      parts.add(
+        en
+            ? 'To-dos $todo, $todoDone done ($percent%)'
+            : '待办 $todo 完成 $todoDone（$percent%）',
+      );
     }
-    if (quick > 0) parts.add('随手记 $quick 条');
+    if (quick > 0) {
+      parts.add(
+        en
+            ? (quick == 1 ? '1 quick note' : '$quick quick notes')
+            : '随手记 $quick 条',
+      );
+    }
     return parts.join(' · ');
   }
 }
@@ -197,14 +244,25 @@ class MemoRange {
 
   /// 胶囊上的文案
   String get label {
+    final bool en = LanguageStore.instance.isEnglish;
     final DateTime? a = anchor;
-    if (kind == MemoRangeKind.all || a == null) return '全部时间';
+    if (kind == MemoRangeKind.all || a == null) {
+      return en ? 'All time' : '全部时间';
+    }
     if (kind == MemoRangeKind.day) {
+      if (en) {
+        final String md = '${MemoEngine.monthName(a.month)} ${a.day}';
+        return a.year == DateTime.now().year ? md : '$md, ${a.year}';
+      }
       if (a.year == DateTime.now().year) return '${a.month}月${a.day}日';
       return '${a.year}年${a.month}月${a.day}日';
     }
-    if (kind == MemoRangeKind.month) return '${a.year}年${a.month}月';
-    return '${a.year}年';
+    if (kind == MemoRangeKind.month) {
+      return en
+          ? '${MemoEngine.monthName(a.month)} ${a.year}'
+          : '${a.year}年${a.month}月';
+    }
+    return en ? '${a.year}' : '${a.year}年';
   }
 
   bool contains(DateTime t) {

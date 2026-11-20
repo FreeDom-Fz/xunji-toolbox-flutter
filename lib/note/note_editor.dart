@@ -3,12 +3,17 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_quill/flutter_quill.dart' as q;
 
+import '../i18n/app_language.dart';
 import '../services/link_service.dart';
 import '../theme/app_theme.dart';
 import 'note_editor_controller.dart';
 import 'note_image_embed.dart';
 import 'note_selection_menu.dart';
 import 'note_styles.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 便签正文：整篇一个富文本编辑器（flutter_quill）。
 ///
@@ -92,7 +97,7 @@ class _NoteEditorState extends State<NoteEditor> {
               left: 8,
               top: 8,
               child: IconButton(
-                tooltip: '关闭',
+                tooltip: _s('关闭', 'Close'),
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 icon: const Icon(Icons.close, color: Colors.white),
               ),
@@ -156,15 +161,15 @@ class _NoteEditorState extends State<NoteEditor> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              row('查看大图', Icons.fullscreen, () {
+              row(_s('查看大图', 'View full size'), Icons.fullscreen, () {
                 Navigator.of(sheetContext).pop();
                 _showImageViewer(path);
               }),
-              row('替换图片', Icons.swap_horiz, () {
+              row(_s('替换图片', 'Replace image'), Icons.swap_horiz, () {
                 Navigator.of(sheetContext).pop();
                 _replaceImage(path);
               }),
-              row('删除图片', Icons.delete_outline, () {
+              row(_s('删除图片', 'Delete image'), Icons.delete_outline, () {
                 Navigator.of(sheetContext).pop();
                 widget.controller.deleteImage(path);
               }, danger: true),
@@ -226,11 +231,11 @@ class _NoteEditorState extends State<NoteEditor> {
                   style: TextStyle(fontSize: 13, color: palette.textTertiary),
                 ),
               ),
-              row('跳转浏览器', Icons.open_in_browser, () {
+              row(_s('跳转浏览器', 'Open in browser'), Icons.open_in_browser, () {
                 Navigator.of(sheetContext).pop(q.LinkMenuAction.none);
                 _openLink(link);
               }),
-              row('复制链接', Icons.link, () {
+              row(_s('复制链接', 'Copy link'), Icons.link, () {
                 Navigator.of(sheetContext).pop(q.LinkMenuAction.copy);
               }),
               const SizedBox(height: 8),
@@ -256,7 +261,7 @@ class _NoteEditorState extends State<NoteEditor> {
         // 页面滚动交给外面那层，这里不自己滚：滚动控制器传的是页面的那个，
         // quill 靠它把光标滚进可视区（键盘弹起来也一样）
         editorKey: _editorKey,
-        placeholder: '在这里写内容…',
+        placeholder: _s('在这里写内容…', 'Write something…'),
         padding: EdgeInsets.zero,
         scrollable: false,
         expands: false,

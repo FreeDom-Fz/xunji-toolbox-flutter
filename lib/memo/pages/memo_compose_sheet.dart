@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../engine/memo_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 新建待办面板的返回值
 class MemoTodoDraft {
@@ -90,7 +95,9 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
           ),
           const SizedBox(height: 14),
           Text(
-            widget.initial == null ? '新建待办' : '编辑待办',
+            widget.initial == null
+                ? _s('新建待办', 'New to-do')
+                : _s('编辑待办', 'Edit to-do'),
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -108,7 +115,7 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
             onSubmitted: (_) => _submit(),
             style: TextStyle(fontSize: 15, color: palette.textPrimary),
             decoration: InputDecoration(
-              hintText: '要做什么？',
+              hintText: _s('要做什么？', 'What needs doing?'),
               hintStyle: TextStyle(fontSize: 15, color: palette.textTertiary),
               filled: true,
               fillColor: palette.surfaceContainer,
@@ -144,8 +151,10 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
                   Expanded(
                     child: Text(
                       _due == null
-                          ? '不设截止时间'
-                          : '${MemoEngine.dueText(_due!)} 提醒',
+                          ? _s('不设截止时间', 'No due time')
+                          : (_en
+                                ? '${MemoEngine.dueText(_due!)} reminder'
+                                : '${MemoEngine.dueText(_due!)} 提醒'),
                       style: TextStyle(
                         fontSize: 13,
                         color: _due == null
@@ -156,7 +165,7 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
                   ),
                   if (_due != null)
                     IconButton(
-                      tooltip: '清除截止时间',
+                      tooltip: _s('清除截止时间', 'Clear due time'),
                       icon: Icon(
                         Icons.close_rounded,
                         size: 16,
@@ -180,7 +189,7 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('取消'),
+                  child: Text(_s('取消', 'Cancel')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -188,7 +197,7 @@ class _MemoTodoSheetState extends State<_MemoTodoSheet> {
                 child: FilledButton(
                   key: const ValueKey<String>('memo_todo_save'),
                   onPressed: _submit,
-                  child: const Text('保存'),
+                  child: Text(_s('保存', 'Save')),
                 ),
               ),
             ],
@@ -211,14 +220,14 @@ Future<DateTime?> pickMemoDateTime(
     initialDate: start,
     firstDate: DateTime(now.year - 3),
     lastDate: DateTime(now.year + 10),
-    helpText: '选择截止日期',
+    helpText: _s('选择截止日期', 'Pick a due date'),
   );
   if (day == null) return null;
   if (!context.mounted) return null;
   final TimeOfDay? time = await showTimePicker(
     context: context,
     initialTime: TimeOfDay.fromDateTime(initial ?? now),
-    helpText: '选择截止时间',
+    helpText: _s('选择截止时间', 'Pick a due time'),
   );
   if (time == null) return null;
   return DateTime(day.year, day.month, day.day, time.hour, time.minute);

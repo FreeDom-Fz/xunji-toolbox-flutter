@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
@@ -8,6 +9,10 @@ import '../widgets/memo_widgets.dart';
 import 'memo_compose_sheet.dart';
 import 'memo_diary_page.dart';
 import 'memo_quick_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 记录详情：完整时间戳只在这里给看，不给改
 ///
@@ -66,18 +71,23 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('删除这条记录？'),
-        content: const Text('删除后会进回收站，30 天内可以恢复。'),
+        title: Text(_s('删除这条记录？', 'Delete this record?')),
+        content: Text(
+          _s(
+            '删除后会进回收站，30 天内可以恢复。',
+            'It moves to trash and stays recoverable for 30 days.',
+          ),
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             style: TextButton.styleFrom(foregroundColor: palette.textSecondary),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
             style: TextButton.styleFrom(foregroundColor: palette.danger),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
@@ -100,10 +110,10 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
             body: SafeArea(
               child: Column(
                 children: <Widget>[
-                  const MemoTopBar(title: '记录'),
+                  MemoTopBar(title: _s('记录', 'Record')),
                   Expanded(
                     child: MemoEmpty(
-                      text: '这条记录已经不在了',
+                      text: _s('这条记录已经不在了', 'This record is gone'),
                       icon: Icons.inbox_rounded,
                     ),
                   ),
@@ -125,12 +135,12 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                   actions: <Widget>[
                     MemoIconAction(
                       icon: Icons.edit_outlined,
-                      tooltip: '编辑',
+                      tooltip: _s('编辑', 'Edit'),
                       onTap: () => _edit(item),
                     ),
                     MemoIconAction(
                       icon: Icons.delete_outline_rounded,
-                      tooltip: '删除',
+                      tooltip: _s('删除', 'Delete'),
                       onTap: () => _delete(item),
                     ),
                   ],
@@ -183,7 +193,9 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             Padding(
                               padding: const EdgeInsets.only(top: 12),
                               child: SelectableText(
-                                item.body.isEmpty ? '（空）' : item.body,
+                                item.body.isEmpty
+                                    ? _s('（空）', '(Empty)')
+                                    : item.body,
                                 style: TextStyle(
                                   fontSize: 16,
                                   height: 1.65,
@@ -212,7 +224,7 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              '时间记录',
+                              _s('时间记录', 'Timestamps'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -221,29 +233,31 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             ),
                             const SizedBox(height: 6),
                             _MetaRow(
-                              label: '创建时间',
+                              label: _s('创建时间', 'Created'),
                               value: MemoEngine.stampText(item.createdAt),
                             ),
                             _MetaRow(
-                              label: '最后修改',
+                              label: _s('最后修改', 'Edited'),
                               value: MemoEngine.stampText(item.updatedAt),
                             ),
                             if (item.kind == MemoKind.todo) ...<Widget>[
                               _MetaRow(
-                                label: '完成时间',
+                                label: _s('完成时间', 'Done at'),
                                 value: item.doneAt == null
-                                    ? '未完成'
+                                    ? _s('未完成', 'Open')
                                     : MemoEngine.stampText(item.doneAt!),
                               ),
                               _MetaRow(
-                                label: '截止时间',
+                                label: _s('截止时间', 'Due at'),
                                 value: item.dueAt == null
-                                    ? '未设置'
+                                    ? _s('未设置', 'Not set')
                                     : MemoEngine.stampText(item.dueAt!),
                                 trailing: InkWell(
                                   onTap: () => _toggleDue(item),
                                   child: Text(
-                                    item.dueAt == null ? '设置' : '清除',
+                                    item.dueAt == null
+                                        ? _s('设置', 'Set')
+                                        : _s('清除', 'Clear'),
                                     style: TextStyle(
                                       fontSize: 11.5,
                                       color: palette.brandBlue,
@@ -254,7 +268,10 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             ],
                             const SizedBox(height: 6),
                             Text(
-                              '时间戳由系统自动记录，不能手动修改',
+                              _s(
+                                '时间戳由系统自动记录，不能手动修改',
+                                'Stamps are written by the app and cannot be edited',
+                              ),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: palette.textTertiary,
@@ -271,7 +288,11 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                             key: const ValueKey<String>('memo_detail_toggle'),
                             onPressed: () =>
                                 MemoStore.instance.toggleDone(item.id),
-                            child: Text(item.done ? '标记为未完成' : '标记为完成'),
+                            child: Text(
+                              item.done
+                                  ? _s('标记为未完成', 'Mark as open')
+                                  : _s('标记为完成', 'Mark as done'),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -281,7 +302,7 @@ class _MemoDetailPageState extends State<MemoDetailPage> {
                         child: FilledButton(
                           key: const ValueKey<String>('memo_detail_edit'),
                           onPressed: () => _edit(item),
-                          child: const Text('编辑内容'),
+                          child: Text(_s('编辑内容', 'Edit')),
                         ),
                       ),
                     ],
@@ -314,7 +335,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
-        done ? '已完成' : '未完成',
+        done ? _s('已完成', 'Done') : _s('未完成', 'Open'),
         style: TextStyle(fontSize: 10, color: tone),
       ),
     );

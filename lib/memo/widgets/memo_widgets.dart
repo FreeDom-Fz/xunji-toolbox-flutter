@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
@@ -27,7 +28,7 @@ class MemoTopBar extends StatelessWidget {
       child: Row(
         children: <Widget>[
           IconButton(
-            tooltip: '返回',
+            tooltip: LanguageStore.instance.isEnglish ? 'Back' : '返回',
             icon: const Icon(Icons.arrow_back_rounded),
             color: palette.textPrimary,
             onPressed: onBack ?? () => Navigator.of(context).maybePop(),

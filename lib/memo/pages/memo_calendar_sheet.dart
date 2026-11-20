@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../engine/memo_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 月历面板：有记录的日期标一个点，点某一天直接筛到那一天
 ///
@@ -46,7 +51,7 @@ Future<MemoRange?> showMemoCalendar(
                   child: Row(
                     children: <Widget>[
                       IconButton(
-                        tooltip: '上个月',
+                        tooltip: _s('上个月', 'Previous month'),
                         icon: const Icon(Icons.chevron_left_rounded),
                         color: palette.textPrimary,
                         onPressed: () => setState(
@@ -55,7 +60,9 @@ Future<MemoRange?> showMemoCalendar(
                       ),
                       Expanded(
                         child: Text(
-                          '${month.year} 年 ${month.month} 月',
+                          _en
+                              ? '${MemoEngine.monthName(month.month)} ${month.year}'
+                              : '${month.year} 年 ${month.month} 月',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 15,
@@ -65,7 +72,7 @@ Future<MemoRange?> showMemoCalendar(
                         ),
                       ),
                       IconButton(
-                        tooltip: '下个月',
+                        tooltip: _s('下个月', 'Next month'),
                         icon: const Icon(Icons.chevron_right_rounded),
                         color: palette.textPrimary,
                         onPressed: () => setState(
@@ -79,15 +86,17 @@ Future<MemoRange?> showMemoCalendar(
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
                     children: <Widget>[
-                      for (final String w in const <String>[
-                        '一',
-                        '二',
-                        '三',
-                        '四',
-                        '五',
-                        '六',
-                        '日',
-                      ])
+                      for (final String w in (_en
+                          ? const <String>[
+                              'Mo',
+                              'Tu',
+                              'We',
+                              'Th',
+                              'Fr',
+                              'Sa',
+                              'Su',
+                            ]
+                          : const <String>['一', '二', '三', '四', '五', '六', '日']))
                         Expanded(
                           child: Center(
                             child: Text(
@@ -136,7 +145,7 @@ Future<MemoRange?> showMemoCalendar(
                         onPressed: () =>
                             Navigator.of(sheetContext)
                                 .pop(const MemoRange.all()),
-                        child: const Text('全部时间'),
+                        child: Text(_s('全部时间', 'All time')),
                       ),
                       const Spacer(),
                       FilledButton.tonal(
@@ -144,7 +153,7 @@ Future<MemoRange?> showMemoCalendar(
                         onPressed: () =>
                             Navigator.of(sheetContext)
                                 .pop(MemoRange.month(month)),
-                        child: const Text('看这个月'),
+                        child: Text(_s('看这个月', 'View this month')),
                       ),
                     ],
                   ),

@@ -2,11 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
 import '../widgets/memo_widgets.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 随手记：进页面就是光标 + 键盘，边写边存，没有保存按钮
 ///
@@ -103,7 +108,9 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    final String status = _dirty ? '正在保存…' : '已自动保存';
+    final String status = _dirty
+        ? _s('正在保存…', 'Saving…')
+        : _s('已自动保存', 'Saved');
     final DateTime? updated = _updatedAt;
     return PopScope(
       canPop: false,
@@ -116,7 +123,7 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
           child: Column(
             children: <Widget>[
               MemoTopBar(
-                title: '随手记',
+                title: _s('随手记', 'Quick note'),
                 subtitle: updated == null
                     ? null
                     : MemoEngine.stampText(updated),
@@ -158,7 +165,10 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                     ),
                     cursorColor: palette.brandBlue,
                     decoration: InputDecoration(
-                      hintText: '想到什么就写什么，会自动保存',
+                      hintText: _s(
+                        '想到什么就写什么，会自动保存',
+                        'Write it down; it saves itself',
+                      ),
                       hintStyle: TextStyle(
                         fontSize: 15.5,
                         color: palette.textTertiary,
@@ -175,7 +185,10 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        '纯文本 · 本地加密 · 无保存按钮',
+                        _s(
+                          '纯文本 · 本地加密 · 无保存按钮',
+                          'Plain text · encrypted locally · no save button',
+                        ),
                         style: TextStyle(
                           fontSize: 11,
                           color: palette.textTertiary,
@@ -183,7 +196,9 @@ class _MemoQuickPageState extends State<MemoQuickPage> {
                       ),
                     ),
                     Text(
-                      '${_controller.text.characters.length} 字',
+                      _en
+                          ? '${_controller.text.characters.length} chars'
+                          : '${_controller.text.characters.length} 字',
                       style: TextStyle(
                         fontSize: 11,
                         color: palette.textTertiary,

@@ -5,10 +5,15 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../data/note_doc.dart';
+import '../i18n/app_language.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/note_export_card.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 「以图片形式分享」的预览页：把便签渲染成一张长图，用户确认后再交给系统分享面板。
 /// 真正的截图在点「分享图片」时从 RepaintBoundary 里取，所以预览看到什么样，发出去就是什么样。
@@ -36,22 +41,25 @@ class _NoteSharePreviewPageState extends State<NoteSharePreviewPage> {
       await WidgetsBinding.instance.endOfFrame;
       final boundary = _cardKey.currentContext?.findRenderObject();
       if (boundary is! RenderRepaintBoundary) {
-        _snack('生成分享图片失败了');
+        _snack(_s('生成分享图片失败了', 'Could not create the image'));
         return;
       }
       final image = await boundary.toImage(pixelRatio: 3);
       final data = await image.toByteData(format: ui.ImageByteFormat.png);
       final bytes = data?.buffer.asUint8List();
       if (bytes == null || bytes.isEmpty) {
-        _snack('生成分享图片失败了');
+        _snack(_s('生成分享图片失败了', 'Could not create the image'));
         return;
       }
-      final ok = await ShareService.shareImage(title: widget.title.trim().isEmpty ? '未命名' : widget.title, bytes: bytes);
+      final ok = await ShareService.shareImage(
+        title: widget.title.trim().isEmpty ? _s('未命名', 'Untitled') : widget.title,
+        bytes: bytes,
+      );
       if (!ok) {
-        _snack('当前设备没有可用的分享面板');
+        _snack(_s('当前设备没有可用的分享面板', 'No share sheet available on this device'));
       }
     } on PlatformException catch (error) {
-      _snack(error.message ?? '分享失败了');
+      _snack(error.message ?? _s('分享失败了', 'Sharing failed'));
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -75,7 +83,7 @@ class _NoteSharePreviewPageState extends State<NoteSharePreviewPage> {
   @override
   Widget build(BuildContext context) {
     final palette = paletteOf(context);
-    final title = widget.title.trim().isEmpty ? '未命名' : widget.title;
+    final title = widget.title.trim().isEmpty ? _s('未命名', 'Untitled') : widget.title;
     return Scaffold(
       backgroundColor: palette.brandBlueDark,
       body: Container(
@@ -95,20 +103,20 @@ class _NoteSharePreviewPageState extends State<NoteSharePreviewPage> {
                   children: [
                     IconButton(
                       onPressed: () => Navigator.of(context).maybePop(),
-                      tooltip: '返回',
+                      tooltip: _s('返回', 'Back'),
                       icon: const Icon(Icons.arrow_back, size: 22, color: Colors.white),
                       constraints: const BoxConstraints.tightFor(width: 48, height: 48),
                       padding: EdgeInsets.zero,
                     ),
                     const Spacer(),
                     Text(
-                      '分享笔记',
+                      _s('分享笔记', 'Share note'),
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: Colors.white),
                     ),
                     const Spacer(),
                     IconButton(
                       onPressed: _busy ? null : _share,
-                      tooltip: '分享图片',
+                      tooltip: _s('分享图片', 'Share image'),
                       icon: const Icon(Icons.share_outlined, size: 22, color: Colors.white),
                       constraints: const BoxConstraints.tightFor(width: 48, height: 48),
                       padding: EdgeInsets.zero,
@@ -157,7 +165,7 @@ class _NoteSharePreviewPageState extends State<NoteSharePreviewPage> {
                             child: CircularProgressIndicator(strokeWidth: 2, color: palette.brandBlueDark),
                           )
                         : const Icon(Icons.share_outlined, size: 18),
-                    label: Text(_busy ? '正在生成图片…' : '分享图片'),
+                    label: Text(_busy ? _s('正在生成图片…', 'Creating image…') : _s('分享图片', 'Share image')),
                   ),
                 ),
               ),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../data/note_doc.dart';
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 import '../util/note_meta.dart';
 
@@ -27,6 +28,7 @@ class NoteExportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final en = LanguageStore.instance.isEnglish;
     final blocks = doc.blocks;
     final visible = blocks.where((b) => b.isImage || b.text.trim().isNotEmpty).toList();
     return Container(
@@ -37,12 +39,14 @@ class NoteExportCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            title.trim().isEmpty ? '未命名' : title,
+            title.trim().isEmpty ? (en ? 'Untitled' : '未命名') : title,
             style: TextStyle(fontSize: 20, height: 1.3, fontWeight: FontWeight.w700, color: palette.textPrimary),
           ),
           const SizedBox(height: 8),
           Text(
-            '${formatNoteTime(updatedAt)} ｜ ${doc.charCount()}字',
+            en
+                ? '${formatNoteTimeEn(updatedAt)} | ${doc.charCount()} characters'
+                : '${formatNoteTime(updatedAt)} ｜ ${doc.charCount()}字',
             style: TextStyle(fontSize: 12, color: palette.textTertiary),
           ),
           const SizedBox(height: 18),
@@ -66,7 +70,10 @@ class NoteExportCard extends StatelessWidget {
           height: 90,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: palette.surfaceContainer, borderRadius: BorderRadius.circular(12)),
-          child: Text('图片已丢失', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+          child: Text(
+            LanguageStore.instance.isEnglish ? 'Image missing' : '图片已丢失',
+            style: TextStyle(fontSize: 13, color: palette.textTertiary),
+          ),
         );
       }
       return ClipRRect(

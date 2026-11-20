@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../i18n/app_language.dart';
 import '../models/memo_models.dart';
 import 'memo_crypto.dart';
 
@@ -358,11 +359,12 @@ enum MemoSort { updated, created }
 
 extension MemoSortX on MemoSort {
   String get label {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (this) {
       case MemoSort.updated:
-        return '最近修改';
+        return en ? 'Last edited' : '最近修改';
       case MemoSort.created:
-        return '创建时间';
+        return en ? 'Created' : '创建时间';
     }
   }
 }
