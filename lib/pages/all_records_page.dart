@@ -8,6 +8,7 @@ import '../ledger/ledger_router.dart';
 import '../memo/memo_router.dart';
 import '../mistake/mistake_router.dart';
 import '../theme/app_theme.dart';
+import '../i18n/tr.dart';
 import '../widgets/module_ui.dart';
 import '../work/work_router.dart';
 import 'cognition_tree_page.dart';
@@ -22,7 +23,7 @@ class AllRecordsPage extends StatelessWidget {
     final List<_RecordEntry> entries = <_RecordEntry>[
       _RecordEntry(
         keyName: 'cognition',
-        title: '认知树',
+        title: tr(context, '认知树'),
         icon: Icons.account_tree_rounded,
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
@@ -33,49 +34,49 @@ class AllRecordsPage extends StatelessWidget {
       ),
       _RecordEntry(
         keyName: 'ledger',
-        title: '记账',
+        title: tr(context, '记账'),
         icon: Icons.receipt_long_rounded,
         onTap: () => LedgerRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'work',
-        title: '工时与工资',
+        title: tr(context, '工时与工资'),
         icon: Icons.engineering_rounded,
         onTap: () => WorkRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'focus',
-        title: '学习专注',
+        title: tr(context, '学习专注'),
         icon: Icons.timer_rounded,
         onTap: () => FocusRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'fit',
-        title: '体重与训练',
+        title: tr(context, '体重与训练'),
         icon: Icons.monitor_weight_rounded,
         onTap: () => FitRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'mistake',
-        title: '错题本',
+        title: tr(context, '错题本'),
         icon: Icons.menu_book_rounded,
         onTap: () => MistakeBookRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'countdown',
-        title: '倒计时与纪念日',
+        title: tr(context, '倒计时与纪念日'),
         icon: Icons.event_note_rounded,
         onTap: () => CountdownRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'memo',
-        title: '极简便签',
+        title: tr(context, '极简便签'),
         icon: Icons.edit_note_rounded,
         onTap: () => MemoRouter.open(context),
       ),
       _RecordEntry(
         keyName: 'checkin',
-        title: '打卡',
+        title: tr(context, '打卡'),
         icon: Icons.task_alt_rounded,
         onTap: () => CheckInRouter.open(context),
       ),
@@ -86,7 +87,7 @@ class AllRecordsPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '全部记录'),
+            ModuleTopBar(title: tr(context, '全部记录')),
             Expanded(
               child: GridView.builder(
                 key: const ValueKey<String>('all_records_grid'),

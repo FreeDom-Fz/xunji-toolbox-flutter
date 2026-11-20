@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../checkin/data/checkin_store.dart';
 import '../checkin/engine/checkin_engine.dart';
 import '../checkin/models/checkin_models.dart';
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../memo/data/memo_store.dart';
 import '../memo/engine/memo_engine.dart';
 import '../memo/memo_router.dart';
@@ -39,7 +41,7 @@ class HomeMemoEntries extends StatelessWidget {
             key: const ValueKey<String>('home_memo_quick'),
             palette: palette,
             icon: Icons.edit_note_rounded,
-            label: '随手记',
+            label: tr(context, '随手记'),
             onTap: () => MemoRouter.openQuick(context),
           ),
         ),
@@ -49,7 +51,7 @@ class HomeMemoEntries extends StatelessWidget {
             key: const ValueKey<String>('home_memo_todo'),
             palette: palette,
             icon: Icons.check_circle_outline_rounded,
-            label: '待办',
+            label: tr(context, '待办'),
             onTap: () => _composeTodo(context),
           ),
         ),
@@ -59,7 +61,7 @@ class HomeMemoEntries extends StatelessWidget {
             key: const ValueKey<String>('home_memo_diary'),
             palette: palette,
             icon: Icons.auto_stories_rounded,
-            label: '日记',
+            label: tr(context, '日记'),
             onTap: () => MemoRouter.openDiary(context),
           ),
         ),
@@ -215,7 +217,7 @@ class _HomeSwipeCardState extends State<HomeSwipeCard> {
         children: <Widget>[
           _CardHeader(
             palette: palette,
-            title: page == 0 ? '打卡' : '待办',
+            title: page == 0 ? tr(context, '打卡') : tr(context, '待办'),
             onTap: () => _openModule(context, page == 0 ? 'checkin' : 'memo'),
           ),
           Expanded(
@@ -265,7 +267,7 @@ class _HabitPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (habits.isEmpty) {
-      return _CardEmpty(palette: palette, text: '还没有打卡项');
+      return _CardEmpty(palette: palette, text: tr(context, '还没有打卡项'));
     }
     final DateTime today = DateTime.now();
     return ListView.builder(
@@ -282,7 +284,9 @@ class _HabitPage extends StatelessWidget {
           palette: palette,
           name: habit.name,
           checked: checked,
-          trailing: streak > 0 ? '$streak 天' : '未开始',
+          trailing: streak > 0
+              ? (LanguageStore.instance.isEnglish ? '$streak d' : '$streak 天')
+              : tr(context, '未开始'),
           onTap: () => CheckInStore.instance.toggleDay(habit.id, today),
         );
       },
@@ -351,7 +355,7 @@ class _TodoPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (todos.isEmpty) {
-      return _CardEmpty(palette: palette, text: '待办都清空了');
+      return _CardEmpty(palette: palette, text: tr(context, '待办都清空了'));
     }
     return ListView.builder(
       key: const ValueKey<String>('home_swipe_todos'),
@@ -456,7 +460,7 @@ class HomeTodayCard extends StatelessWidget {
         children: <Widget>[
           _CardHeader(
             palette: palette,
-            title: '今日',
+            title: tr(context, '今日'),
             onTap: onOpenToday ?? () => unawaited(_pushTodayPage(context)),
           ),
           Expanded(
@@ -465,22 +469,30 @@ class HomeTodayCard extends StatelessWidget {
                 Expanded(
                   child: _TodayRow(
                     palette: palette,
-                    label: '专注',
-                    value: '${snapshot.focusMinutes} 分钟',
+                    label: tr(context, '专注'),
+                    value: LanguageStore.instance.isEnglish
+                        ? '${snapshot.focusMinutes} min'
+                        : '${snapshot.focusMinutes} 分钟',
                   ),
                 ),
                 Expanded(
                   child: _TodayRow(
                     palette: palette,
-                    label: '完成',
-                    value: '${snapshot.todoDone} 件',
+                    label: tr(context, '完成'),
+                    value: LanguageStore.instance.isEnglish
+                        ? '${snapshot.todoDone} '
+                            '${snapshot.todoDone == 1 ? 'task' : 'tasks'}'
+                        : '${snapshot.todoDone} 件',
                   ),
                 ),
                 Expanded(
                   child: _TodayRow(
                     palette: palette,
-                    label: '记录',
-                    value: '${snapshot.entries.length} 条',
+                    label: tr(context, '记录'),
+                    value: LanguageStore.instance.isEnglish
+                        ? '${snapshot.entries.length} '
+                            '${snapshot.entries.length == 1 ? 'entry' : 'entries'}'
+                        : '${snapshot.entries.length} 条',
                   ),
                 ),
               ],
@@ -496,7 +508,11 @@ class HomeTodayCard extends StatelessWidget {
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      diaryCount == 0 ? '今天还没写日记' : '今天已写 $diaryCount 篇',
+                      diaryCount == 0
+                          ? tr(context, '今天还没写日记')
+                          : (LanguageStore.instance.isEnglish
+                              ? '$diaryCount written today'
+                              : '今天已写 $diaryCount 篇'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -749,9 +765,10 @@ String _dueShort(DateTime due) {
   final DateTime day = DateTime(due.year, due.month, due.day);
   final DateTime today = DateTime(now.year, now.month, now.day);
   final int diff = day.difference(today).inDays;
-  if (diff == 0) return '今天';
-  if (diff == 1) return '明天';
-  if (diff < 0) return '逾期';
+  final bool en = LanguageStore.instance.isEnglish;
+  if (diff == 0) return en ? 'Today' : '今天';
+  if (diff == 1) return en ? 'Tomorrow' : '明天';
+  if (diff < 0) return en ? 'Overdue' : '逾期';
   return '${due.month}/${due.day}';
 }
 

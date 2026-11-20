@@ -6,6 +6,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../app_info.dart';
 import '../backup/backup_page.dart';
 import '../export/data_export_page.dart';
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../review/review_models.dart';
 import '../review/review_service.dart';
 import '../review/year_review_page.dart';
@@ -93,7 +95,7 @@ class _Board extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 110),
           children: [
             Text(
-              '我的',
+              tr(context, '我的'),
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -107,7 +109,7 @@ class _Board extends StatelessWidget {
             // 不新增存储、不自造第二套算法。
             _YearGlance(active: active),
             const SizedBox(height: 12),
-            _SectionLabel('个性化'),
+            _SectionLabel(tr(context, '个性化')),
             const SizedBox(height: 8),
             _Card(
               child: Column(
@@ -115,7 +117,7 @@ class _Board extends StatelessWidget {
                   _PersonalRow(
                     rowKey: 'mine_display_font',
                     icon: Icons.monitor_outlined,
-                    title: '显示与字体',
+                    title: tr(context, '显示与字体'),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const DisplayFontPage(),
@@ -126,14 +128,14 @@ class _Board extends StatelessWidget {
                   _PersonalRow(
                     rowKey: 'mine_language',
                     icon: Icons.translate_rounded,
-                    title: '语言',
+                    title: tr(context, '语言'),
                     onTap: () => _showLanguageSheet(context),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            _SectionLabel('数据与迁移'),
+            _SectionLabel(tr(context, '数据与迁移')),
             const SizedBox(height: 8),
             _Card(
               child: Material(
@@ -163,7 +165,7 @@ class _Board extends StatelessWidget {
                         const SizedBox(width: 11),
                         Expanded(
                           child: Text(
-                            '备份与迁移',
+                            tr(context, '备份与迁移'),
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
@@ -213,7 +215,7 @@ class _Board extends StatelessWidget {
                         const SizedBox(width: 11),
                         Expanded(
                           child: Text(
-                            '导出数据',
+                            tr(context, '导出数据'),
                             style: TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
@@ -233,7 +235,7 @@ class _Board extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            _SectionLabel('关于'),
+            _SectionLabel(tr(context, '关于')),
             const SizedBox(height: 8),
             _Card(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -242,22 +244,22 @@ class _Board extends StatelessWidget {
                 children: <Widget>[
                   _AboutTile(
                     icon: Icons.info_outline,
-                    title: '关于我们',
+                    title: tr(context, '关于我们'),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const AboutPage(),
                       ),
                     ),
                   ),
-                  const _AboutTile(
+                  _AboutTile(
                     icon: Icons.refresh,
-                    title: '检查更新',
-                    note: '更新检查稍后接入',
+                    title: tr(context, '检查更新'),
+                    note: tr(context, '更新检查稍后接入'),
                   ),
-                  const _AboutTile(
+                  _AboutTile(
                     brand: FontAwesomeIcons.github,
-                    title: '项目开源',
-                    note: '源码地址待补',
+                    title: tr(context, '项目开源'),
+                    note: tr(context, '源码地址待补'),
                     external: true,
                   ),
                 ],
@@ -372,7 +374,7 @@ class _FlipCardState extends State<_FlipCard>
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '名片与今年的回顾，点一下互相翻面',
+      label: tr(context, '名片与今年的回顾，点一下互相翻面'),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _toggle,
@@ -443,7 +445,7 @@ class _MeCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          kAppName,
+                          tr(context, kAppName),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -456,12 +458,12 @@ class _MeCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const _Badge(kBadgeLabel),
+                      _Badge(tr(context, kBadgeLabel)),
                     ],
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    kAppTagline,
+                    tr(context, kAppTagline),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -505,7 +507,7 @@ class _GlanceFace extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$year 年',
+                  LanguageStore.instance.isEnglish ? '$year' : '$year 年',
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.3,
@@ -534,7 +536,7 @@ class _GlanceFace extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '年度回顾',
+                          tr(context, '年度回顾'),
                           style: TextStyle(
                             fontSize: 10.5,
                             height: 1.3,
@@ -562,24 +564,32 @@ class _GlanceFace extends StatelessWidget {
               Expanded(
                 child: _GlanceCell(
                   value: r?.activeDays,
-                  unit: '天',
-                  label: '有记录',
+                  unit: tr(context, '天'),
+                  label: tr(context, '有记录'),
                 ),
               ),
               Expanded(
-                child: _GlanceCell(value: r?.records, unit: '条', label: '记录'),
+                child: _GlanceCell(
+                  value: r?.records,
+                  unit: tr(context, '条'),
+                  label: tr(context, '记录'),
+                ),
               ),
               Expanded(
-                child: _GlanceCell(value: r?.checkins, unit: '次', label: '打卡'),
+                child: _GlanceCell(
+                  value: r?.checkins,
+                  unit: tr(context, '次'),
+                  label: tr(context, '打卡'),
+                ),
               ),
             ],
           ),
           if (r == null) ...[
             const SizedBox(height: 4),
-            _GlanceNote('正在读取本机数据…'),
+            _GlanceNote(tr(context, '正在读取本机数据…')),
           ] else if (r.activeDays == 0) ...[
             const SizedBox(height: 4),
-            _GlanceNote('今年还没有记录，从今天开始记一条'),
+            _GlanceNote(tr(context, '今年还没有记录，从今天开始记一条')),
           ],
         ],
       ),
@@ -612,7 +622,7 @@ class _AppMark extends StatelessWidget {
         borderRadius: BorderRadius.circular(17),
       ),
       child: Text(
-        '寻',
+        tr(context, '寻'),
         style: TextStyle(
           fontSize: 21,
           fontWeight: FontWeight.w800,
@@ -994,17 +1004,24 @@ class _PersonalRow extends StatelessWidget {
   }
 }
 
-/// 语言当前只有简体中文一项，先占位，不做切换
+/// 语言选择：点一项即切换并关闭弹层，不需要确认按钮
 Future<void> _showLanguageSheet(BuildContext context) {
+  final AppLanguage current = LanguageStore.instance.language.value;
+
   return showAppSheet<void>(
     context,
-    title: '语言',
-    children: const <Widget>[
-      SheetRow(
-        title: '简体中文',
-        subtitle: '当前仅提供简体中文，切换能力后续版本再加',
-        checked: true,
-      ),
+    title: tr(context, '语言'),
+    children: <Widget>[
+      for (final AppLanguage language in AppLanguage.values)
+        SheetRow(
+          title: language.label,
+          checked: language == current,
+          showChevron: false,
+          onTap: () {
+            LanguageStore.instance.setLanguage(language);
+            Navigator.of(context).pop();
+          },
+        ),
     ],
   );
 }

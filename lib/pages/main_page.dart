@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../search/today_page.dart';
 import '../theme/app_theme.dart';
 import '../theme/circle_reveal.dart';
@@ -29,21 +31,22 @@ class MainPage extends StatefulWidget {
 
 class _MainPageState extends State<MainPage>
     with SingleTickerProviderStateMixin {
-  static const List<AppTabItem> _items = [
+  /// 底栏三格。标签跟着界面语言走，所以不能再是 const 表
+  List<AppTabItem> _items(BuildContext context) => <AppTabItem>[
     AppTabItem(
       icon: Icons.home_outlined,
       activeIcon: Icons.home_rounded,
-      label: '主页',
+      label: tr(context, '主页'),
     ),
     AppTabItem(
       icon: Icons.history_rounded,
       activeIcon: Icons.history_rounded,
-      label: '记录',
+      label: tr(context, '记录'),
     ),
     AppTabItem(
       icon: Icons.person_outline_rounded,
       activeIcon: Icons.person_rounded,
-      label: '我的',
+      label: tr(context, '我的'),
     ),
   ];
 
@@ -203,7 +206,7 @@ class _MainPageState extends State<MainPage>
               : null,
         ),
         child: Text(
-          '再滑一次退出',
+          tr(context, '再滑一次退出'),
           style: (snack.contentTextStyle ?? const TextStyle(fontSize: 13.5))
               .copyWith(decoration: TextDecoration.none),
         ),
@@ -279,7 +282,7 @@ class _MainPageState extends State<MainPage>
                   selected: _index,
                   onSelect: _selectTab,
                   palette: palette,
-                  items: _items,
+                  items: _items(context),
                 ),
               ),
             ],
@@ -333,7 +336,8 @@ class _MainPageState extends State<MainPage>
           // 两套场景缓存成同一个 Widget 实例：只要种子色 / 亮度 / 当前 Tab 没变，
           // 下次 build 传下去的还是同一个实例，Flutter 会直接跳过整棵子树的重建。
           // 否则每次点按钮都会把两套完整场景重新 build 一遍（真机上就是开头那一下顿）。
-          final String sceneKey = '${seed.toARGB32()}|$committedDark|$_index';
+          final String sceneKey =
+              '${seed.toARGB32()}|$committedDark|$_index|${LanguageStore.instance.language.value.name}';
           if (sceneKey != _sceneKey) {
             _sceneKey = sceneKey;
             _sceneBase = RepaintBoundary(

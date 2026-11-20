@@ -4,6 +4,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'data/tree_repository.dart';
 import 'focus/focus_router.dart';
 import 'focus/services/focus_native.dart';
+import 'i18n/app_language.dart';
+import 'i18n/tr.dart';
 import 'ledger/data/ledger_store.dart';
 import 'ledger/ledger_router.dart';
 import 'ledger/services/ledger_native.dart';
@@ -27,6 +29,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await ThemeStore.instance.load();
   await SeedStore.instance.load();
+  await LanguageStore.instance.load();
   await QuickAccessStore.instance.load();
   await TreeRepository.instance.init();
   // 快捷方式与账本锁都要先知道账本状态，冷启动时读一次
@@ -92,16 +95,22 @@ class XunjiApp extends StatelessWidget {
   const XunjiApp({super.key});
   @override
   Widget build(BuildContext context) {
-    // 外观档位与种子色任一变化，整套 ThemeData 都重新派生 —— 换种子是全站换色
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        ThemeStore.instance.mode,
-        SeedStore.instance.seed,
-      ]),
-      builder: (context, _) {
-        final Color seed = SeedStore.instance.seed.value;
-        return MaterialApp(
-          title: '寻烬工具箱',
+    // 外观档位、种子色、语言任一变化，整棵树都要重新派生
+    return AppLanguageScope(
+      notifier: LanguageStore.instance.language,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([
+          ThemeStore.instance.mode,
+          SeedStore.instance.seed,
+          LanguageStore.instance.language,
+        ]),
+        builder: (context, _) {
+          final Color seed = SeedStore.instance.seed.value;
+          final AppLanguage language = LanguageStore.instance.language.value;
+          return MaterialApp(
+            title: language == AppLanguage.en
+                ? 'Xunji Toolbox'
+                : '寻烬工具箱',
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(
             AppPalette.fromSeed(seed, Brightness.light),
@@ -112,10 +121,14 @@ class XunjiApp extends StatelessWidget {
             Brightness.dark,
           ),
           themeMode: ThemeStore.instance.mode.value,
-          // 全站中文：选区工具条装不下时那个折叠按钮、系统弹层文案都取这套 delegate
-          locale: const Locale('zh', 'CN'),
-          supportedLocales: const [Locale('zh', 'CN')],
-          localizationsDelegates: const [
+          // 选区工具条装不下时那个折叠按钮、系统弹层文案都取这套 delegate，
+          // 跟着语言走：中文 zh_CN，英文 en_US
+          locale: language.locale,
+          supportedLocales: const <Locale>[
+            Locale('zh', 'CN'),
+            Locale('en', 'US'),
+          ],
+          localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
@@ -129,8 +142,9 @@ class XunjiApp extends StatelessWidget {
           navigatorKey: appNavigatorKey,
           navigatorObservers: <NavigatorObserver>[SnackBarScopeObserver()],
           home: const MainPage(),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 }

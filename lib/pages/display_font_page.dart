@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/tr.dart';
 import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
@@ -24,7 +25,7 @@ class DisplayFontPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '显示与字体'),
+            ModuleTopBar(title: tr(context, '显示与字体')),
             Expanded(
               child: ListenableBuilder(
                 listenable: Listenable.merge([
@@ -40,11 +41,11 @@ class DisplayFontPage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const _GroupTitle('界面配色'),
+                        _GroupTitle(tr(context, '界面配色')),
                         const SizedBox(height: 10),
                         _ColorGrid(seed: seed),
                         const SizedBox(height: 26),
-                        const _GroupTitle('页面主题'),
+                        _GroupTitle(tr(context, '页面主题')),
                         const SizedBox(height: 10),
                         _ModeSegments(mode: mode),
                       ],
@@ -176,7 +177,7 @@ class _ColorCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  option.name,
+                  tr(context, option.name),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -254,10 +255,10 @@ class _ModeSegments extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
-    const Map<ThemeMode, (IconData, String)> entries = <ThemeMode, (IconData, String)>{
-      ThemeMode.light: (Icons.light_mode_outlined, '浅色'),
-      ThemeMode.dark: (Icons.dark_mode_outlined, '深色'),
-      ThemeMode.system: (Icons.desktop_windows_outlined, '跟随系统'),
+    final Map<ThemeMode, (IconData, String)> entries = <ThemeMode, (IconData, String)>{
+      ThemeMode.light: (Icons.light_mode_outlined, tr(context, '浅色')),
+      ThemeMode.dark: (Icons.dark_mode_outlined, tr(context, '深色')),
+      ThemeMode.system: (Icons.desktop_windows_outlined, tr(context, '跟随系统')),
     };
 
     return Container(

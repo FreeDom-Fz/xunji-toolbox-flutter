@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../theme/app_theme.dart';
 import '../widgets/module_ui.dart';
 import 'module_catalog.dart';
@@ -21,12 +23,12 @@ class MorePage extends StatelessWidget {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '更多',
+              title: tr(context, '更多'),
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('more_edit_quick'),
                   onPressed: () => _openQuickEditor(context),
-                  tooltip: '编辑快捷栏',
+                  tooltip: tr(context, '编辑快捷栏'),
                   icon: Icon(
                     Icons.tune_rounded,
                     size: 21,
@@ -49,7 +51,7 @@ class MorePage extends StatelessWidget {
                     children: <Widget>[
                       _QuickPreview(palette: palette, quick: quick),
                       const SizedBox(height: 22),
-                      _SectionTitle(palette: palette, title: '日常'),
+                      _SectionTitle(palette: palette, title: tr(context, '日常')),
                       const SizedBox(height: 10),
                       _ModuleGrid(
                         keyName: 'more_daily_grid',
@@ -57,7 +59,7 @@ class MorePage extends StatelessWidget {
                         modules: modulesInGroup(ModuleGroup.daily),
                       ),
                       const SizedBox(height: 22),
-                      _SectionTitle(palette: palette, title: '工具'),
+                      _SectionTitle(palette: palette, title: tr(context, '工具')),
                       const SizedBox(height: 10),
                       _ModuleGrid(
                         keyName: 'more_tools_grid',
@@ -105,7 +107,7 @@ class _QuickPreview extends StatelessWidget {
         Row(
           children: <Widget>[
             Text(
-              '快捷栏',
+              tr(context, '快捷栏'),
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -127,8 +129,8 @@ class _QuickPreview extends StatelessWidget {
                 minimumSize: const Size(0, 32),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text(
-                '编辑',
+              child: Text(
+                tr(context, '编辑'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ),
@@ -145,7 +147,7 @@ class _QuickPreview extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
             ),
             child: Text(
-              '快捷栏为空，点「编辑」添加',
+              tr(context, '快捷栏为空，点「编辑」添加'),
               style: TextStyle(fontSize: 12, color: palette.textTertiary),
             ),
           )
@@ -186,7 +188,7 @@ class _QuickPreview extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          modules[i].shortLabel,
+                          tr(context, modules[i].shortLabel),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -289,7 +291,7 @@ class _ModuleGrid extends StatelessWidget {
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    module.title,
+                    tr(context, module.title),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -351,7 +353,7 @@ class _QuickAccessSheet extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              '快捷栏',
+                              tr(context, '快捷栏'),
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w700,
@@ -360,7 +362,9 @@ class _QuickAccessSheet extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '最多 ${QuickAccessStore.maxKeys} 个；固定项不会被移除',
+                              LanguageStore.instance.isEnglish
+                                  ? 'Up to ${QuickAccessStore.maxKeys}, pinned ones stay'
+                                  : '最多 ${QuickAccessStore.maxKeys} 个；固定项不会被移除',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: palette.textTertiary,
@@ -437,7 +441,7 @@ class _QuickAccessSheet extends StatelessWidget {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    module.title,
+                                    tr(context, module.title),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -453,7 +457,7 @@ class _QuickAccessSheet extends StatelessWidget {
                                   ),
                                   onPressed: () =>
                                       quick.togglePin(module.keyName),
-                                  tooltip: pinned ? '取消固定' : '固定',
+                                  tooltip: pinned ? tr(context, '取消固定') : tr(context, '固定'),
                                   icon: Icon(
                                     pinned
                                         ? Icons.push_pin_rounded
@@ -476,7 +480,7 @@ class _QuickAccessSheet extends StatelessWidget {
                                   onPressed: pinned
                                       ? null
                                       : () => quick.remove(module.keyName),
-                                  tooltip: '移出快捷栏',
+                                  tooltip: tr(context, '移出快捷栏'),
                                   icon: Icon(
                                     Icons.remove_circle_outline_rounded,
                                     size: 18,
@@ -501,7 +505,7 @@ class _QuickAccessSheet extends StatelessWidget {
                       Row(
                         children: <Widget>[
                           Text(
-                            '添加模块',
+                            tr(context, '添加模块'),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -511,8 +515,10 @@ class _QuickAccessSheet extends StatelessWidget {
                           const Spacer(),
                           Text(
                             quick.isFull
-                                ? '已满 ${QuickAccessStore.maxKeys} 个'
-                                : '按优先级从高到低拖',
+                                ? (LanguageStore.instance.isEnglish
+                                    ? 'All ${QuickAccessStore.maxKeys} slots used'
+                                    : '已满 ${QuickAccessStore.maxKeys} 个')
+                                : tr(context, '按优先级从高到低拖'),
                             style: TextStyle(
                               fontSize: 11,
                               color: palette.textTertiary,
@@ -534,14 +540,14 @@ class _QuickAccessSheet extends StatelessWidget {
                             color: palette.textSecondary,
                           ),
                           title: Text(
-                            module.title,
+                            tr(context, module.title),
                             style: TextStyle(
                               fontSize: 13,
                               color: palette.textPrimary,
                             ),
                           ),
                           subtitle: Text(
-                            module.group == ModuleGroup.daily ? '日常' : '工具',
+                            module.group == ModuleGroup.daily ? tr(context, '日常') : tr(context, '工具'),
                             style: TextStyle(
                               fontSize: 10.5,
                               color: palette.textTertiary,
@@ -551,7 +557,7 @@ class _QuickAccessSheet extends StatelessWidget {
                             onPressed: quick.isFull
                                 ? null
                                 : () => quick.add(module.keyName),
-                            tooltip: '添加到快捷栏',
+                            tooltip: tr(context, '添加到快捷栏'),
                             icon: Icon(
                               Icons.add_circle_outline_rounded,
                               size: 19,
@@ -570,7 +576,7 @@ class _QuickAccessSheet extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
                           child: Text(
-                            '所有模块都已经在快捷栏里。',
+                            tr(context, '所有模块都已经在快捷栏里。'),
                             style: TextStyle(
                               fontSize: 12,
                               color: palette.textTertiary,
@@ -589,8 +595,8 @@ class _QuickAccessSheet extends StatelessWidget {
                             minimumSize: const Size(0, 36),
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
-                          child: const Text(
-                            '恢复默认',
+                          child: Text(
+                            tr(context, '恢复默认'),
                             style: TextStyle(fontSize: 12),
                           ),
                         ),

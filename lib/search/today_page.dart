@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../checkin/checkin_router.dart';
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../checkin/data/checkin_store.dart';
 import '../countdown/data/countdown_store.dart';
 import '../fit/data/fit_store.dart';
@@ -107,9 +109,9 @@ class _TodayPageState extends State<TodayPage> {
       initialDate: _day,
       firstDate: DateTime(2000),
       lastDate: DateTime.now(),
-      helpText: '选择记录日期',
-      cancelText: '取消',
-      confirmText: '确定',
+      helpText: tr(context, '选择记录日期'),
+      cancelText: tr(context, '取消'),
+      confirmText: tr(context, '确定'),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -155,9 +157,16 @@ class _TodayPageState extends State<TodayPage> {
         final DateTime start = _rangeStart;
         final DateTime last = _rangeEnd.subtract(const Duration(days: 1));
         if (_sameDay(start, _weekStart(now))) return null;
+        if (LanguageStore.instance.isEnglish) {
+          return '${_monthsShort[start.month - 1]} ${start.day} – '
+              '${_monthsShort[last.month - 1]} ${last.day}';
+        }
         return '${start.month} 月 ${start.day} 日 – ${last.month} 月 ${last.day} 日';
       case _RecordRange.month:
         if (now.year == _day.year && now.month == _day.month) return null;
+        if (LanguageStore.instance.isEnglish) {
+          return '${_monthsShort[_day.month - 1]} ${_day.year}';
+        }
         return '${_day.year} 年 ${_day.month} 月';
     }
   }
@@ -166,12 +175,12 @@ class _TodayPageState extends State<TodayPage> {
     switch (_range) {
       case _RecordRange.day:
         return widget.day == null && _sameDay(_day, DateTime.now())
-            ? '今天还没有记录'
-            : '这一天还没有记录';
+            ? tr(context, '今天还没有记录')
+            : tr(context, '这一天还没有记录');
       case _RecordRange.week:
-        return '这一周还没有记录';
+        return tr(context, '这一周还没有记录');
       case _RecordRange.month:
-        return '这个月还没有记录';
+        return tr(context, '这个月还没有记录');
     }
   }
 
@@ -182,16 +191,43 @@ class _TodayPageState extends State<TodayPage> {
     switch (_range) {
       case _RecordRange.day:
         scope = widget.day == null && _sameDay(_day, DateTime.now())
-            ? '今天'
-            : '这一天';
+            ? tr(context, '今天')
+            : tr(context, '这一天');
       case _RecordRange.week:
-        scope = '这一周';
+        scope = tr(context, '这一周');
       case _RecordRange.month:
-        scope = '这个月';
+        scope = tr(context, '这个月');
     }
     // 「记录」这档的标签本身就叫记录，直接拼成「没有记录记录」不通。
+    if (LanguageStore.instance.isEnglish) {
+      final String scopeEn;
+      switch (_range) {
+        case _RecordRange.day:
+          scopeEn = widget.day == null && _sameDay(_day, DateTime.now())
+              ? 'today'
+              : 'this day';
+        case _RecordRange.week:
+          scopeEn = 'this week';
+        case _RecordRange.month:
+          scopeEn = 'this month';
+      }
+      final String whatEn;
+      switch (filter) {
+        case _TimelineFilter.all:
+          whatEn = 'records';
+        case _TimelineFilter.note:
+          whatEn = 'text records';
+        case _TimelineFilter.todo:
+          whatEn = 'to-dos';
+        case _TimelineFilter.focus:
+          whatEn = 'focus sessions';
+        case _TimelineFilter.ledger:
+          whatEn = 'bills';
+      }
+      return 'No $whatEn $scopeEn';
+    }
     final String what = filter == _TimelineFilter.note
-        ? '文字记录'
+        ? tr(context, '文字记录')
         : '${filter.label}记录';
     return '$scope没有$what';
   }
@@ -257,7 +293,7 @@ class _TodayPageState extends State<TodayPage> {
         children: <Widget>[
           if (widget.showHeader) ...<Widget>[
             _RecordHeader(
-              title: '记录',
+              title: tr(context, '记录'),
               dateLabel: _contextLabel,
               onPickDate: _pickDate,
             ),
@@ -317,7 +353,7 @@ class _TodayPageState extends State<TodayPage> {
                     // 否则用户会以为数据丢了。
                     note: activeFilter == _TimelineFilter.all
                         ? null
-                        : '工时、打卡等不在这一档，点「全部」才看得到',
+                        : tr(context, '工时、打卡等不在这一档，点「全部」才看得到'),
                   )
                 else if (_range == _RecordRange.day)
                   _Timeline(entries: shownEntries)
@@ -400,9 +436,48 @@ const List<String> _weekdays = <String>[
   '周日',
 ];
 
+const List<String> _weekdaysEn = <String>[
+  'Mon',
+  'Tue',
+  'Wed',
+  'Thu',
+  'Fri',
+  'Sat',
+  'Sun',
+];
+
+const List<String> _monthsShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 String _dateLabel(DateTime day, bool isToday) {
+  if (LanguageStore.instance.isEnglish) {
+    final String base = '${_monthsShort[day.month - 1]} ${day.day}';
+    return isToday ? '$base · Today' : '$base · ${_weekdaysEn[day.weekday - 1]}';
+  }
   final String base = '${day.month} 月 ${day.day} 日';
   return isToday ? '$base · 今天' : '$base · ${_weekdays[day.weekday - 1]}';
+}
+
+/// 条目辅助行由各模块自己拼，段与段之间是「 · 」。英文界面逐段查表，
+/// 查不到就保留原段，避免整串都退回中文。
+String _metaLabel(BuildContext context, String meta) {
+  if (!LanguageStore.instance.isEnglish) return meta;
+  return meta
+      .split(' · ')
+      .map((String part) => tr(context, part))
+      .join(' · ');
 }
 
 class _RecordHeader extends StatelessWidget {
@@ -461,7 +536,7 @@ class _RecordHeader extends StatelessWidget {
             IconButton(
               key: const ValueKey<String>('today_calendar'),
               onPressed: onPickDate,
-              tooltip: '选择日期',
+              tooltip: tr(context, '选择日期'),
               icon: Icon(
                 Icons.calendar_today_rounded,
                 size: 19,
@@ -513,7 +588,7 @@ class _RangeTabs extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    range.label,
+                    tr(context, range.label),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: value == range
@@ -552,6 +627,7 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final Brightness brightness = Theme.of(context).brightness;
+    final bool en = LanguageStore.instance.isEnglish;
     final int netCents = snap.incomeCents - snap.expenseCents;
     final int activeDays = _activeDayCount(snap.entries);
     final int focusCount = snap.entries
@@ -605,10 +681,16 @@ class _SummaryCard extends StatelessWidget {
                     valueColor: snap.entries.isNotEmpty
                         ? palette.textPrimary
                         : palette.textTertiary,
-                    label: '条目',
-                    value: '${snap.entries.length} 条',
+                    label: tr(context, '条目'),
+                    value: '${snap.entries.length}',
                     // 零条时「0 天有记录」读起来像坏数据，直接说没有。
-                    detail: activeDays > 0 ? '$activeDays 天有记录' : '还没有记录',
+                    detail: activeDays > 0
+                        ? (en
+                              ? '$activeDays ${activeDays == 1 ? 'day' : 'days'} logged'
+                              : '$activeDays 天有记录')
+                        : (en
+                              ? 'Nothing logged yet'
+                              : '还没有记录'),
                     onTap: onRecordsTap,
                   ),
                 ),
@@ -622,9 +704,9 @@ class _SummaryCard extends StatelessWidget {
                     valueColor: snap.focusMinutes > 0
                         ? palette.textPrimary
                         : palette.textTertiary,
-                    label: '专注',
+                    label: tr(context, '专注'),
                     value: _focusText(snap.focusMinutes),
-                    detail: '$focusCount 次',
+                    detail: en ? '$focusCount sessions' : '$focusCount 次',
                     onTap: onFocusTap,
                   ),
                 ),
@@ -644,11 +726,13 @@ class _SummaryCard extends StatelessWidget {
                     valueColor: snap.todoDone > 0
                         ? palette.textPrimary
                         : palette.textTertiary,
-                    label: '待办完成',
-                    value: '${snap.todoDone} 项',
+                    label: tr(context, '待办完成'),
+                    value: '${snap.todoDone}',
                     // 「待处理」是这一格里唯一天天有数的一项，有待办就压深一级；
                     // 点亮的是待处理，不是那个恒为 0 的「完成」。
-                    detail: '待处理 ${snap.todoOpen} 项',
+                    detail: en
+                        ? '${snap.todoOpen} open'
+                        : '待处理 ${snap.todoOpen} 项',
                     detailColor: snap.todoOpen > 0 ? palette.textPrimary : null,
                     onTap: onTodoTap,
                   ),
@@ -659,9 +743,9 @@ class _SummaryCard extends StatelessWidget {
                     key: const ValueKey<String>('today_summary_balance'),
                     icon: Icons.account_balance_wallet_rounded,
                     tone: hasMoney ? netTone : palette.textSecondary,
-                    label: '结余',
+                    label: tr(context, '结余'),
                     value: hasMoney ? _netText(netCents) : '—',
-                    detail: hasMoney ? '' : '暂无收支',
+                    detail: hasMoney ? '' : tr(context, '暂无收支'),
                     detailWidget: hasMoney
                         ? SizedBox(
                             width: double.infinity,
@@ -673,7 +757,9 @@ class _SummaryCard extends StatelessWidget {
                                   children: <InlineSpan>[
                                     if (snap.incomeCents > 0)
                                       TextSpan(
-                                        text: '收 ¥${_plain(snap.incomeCents)}',
+                                        text: en
+                                            ? 'In ¥${_plain(snap.incomeCents)}'
+                                            : '收 ¥${_plain(snap.incomeCents)}',
                                         style: TextStyle(color: positive),
                                       ),
                                     if (snap.incomeCents > 0 &&
@@ -686,7 +772,9 @@ class _SummaryCard extends StatelessWidget {
                                       ),
                                     if (snap.expenseCents > 0)
                                       TextSpan(
-                                        text: '支 ¥${_plain(snap.expenseCents)}',
+                                        text: en
+                                            ? 'Out ¥${_plain(snap.expenseCents)}'
+                                            : '支 ¥${_plain(snap.expenseCents)}',
                                         style: TextStyle(
                                           color: palette.textSecondary,
                                         ),
@@ -716,6 +804,13 @@ class _SummaryCard extends StatelessWidget {
   }
 
   static String _focusText(int minutes) {
+    if (LanguageStore.instance.isEnglish) {
+      if (minutes <= 0) return '0 min';
+      if (minutes < 60) return '$minutes min';
+      final int h = minutes ~/ 60;
+      final int m = minutes % 60;
+      return m == 0 ? '${h}h' : '${h}h ${m}m';
+    }
     if (minutes <= 0) return '0 分钟';
     if (minutes < 60) return '$minutes 分钟';
     final int h = minutes ~/ 60;
@@ -926,28 +1021,30 @@ _TimelineFilter _filterOf(TodayEntry entry) {
 }
 
 /// 抽屉底部那颗按钮写什么：写清会跳到哪，别让用户点完才发现落错地方
-String _openLabelOf(TodayEntry e) {
+String _openLabelOf(BuildContext context, TodayEntry e) {
   switch (e.module) {
     case SearchModule.memo:
-      return e.entryKind == 'diary' ? '打开日记' : '打开这一条';
+      return e.entryKind == 'diary'
+          ? tr(context, '打开日记')
+          : tr(context, '打开这一条');
     case SearchModule.ledger:
-      return '打开这一条';
+      return tr(context, '打开这一条');
     case SearchModule.checkin:
-      return '打开打卡';
+      return tr(context, '打开打卡');
     case SearchModule.cognition:
-      return '打开笔记';
+      return tr(context, '打开笔记');
     case SearchModule.focus:
-      return '打开学习专注';
+      return tr(context, '打开学习专注');
     case SearchModule.fit:
-      return '打开体重与训练';
+      return tr(context, '打开体重与训练');
     case SearchModule.work:
-      return '打开工时与工资';
+      return tr(context, '打开工时与工资');
     case SearchModule.countdown:
-      return '打开倒计时';
+      return tr(context, '打开倒计时');
     case SearchModule.mistake:
-      return '打开错题本';
+      return tr(context, '打开错题本');
     case SearchModule.calc:
-      return '打开计算器';
+      return tr(context, '打开计算器');
   }
 }
 
@@ -973,7 +1070,7 @@ class _SectionHead extends StatelessWidget {
     return Row(
       children: <Widget>[
         Text(
-          "时间线",
+          tr(context, '时间线'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -1057,10 +1154,16 @@ class _TimelineFilterIcon extends StatelessWidget {
         : (count == 0
               ? palette.textTertiary.withValues(alpha: 0.45)
               : palette.textTertiary);
+    final String kindLabel = tr(context, kind.label);
     return Tooltip(
       message: count == 0
-          ? "${kind.label} · 本区间没有"
-          : '${kind.label} · $count 条',
+          ? (LanguageStore.instance.isEnglish
+                ? '$kindLabel · none in this range'
+                : "$kindLabel · 本区间没有")
+          : (LanguageStore.instance.isEnglish
+                ? '$kindLabel · $count '
+                      '${count == 1 ? 'entry' : 'entries'}'
+                : '$kindLabel · $count 条'),
       child: Material(
         color: fill,
         borderRadius: BorderRadius.circular(8),
@@ -1159,7 +1262,7 @@ class _PeriodTimeline extends StatelessWidget {
               children: <Widget>[
                 _DayHeader(
                   label: groups[g].day == null
-                      ? '未标日期'
+                      ? tr(context, '未标日期')
                       : _dateLabel(
                           groups[g].day!,
                           _sameDay(groups[g].day!, now),
@@ -1204,7 +1307,9 @@ class _DayHeader extends StatelessWidget {
         ),
         const Spacer(),
         Text(
-          '$count 条',
+          LanguageStore.instance.isEnglish
+              ? '$count ${count == 1 ? 'entry' : 'entries'}'
+              : '$count 条',
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w400,
@@ -1227,7 +1332,7 @@ class _TimelineRow extends StatelessWidget {
     final Brightness brightness = Theme.of(context).brightness;
     final DateTime? time = entry.time;
     final String timeText = entry.allDay
-        ? '全天'
+        ? tr(context, '全天')
         : (time == null
               ? ''
               : '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}');
@@ -1239,7 +1344,8 @@ class _TimelineRow extends StatelessWidget {
     // 一页几十条读起来像表格，也不利于顺着时间往下扫。
     final String metaText = <String>[
       if (timeText.isNotEmpty) timeText,
-      if (entry.meta.trim().isNotEmpty) entry.meta.trim(),
+      if (entry.meta.trim().isNotEmpty)
+        _metaLabel(context, entry.meta.trim()),
     ].join(' · ');
 
     return Material(
@@ -1259,7 +1365,7 @@ class _TimelineRow extends StatelessWidget {
           showHitSheet(
             context,
             doc,
-            openLabel: _openLabelOf(entry),
+            openLabel: _openLabelOf(context, entry),
             onOpen: () => openTimelineEntry(context, doc),
           );
         },
@@ -1399,7 +1505,7 @@ class _QuickAddCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(
-            '补一笔记录',
+            tr(context, '补一笔记录'),
             style: TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w700,
@@ -1408,7 +1514,7 @@ class _QuickAddCard extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            '时间线还短，随手补一笔今天的记录',
+            tr(context, '时间线还短，随手补一笔今天的记录'),
             style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
           ),
           const SizedBox(height: 10),
@@ -1418,7 +1524,7 @@ class _QuickAddCard extends StatelessWidget {
                 child: _QuickAddAction(
                   actionKey: 'quick_ledger',
                   icon: Icons.receipt_long_rounded,
-                  label: '记支出',
+                  label: tr(context, '记支出'),
                   tone: _positiveColor(brightness),
                   onTap: () =>
                       LedgerRouter.open(context, type: EntryType.expense),
@@ -1429,7 +1535,7 @@ class _QuickAddCard extends StatelessWidget {
                 child: _QuickAddAction(
                   actionKey: 'quick_memo',
                   icon: Icons.edit_note_rounded,
-                  label: '写便签',
+                  label: tr(context, '写便签'),
                   tone: _todoColor(brightness),
                   onTap: () => MemoRouter.openQuick(context),
                 ),
@@ -1439,7 +1545,7 @@ class _QuickAddCard extends StatelessWidget {
                 child: _QuickAddAction(
                   actionKey: 'quick_checkin',
                   icon: Icons.verified_rounded,
-                  label: '去打卡',
+                  label: tr(context, '去打卡'),
                   tone: _checkinColor(brightness),
                   onTap: () => CheckInRouter.open(context),
                 ),
@@ -1559,7 +1665,9 @@ class _EmptyToday extends StatelessWidget {
           if (showHint) ...<Widget>[
             const SizedBox(height: 4),
             Text(
-              isToday ? '在主页快捷栏记一笔，就会出现在这里' : '点右上角日历，换一天看看',
+              isToday
+                  ? tr(context, '在主页快捷栏记一笔，就会出现在这里')
+                  : tr(context, '点右上角日历，换一天看看'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 11.5, color: palette.textSecondary),
             ),

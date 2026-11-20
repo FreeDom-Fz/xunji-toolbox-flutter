@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_repository.dart';
+import 'package:studyapp/i18n/app_language.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/pages/about_page.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
@@ -326,7 +327,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('「语言」点开只给占位说明，不做切换', (tester) async {
+  testWidgets('「语言」可选简体中文与英文，切换后整页文案跟着变', (tester) async {
+    addTearDown(() => LanguageStore.instance.language.value = AppLanguage.zh);
+
     await tester.pumpWidget(const XunjiApp());
     await tester.pumpAndSettle();
     await openMine(tester);
@@ -334,13 +337,26 @@ void main() {
     await tester.tap(find.text('语言'));
     await tester.pumpAndSettle();
 
+    // 两个选项，当前语言带勾
     expect(find.text('简体中文'), findsOneWidget);
-    expect(find.text('当前仅提供简体中文，切换能力后续版本再加'), findsOneWidget);
+    expect(find.text('English'), findsOneWidget);
 
-    // 点遮罩关掉弹层，回到「我的」
-    await tester.tapAt(const Offset(20, 60));
+    await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    expect(find.text('简体中文'), findsNothing);
+
+    expect(LanguageStore.instance.language.value, AppLanguage.en);
+    expect(find.text('Personalization'), findsOneWidget);
+    expect(find.text('Display & Text'), findsOneWidget);
+    expect(find.text('个性化'), findsNothing);
+
+    // 切回简体中文，文案回到原样
+    await tester.tap(find.text('Language'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('简体中文'));
+    await tester.pumpAndSettle();
+
+    expect(LanguageStore.instance.language.value, AppLanguage.zh);
+    expect(find.text('个性化'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

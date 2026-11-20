@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_info.dart';
+import '../i18n/tr.dart';
 import '../services/link_service.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/module_ui.dart';
@@ -34,7 +35,7 @@ class AboutPage extends StatelessWidget {
 
   void _copyGroup(BuildContext context) {
     Clipboard.setData(const ClipboardData(text: qqGroup));
-    _toast(context, 'QQ 群号已复制');
+    _toast(context, tr(context, 'QQ 群号已复制'));
   }
 
   void _toast(BuildContext context, String text) {
@@ -56,7 +57,7 @@ class AboutPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '关于我们'),
+            ModuleTopBar(title: tr(context, '关于我们')),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
@@ -66,7 +67,7 @@ class AboutPage extends StatelessWidget {
                   const SizedBox(height: 16),
                   Center(
                     child: Text(
-                      kAppName,
+                      tr(context, kAppName),
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -98,39 +99,42 @@ class AboutPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 30),
-                  const _BlockLabel('关于'),
+                  _BlockLabel(tr(context, '关于')),
                   const SizedBox(height: 8),
                   _Block(
                     children: <Widget>[
-                      const _Row(title: '用户协议'),
-                      const _Row(title: '隐私政策'),
-                      const _Row(title: '备案号', value: '暂未备案'),
+                      _Row(title: tr(context, '用户协议')),
+                      _Row(title: tr(context, '隐私政策')),
+                      _Row(title: tr(context, '备案号'), value: tr(context, '暂未备案')),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  const _BlockLabel('支持与社区'),
+                  _BlockLabel(tr(context, '支持与社区')),
                   const SizedBox(height: 8),
                   _Block(
                     children: <Widget>[
                       _Row(
-                        title: '官网',
+                        title: tr(context, '官网'),
                         value: siteText,
                         arrow: true,
-                        onTap: () =>
-                            _openLink(context, siteUrl, '这台设备没有能打开网页的应用'),
+                        onTap: () => _openLink(
+                          context,
+                          siteUrl,
+                          tr(context, '这台设备没有能打开网页的应用'),
+                        ),
                       ),
                       _Row(
-                        title: '发送邮件',
+                        title: tr(context, '发送邮件'),
                         value: mailAddress,
                         arrow: true,
                         onTap: () => _openLink(
                           context,
                           'mailto:$mailAddress',
-                          '这台设备没有能收发邮件的应用',
+                          tr(context, '这台设备没有能收发邮件的应用'),
                         ),
                       ),
                       _Row(
-                        title: 'QQ 群',
+                        title: tr(context, 'QQ 群'),
                         value: qqGroup,
                         arrow: true,
                         onTap: () => _copyGroup(context),
@@ -140,7 +144,7 @@ class AboutPage extends StatelessWidget {
                   const SizedBox(height: 32),
                   Center(
                     child: Text(
-                      'Copyright © 2026 $kAppName',
+                      'Copyright © 2026 ${tr(context, kAppName)}',
                       style: TextStyle(fontSize: 11, color: scheme.outline),
                     ),
                   ),
@@ -170,7 +174,7 @@ class _AppMark extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        '寻',
+        tr(context, '寻'),
         style: TextStyle(
           fontSize: 30,
           fontWeight: FontWeight.w800,

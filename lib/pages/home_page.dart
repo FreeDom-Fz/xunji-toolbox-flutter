@@ -5,6 +5,8 @@ import '../countdown/data/countdown_store.dart';
 import '../data/tree_repository.dart';
 import '../fit/data/fit_store.dart';
 import '../focus/data/focus_store.dart';
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../ledger/data/ledger_store.dart';
 import '../memo/data/memo_store.dart';
 import '../mistake/data/mistake_store.dart';
@@ -23,6 +25,21 @@ import 'quick_access_store.dart';
 ///
 /// 工具行默认五个模块加末尾「更多」，整行按格数平分；其余模块都收在「更多」里。
 /// 认知树只是普通快捷入口，不再做唯一主卡。
+const List<String> _kMonthShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
@@ -175,7 +192,7 @@ class _HomePageState extends State<HomePage> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        '寻烬工具箱',
+                        tr(context, '寻烬工具箱'),
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w700,
@@ -192,7 +209,7 @@ class _HomePageState extends State<HomePage> {
                           builder: (_) => const SearchPage(),
                         ),
                       ),
-                      tooltip: '搜索',
+                      tooltip: tr(context, '搜索'),
                       icon: Icon(
                         Icons.search_rounded,
                         size: 21,
@@ -275,7 +292,7 @@ class _HomePageState extends State<HomePage> {
                         children: <Widget>[
                           Expanded(
                             child: Text(
-                              '最近记录',
+                              tr(context, '最近记录'),
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
@@ -308,7 +325,7 @@ class _HomePageState extends State<HomePage> {
                                   // 闪一下。同行的箭头本来就是显式 palette 色，两处现在
                                   // 在同一条时间线上切换。
                                   Text(
-                                    '全部',
+                                    tr(context, '全部'),
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: palette.textSecondary,
@@ -405,7 +422,7 @@ class _QuickRail extends StatelessWidget {
                 key: ValueKey<String>('home_quick_${modules[i].keyName}'),
                 palette: palette,
                 icon: modules[i].icon,
-                label: modules[i].shortLabel,
+                label: tr(context, modules[i].shortLabel),
                 onTap: () => modules[i].open(context),
               ),
             ),
@@ -416,7 +433,7 @@ class _QuickRail extends StatelessWidget {
               key: const ValueKey<String>('home_more'),
               palette: palette,
               icon: Icons.apps_rounded,
-              label: '更多',
+              label: tr(context, '更多'),
               onTap: onOpenMore,
             ),
           ),
@@ -495,7 +512,7 @@ class _RecentList extends StatelessWidget {
             Icon(Icons.history_rounded, size: 20, color: palette.textTertiary),
             const SizedBox(width: 10),
             Text(
-              '今天还没有记录',
+              tr(context, '今天还没有记录'),
               style: TextStyle(fontSize: 13, color: palette.textSecondary),
             ),
           ],
@@ -573,7 +590,7 @@ class _RecentRow extends StatelessWidget {
                   // 类型在上、内容在下：主行是「日记 / 随手记 / 笔记」，
                   // 副行才是写了什么。左卡与时间线仍是标题打头，这里只改首页。
                   Text(
-                    _typeLabel(entry),
+                    _typeLabel(context, entry),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -617,16 +634,16 @@ class _RecentRow extends StatelessWidget {
   /// 按 [TodayEntry.tag] 落定；模块长名（如「极简便签」）留给记录页，
   /// 放在主行既长也不具体。认知树笔记叫「笔记」而不是「认知树」，
   /// 免得和工具行里那个同名入口撞成两处同样的字。
-  String _typeLabel(TodayEntry entry) {
+  String _typeLabel(BuildContext context, TodayEntry entry) {
     switch (entry.tag) {
       case 'quick':
-        return '随手记';
+        return tr(context, '随手记');
       case 'diary':
-        return '日记';
+        return tr(context, '日记');
       case 'note':
-        return '笔记';
+        return tr(context, '笔记');
       default:
-        return entry.module.label;
+        return tr(context, entry.module.label);
     }
   }
 
@@ -659,8 +676,16 @@ class _RecentRow extends StatelessWidget {
         .inDays;
     final String clock = '${two(time.hour)}:${two(time.minute)}';
     if (days <= 0) return clock;
-    if (days == 1) return '昨天 $clock';
-    if (time.year == now.year) return '${time.month}月${time.day}日';
+    if (days == 1) {
+      return LanguageStore.instance.isEnglish
+          ? 'Yesterday $clock'
+          : '昨天 $clock';
+    }
+    if (time.year == now.year) {
+      return LanguageStore.instance.isEnglish
+          ? '${_kMonthShort[time.month - 1]} ${time.day}'
+          : '${time.month}月${time.day}日';
+    }
     return '${time.year}/${time.month}/${time.day}';
   }
 }
