@@ -432,7 +432,8 @@ class SearchService {
             item.cause.label,
           ].join(' '),
           meta: <String>[
-            if (item.subject.trim().isNotEmpty) item.subject.trim(),
+            if (item.subject.trim().isNotEmpty)
+              MistakeEngine.subjectLabel(item.subject.trim()),
             if (item.chapter.trim().isNotEmpty) item.chapter.trim(),
             item.cause.label,
             status,
@@ -441,7 +442,7 @@ class SearchService {
           detail: <String>[
             if (item.subject.trim().isNotEmpty ||
                 item.chapter.trim().isNotEmpty)
-              '${_s('归类', 'Filed under')}：${<String>[item.subject.trim(), item.chapter.trim()].where((String e) => e.isNotEmpty).join(' · ')}',
+              '${_s('归类', 'Filed under')}：${<String>[MistakeEngine.subjectLabel(item.subject.trim()), item.chapter.trim()].where((String e) => e.isNotEmpty).join(' · ')}',
             '${_s('错因', 'Cause')}：${item.cause.label}',
             '${_s('状态', 'Status')}：$status',
             if (item.tags.isNotEmpty)
@@ -739,7 +740,8 @@ class SearchService {
               : item.title.trim(),
           meta: <String>[
             _s('错题 · 录入', 'Mistake · Added'),
-            if (item.subject.trim().isNotEmpty) item.subject.trim(),
+            if (item.subject.trim().isNotEmpty)
+              MistakeEngine.subjectLabel(item.subject.trim()),
             item.cause.shortLabel,
           ].join(' · '),
           time: item.createdAt,
