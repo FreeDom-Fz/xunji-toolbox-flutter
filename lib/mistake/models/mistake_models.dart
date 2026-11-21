@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../i18n/app_language.dart';
+
 /// 错题本的数据模型
 ///
 /// 这一版的核心不是「存图」，而是「录入 → 三天后重做 → 一周后再重做 →
@@ -11,28 +13,30 @@ enum MistakeCause { concept, calculation, careless, unknown }
 
 extension MistakeCauseX on MistakeCause {
   String get label {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (this) {
       case MistakeCause.concept:
-        return '概念不清';
+        return en ? 'Concept unclear' : '概念不清';
       case MistakeCause.calculation:
-        return '计算失误';
+        return en ? 'Calculation error' : '计算失误';
       case MistakeCause.careless:
-        return '粗心看错';
+        return en ? 'Careless misread' : '粗心看错';
       case MistakeCause.unknown:
-        return '完全不会';
+        return en ? 'No idea at all' : '完全不会';
     }
   }
 
   String get shortLabel {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (this) {
       case MistakeCause.concept:
-        return '概念';
+        return en ? 'Concept' : '概念';
       case MistakeCause.calculation:
-        return '计算';
+        return en ? 'Calculation' : '计算';
       case MistakeCause.careless:
-        return '粗心';
+        return en ? 'Careless' : '粗心';
       case MistakeCause.unknown:
-        return '不会';
+        return en ? 'Unknown' : '不会';
     }
   }
 
@@ -51,13 +55,14 @@ enum ReviewStage { first, second, mastered }
 
 extension ReviewStageX on ReviewStage {
   String get label {
+    final bool en = LanguageStore.instance.isEnglish;
     switch (this) {
       case ReviewStage.first:
-        return '三天后';
+        return en ? 'In 3 days' : '三天后';
       case ReviewStage.second:
-        return '一周后';
+        return en ? 'In a week' : '一周后';
       case ReviewStage.mastered:
-        return '已掌握';
+        return en ? 'Mastered' : '已掌握';
     }
   }
 

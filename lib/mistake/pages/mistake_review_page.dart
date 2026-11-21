@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
@@ -11,6 +12,10 @@ import '../models/mistake_models.dart';
 import '../services/mistake_native.dart';
 import '../services/mistake_reminder.dart';
 import '../widgets/mistake_image.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 重做队列：题干 → 自己先做 → 翻答案 → 会了 / 还错
 ///
@@ -74,15 +79,15 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
       final String tip = next == null
           ? ''
           : next.mastered
-          ? '这道题标为已掌握'
-          : '下次复习：${MistakeEngine.dayText(next.nextReviewAt!, DateTime.now())} 09:00';
+          ? _s('这道题标为已掌握', 'Marked as mastered')
+          : _s('下次复习：${MistakeEngine.dayText(next.nextReviewAt!, DateTime.now())} 09:00', 'Next review: ${MistakeEngine.dayText(next.nextReviewAt!, DateTime.now())} 09:00');
       if (tip.isNotEmpty) {
         AppToast.show(context, SnackBar(content: Text(tip), duration: const Duration(milliseconds: 1600)));
       }
     } catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
-      AppToast.show(context, SnackBar(content: Text('没记上：$error')));
+      AppToast.show(context, SnackBar(content: Text(_s('没记上：$error', 'Not recorded: $error'))));
     }
   }
 
@@ -104,12 +109,12 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '重做错题',
+              title: _s('重做错题', 'Redo mistakes'),
               subtitle: !_ready
-                  ? '正在准备今天该做的题'
+                  ? _s('正在准备今天该做的题', 'Preparing today\'s queue')
                   : finished
-                  ? '本轮复习完成'
-                  : '第 ${_index + 1} / ${_queue.length} 题 · 先自己写，再翻答案',
+                  ? _s('本轮复习完成', 'This round is done')
+                  : _s('第 ${_index + 1} / ${_queue.length} 题 · 先自己写，再翻答案', 'Item ${_index + 1} of ${_queue.length} · work it out, then reveal'),
             ),
             Expanded(
               child: !_ready
@@ -131,14 +136,14 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
                             child: FilledButton(
                               key: const ValueKey<String>('review_show_answer'),
                               onPressed: () => setState(() => _showAnswer = true),
-                              child: const Text('想好了，看答案'),
+                              child: Text(_s('想好了，看答案', 'Ready; show the answer')),
                             ),
                           ),
                           const SizedBox(height: 10),
                           TextButton(
                             key: const ValueKey<String>('review_skip'),
                             onPressed: _skip,
-                            child: Text('这题先跳过，下次再说', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                            child: Text(_s('这题先跳过，下次再说', 'Skip this one for now'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
                           ),
                         ] else ...<Widget>[
                           Row(
@@ -153,7 +158,7 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
                                       foregroundColor: palette.danger,
                                       side: BorderSide(color: palette.danger.withValues(alpha: 0.45)),
                                     ),
-                                    child: const Text('还错，三天后再来'),
+                                    child: Text(_s('还错，三天后再来', 'Still wrong; back in three days')),
                                   ),
                                 ),
                               ),
@@ -165,7 +170,7 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
                                     key: const ValueKey<String>('review_known'),
                                     onPressed: _busy ? null : () => _judge(known: true),
                                     style: FilledButton.styleFrom(backgroundColor: const Color(0xFF16A34A)),
-                                    child: const Text('会了'),
+                                    child: Text(_s('会了', 'Got it')),
                                   ),
                                 ),
                               ),
@@ -173,7 +178,10 @@ class _MistakeReviewPageState extends State<MistakeReviewPage> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '「会了」一次进一周后，再一次标掌握；「还错」退回首次并累加错误次数。',
+                            _s(
+                              '「会了」一次进一周后，再一次标掌握；「还错」退回首次并累加错误次数。',
+                              'One pass moves it a week out, the next marks it mastered; still wrong sends it back to the start and adds a miss.',
+                            ),
                             textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
                           ),
@@ -226,7 +234,7 @@ class _QuestionCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    item.subject,
+                    MistakeEngine.subjectLabel(item.subject),
                     style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.brandBlueDark),
                   ),
                 ),
@@ -257,7 +265,7 @@ class _QuestionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            '题干',
+            _s('题干', 'Question'),
             style: TextStyle(fontSize: 11, letterSpacing: 1, color: palette.textTertiary, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
@@ -276,7 +284,7 @@ class _QuestionCard extends StatelessWidget {
           ],
           if (item.promptImage.isEmpty && item.question.isEmpty)
             Text(
-              '（这道题没有题干文字）',
+              _s('（这道题没有题干文字）', '(This item has no question text)'),
               style: TextStyle(fontSize: 16, height: 1.7, color: palette.textPrimary, fontWeight: FontWeight.w600),
             ),
           const SizedBox(height: 18),
@@ -285,7 +293,7 @@ class _QuestionCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                '答案',
+                _s('答案', 'Answer'),
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 1,
@@ -294,7 +302,7 @@ class _QuestionCard extends StatelessWidget {
                 ),
               ),
               const Spacer(),
-              if (!showAnswer) Text('遮住了，先自己想', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+              if (!showAnswer) Text(_s('遮住了，先自己想', 'Hidden; think it through'), style: TextStyle(fontSize: 11, color: palette.textTertiary)),
             ],
           ),
           const SizedBox(height: 10),
@@ -313,7 +321,7 @@ class _QuestionCard extends StatelessWidget {
                   children: <Widget>[
                     Icon(Icons.visibility_off_outlined, size: 22, color: palette.textTertiary),
                     const SizedBox(height: 6),
-                    Text('答案先不看 · 点这里翻开', style: TextStyle(fontSize: 12, color: palette.textSecondary)),
+                    Text(_s('答案先不看 · 点这里翻开', 'Answer hidden · tap to reveal'), style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                   ],
                 ),
               ),
@@ -332,7 +340,7 @@ class _QuestionCard extends StatelessWidget {
               ),
             ],
             if (item.answerImage.isEmpty && item.answerText.isEmpty)
-              Text('（没有写答案，回去补一段）', style: TextStyle(fontSize: 15, height: 1.7, color: palette.textPrimary)),
+              Text(_s('（没有写答案，回去补一段）', '(No answer written; add one later)'), style: TextStyle(fontSize: 15, height: 1.7, color: palette.textPrimary)),
             if (item.note.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               Container(
@@ -346,7 +354,7 @@ class _QuestionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '复盘笔记',
+                      _s('复盘笔记', 'Review note'),
                       style: TextStyle(fontSize: 10, color: palette.textTertiary, fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 4),
@@ -432,19 +440,21 @@ class _DoneView extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              empty ? '今天没有到期的题' : '本轮复习完成',
+              empty ? _s('今天没有到期的题', 'Nothing due today') : _s('本轮复习完成', 'This round is done'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
             const SizedBox(height: 8),
             Text(
-              empty ? '按排期还没到三天或一周；到点会发通知，也可以回错题本看看全部题目。' : '做了 $reviewed 道：会了 $known，还错 $wrong。还错的会退回三天后，再排一次。',
+              empty
+                  ? _s('按排期还没到三天或一周；到点会发通知，也可以回错题本看看全部题目。', 'Nothing has reached the three-day or one-week mark; due items notify you, and the bank shows everything.')
+                  : _s('做了 $reviewed 道：会了 $known，还错 $wrong。还错的会退回三天后，再排一次。', '$reviewed reviewed: $known known, $wrong still wrong. Misses go back to a three-day wait.'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, height: 1.65, color: palette.textSecondary),
             ),
             const SizedBox(height: 24),
             SizedBox(
               height: 46,
-              child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('回到错题本')),
+              child: FilledButton(onPressed: () => Navigator.of(context).pop(), child: Text(_s('回到错题本', 'Back to mistakes'))),
             ),
           ],
         ),

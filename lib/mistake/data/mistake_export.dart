@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../data/mistake_store.dart';
 import '../models/mistake_models.dart';
 import '../../export/export_writer.dart';
+import '../../i18n/app_language.dart';
 
 /// 错题本导出：CSV 给表格工具看，JSON 保留完整字段与重做日志
 ///
@@ -32,15 +33,39 @@ class MistakeExport {
     '编号',
   ];
 
+  /// 英文界面下导出的表头与分隔符；中文态保持原表头，便于既有表格模板沿用
+  static const List<String> _columnsEn = <String>[
+    'Title',
+    'Subject',
+    'Chapter',
+    'Tags',
+    'Cause',
+    'Stage',
+    'Misses',
+    'Created',
+    'Updated',
+    'Next review',
+    'Last redo',
+    'Question',
+    'Answer',
+    'Note',
+    'Question image',
+    'Answer image',
+    'ID',
+  ];
+
+  static List<String> _columns() => LanguageStore.instance.isEnglish ? _columnsEn : columns;
+
   static String buildCsv(MistakeStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     return ExportWriter.csv(<Iterable<String>>[
-      columns,
+      _columns(),
       for (final MistakeItem e in store.items)
         <String>[
           e.title,
           e.subject,
           e.chapter,
-          e.tags.join('、'),
+          e.tags.join(en ? ', ' : '、'),
           e.cause.label,
           e.stage.label,
           '${e.wrongCount}',
@@ -75,17 +100,19 @@ class MistakeExport {
   }
 
   static Future<String?> shareCsv(MistakeStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     return ExportWriter.shareText(
       content: buildCsv(store),
-      fileName: '寻烬-错题本-${ExportWriter.stamp()}.csv',
+      fileName: en ? 'Xunji-Mistakes-${ExportWriter.stamp()}.csv' : '寻烬-错题本-${ExportWriter.stamp()}.csv',
       mime: 'text/csv',
     );
   }
 
   static Future<String?> shareJson(MistakeStore store) {
+    final bool en = LanguageStore.instance.isEnglish;
     return ExportWriter.shareText(
       content: buildJson(store),
-      fileName: '寻烬-错题本备份-${ExportWriter.stamp()}.json',
+      fileName: en ? 'Xunji-Mistakes-backup-${ExportWriter.stamp()}.json' : '寻烬-错题本备份-${ExportWriter.stamp()}.json',
       mime: 'application/json',
     );
   }

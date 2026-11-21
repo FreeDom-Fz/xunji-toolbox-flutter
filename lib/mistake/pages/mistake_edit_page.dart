@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../services/image_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
@@ -14,6 +15,10 @@ import '../services/mistake_native.dart';
 import '../services/mistake_reminder.dart';
 import '../widgets/mistake_image.dart';
 import 'mistake_crop_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 录入 / 编辑一道错题
 ///
@@ -51,7 +56,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     super.initState();
     final MistakeItem? item = widget.item;
     _title = TextEditingController(text: item?.title ?? '');
-    _subject = TextEditingController(text: item?.subject ?? '');
+    _subject = TextEditingController(text: MistakeEngine.subjectLabel(item?.subject ?? ''));
     _chapter = TextEditingController(text: item?.chapter ?? '');
     _tags = TextEditingController(text: item == null ? '' : item.tags.join('、'));
     _question = TextEditingController(text: item?.question ?? '');
@@ -84,16 +89,25 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     return list.toSet().toList();
   }
 
+  /// 英文界面下科目显示英文名，写库仍用中文原名；用户自己敲的名字原样保存
+  String _subjectToStore(String shown) {
+    if (!_en || shown.isEmpty) return shown;
+    for (final String zh in _subjects()) {
+      if (shown == MistakeEngine.subjectLabel(zh)) return zh;
+    }
+    return shown;
+  }
+
   Future<void> _pickImage(String role) async {
     final String? source = await showAppSheet<String>(
       context,
-      title: role == 'q' ? '题干图' : '答案图',
+      title: role == 'q' ? _s('题干图', 'Question image') : _s('答案图', 'Answer image'),
       children: <Widget>[
-        SheetRow(title: '拍一张', subtitle: '调用系统相机，拍完直接进裁剪', onTap: () => Navigator.of(context).pop('camera')),
+        SheetRow(title: _s('拍一张', 'Take a photo'), subtitle: _s('调用系统相机，拍完直接进裁剪', 'Opens the camera, then goes straight to cropping'), onTap: () => Navigator.of(context).pop('camera')),
         const SheetGap(),
-        SheetRow(title: '从相册选', subtitle: '试卷截图、错题 App 的截图都行', onTap: () => Navigator.of(context).pop('gallery')),
+        SheetRow(title: _s('从相册选', 'Pick from gallery'), subtitle: _s('试卷截图、错题 App 的截图都行', 'Paper scans and app screenshots both work'), onTap: () => Navigator.of(context).pop('gallery')),
         const SheetGap(),
-        SheetRow(title: '粘贴剪贴板里的图', subtitle: '截屏后复制，再点这里', onTap: () => Navigator.of(context).pop('paste')),
+        SheetRow(title: _s('粘贴剪贴板里的图', 'Paste from clipboard'), subtitle: _s('截屏后复制，再点这里', 'Copy a screenshot, then tap here'), onTap: () => Navigator.of(context).pop('paste')),
       ],
     );
     if (!mounted || source == null) return;
@@ -106,7 +120,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     } else {
       raw = await MistakeNative.readClipboardImage();
       if (raw == null && mounted) {
-        AppToast.show(context, const SnackBar(content: Text('剪贴板里没有图片')));
+        AppToast.show(context, SnackBar(content: Text(_s('剪贴板里没有图片', 'No image in the clipboard'))));
       }
     }
     if (!mounted || raw == null) return;
@@ -114,7 +128,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     final String? name = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         settings: const RouteSettings(name: '/mistake/crop'),
-        builder: (_) => MistakeCropPage(rawPath: raw!, outName: '${_stem}_$role', label: role == 'q' ? '题干' : '答案'),
+        builder: (_) => MistakeCropPage(rawPath: raw!, outName: '${_stem}_$role', label: role == 'q' ? _s('题干', 'Question') : _s('答案', 'Answer')),
       ),
     );
     if (!mounted || name == null) return;
@@ -135,13 +149,13 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     }
     final String? action = await showAppSheet<String>(
       context,
-      title: role == 'q' ? '题干图' : '答案图',
+      title: role == 'q' ? _s('题干图', 'Question image') : _s('答案图', 'Answer image'),
       children: <Widget>[
-        SheetRow(title: '看大图', subtitle: '全屏看这张图，双指可缩放', onTap: () => Navigator.of(context).pop('view')),
+        SheetRow(title: _s('看大图', 'View full size'), subtitle: _s('全屏看这张图，双指可缩放', 'Full screen, pinch to zoom'), onTap: () => Navigator.of(context).pop('view')),
         const SheetGap(),
-        SheetRow(title: '重新拍 / 选一张', subtitle: '替换后会重新走裁剪压缩', onTap: () => Navigator.of(context).pop('replace')),
+        SheetRow(title: _s('重新拍 / 选一张', 'Retake or pick another'), subtitle: _s('替换后会重新走裁剪压缩', 'The replacement goes through cropping and compression'), onTap: () => Navigator.of(context).pop('replace')),
         const SheetGap(),
-        SheetRow(title: '移除这张图', danger: true, onTap: () => Navigator.of(context).pop('remove')),
+        SheetRow(title: _s('移除这张图', 'Remove this image'), danger: true, onTap: () => Navigator.of(context).pop('remove')),
       ],
     );
     if (!mounted || action == null) return;
@@ -159,7 +173,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
       final String? path = await MistakeNative.pathOf(current);
       if (!mounted) return;
       if (path == null || !File(path).existsSync()) {
-        AppToast.show(context, const SnackBar(content: Text('这张图在本地找不到了')));
+        AppToast.show(context, SnackBar(content: Text(_s('这张图在本地找不到了', 'This image is missing on this device'))));
         return;
       }
       await showDialog<void>(
@@ -187,18 +201,18 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
 
   Future<void> _save() async {
     if (_busy) return;
-    final String subject = _subject.text.trim();
+    final String subject = _subjectToStore(_subject.text.trim());
     final String question = _question.text.trim();
     if (_promptImage.isEmpty && question.isEmpty) {
-      _toast('题干至少要有图或文字，不然重做时没东西可看');
+      _toast(_s('题干至少要有图或文字，不然重做时没东西可看', 'The question needs an image or text, otherwise the redo has nothing to show'));
       return;
     }
     if (_answerImage.isEmpty && _answerText.text.trim().isEmpty) {
-      _toast('答案也要有一张图或一段文字，重做时才翻得开');
+      _toast(_s('答案也要有一张图或一段文字，重做时才翻得开', 'The answer needs an image or text so the redo can reveal it'));
       return;
     }
     if (_isNew && MistakeStore.instance.total >= MistakeStore.maxItems) {
-      _toast('已经存了 ${MistakeStore.maxItems} 道题，先清掉一些再录');
+      _toast(_s('已经存了 ${MistakeStore.maxItems} 道题，先清掉一些再录', '${MistakeStore.maxItems} items stored; delete some before adding more'));
       return;
     }
     setState(() => _busy = true);
@@ -252,7 +266,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     } catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
-      _toast('保存失败：$error');
+      _toast(_s('保存失败：$error', 'Save failed: $error'));
     }
   }
 
@@ -260,11 +274,11 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('删掉这道题？'),
-        content: const Text('题目和它引用的图片会一起删掉，不能撤销。'),
+        title: Text(_s('删掉这道题？', 'Delete this item?')),
+        content: Text(_s('题目和它引用的图片会一起删掉，不能撤销。', 'The item and the images it uses are deleted together, and it cannot be undone.')),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('留着')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('删掉')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(_s('留着', 'Keep'))),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(_s('删掉', 'Delete'))),
         ],
       ),
     );
@@ -279,7 +293,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
     await MistakeStore.instance.reArm(widget.item!.id);
     MistakeReminder.sync(MistakeStore.instance, force: true);
     if (!mounted) return;
-    _toast('已重新加入复习：三天后再做');
+    _toast(_s('已重新加入复习：三天后再做', 'Back in the review queue: redo in three days'));
     Navigator.of(context).pop(true);
   }
 
@@ -296,13 +310,13 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: _isNew ? '录入错题' : '编辑错题',
+              title: _isNew ? _s('录入错题', 'Add mistake') : _s('编辑错题', 'Edit mistake'),
               actions: <Widget>[
                 if (!_isNew)
                   IconButton(
                     key: const ValueKey<String>('mistake_delete'),
                     onPressed: _busy ? null : _delete,
-                    tooltip: '删除这道题',
+                    tooltip: _s('删除这道题', 'Delete this item'),
                     icon: Icon(Icons.delete_outline_rounded, size: 20, color: palette.danger),
                     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                     padding: EdgeInsets.zero,
@@ -314,13 +328,13 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: <Widget>[
-                  _label('题干', '拍一张、选一张，或者直接打字（图优先）'),
+                  _label(_s('题干', 'Question'), _s('拍一张、选一张，或者直接打字（图优先）', 'Photograph, pick, or type; images come first')),
                   Row(
                     children: <Widget>[
                       Expanded(
                         child: _ImageSlot(
                           role: 'q',
-                          label: '题干图',
+                          label: _s('题干图', 'Question image'),
                           image: _promptImage,
                           onTap: () => _imageActions('q'),
                         ),
@@ -329,7 +343,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                       Expanded(
                         child: _ImageSlot(
                           role: 'a',
-                          label: '答案图',
+                          label: _s('答案图', 'Answer image'),
                           image: _answerImage,
                           onTap: () => _imageActions('a'),
                         ),
@@ -343,27 +357,27 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                     minLines: 2,
                     maxLines: 6,
                     style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                    decoration: _decoration('题干文字（没有题干图时必填）'),
+                    decoration: _decoration(_s('题干文字（没有题干图时必填）', 'Question text (required when there is no image)')),
                   ),
                   const SizedBox(height: 18),
 
-                  _label('答案', '答案图或文字；重做时先遮住这里'),
+                  _label(_s('答案', 'Answer'), _s('答案图或文字；重做时先遮住这里', 'Answer image or text; hidden until revealed in the redo')),
                   TextField(
                     key: const ValueKey<String>('mistake_answer'),
                     controller: _answerText,
                     minLines: 3,
                     maxLines: 10,
                     style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                    decoration: _decoration('正确解法 / 关键步骤 / 需要记住的点'),
+                    decoration: _decoration(_s('正确解法 / 关键步骤 / 需要记住的点', 'Correct method / key steps / points to remember')),
                   ),
                   const SizedBox(height: 18),
 
-                  _label('归类', '科目可空（空着归到「未分科目」），章节与标签也可空'),
+                  _label(_s('归类', 'Filed under'), _s('科目可空（空着归到「未分科目」），章节与标签也可空', 'Subject, chapter and tags are all optional')),
                   TextField(
                     key: const ValueKey<String>('mistake_title'),
                     controller: _title,
                     style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                    decoration: _decoration('标题（不填就从题干自动取）'),
+                    decoration: _decoration(_s('标题（不填就从题干自动取）', 'Title (taken from the question if left empty)')),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -373,7 +387,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                           key: const ValueKey<String>('mistake_subject'),
                           controller: _subject,
                           style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                          decoration: _decoration('科目'),
+                          decoration: _decoration(_s('科目', 'Subject')),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -382,7 +396,7 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                           key: const ValueKey<String>('mistake_chapter'),
                           controller: _chapter,
                           style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                          decoration: _decoration('章节 / 知识点'),
+                          decoration: _decoration(_s('章节 / 知识点', 'Chapter / topic')),
                         ),
                       ),
                     ],
@@ -397,9 +411,9 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: _SmallChip(
-                              label: s,
-                              selected: _subject.text.trim() == s,
-                              onTap: () => setState(() => _subject.text = s),
+                              label: MistakeEngine.subjectLabel(s),
+                              selected: _subject.text.trim() == MistakeEngine.subjectLabel(s),
+                              onTap: () => setState(() => _subject.text = MistakeEngine.subjectLabel(s)),
                             ),
                           ),
                       ],
@@ -410,11 +424,11 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                     key: const ValueKey<String>('mistake_tags'),
                     controller: _tags,
                     style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                    decoration: _decoration('标签，用顿号或逗号隔开（期中、压轴题…）'),
+                    decoration: _decoration(_s('标签，用顿号或逗号隔开（期中、压轴题…）', 'Tags separated by commas (midterm, last problem…)')),
                   ),
                   const SizedBox(height: 18),
 
-                  _label('错因', '重做时先看这一栏，知道该补什么'),
+                  _label(_s('错因', 'Cause'), _s('重做时先看这一栏，知道该补什么', 'Check this during the redo to know what to fix')),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -425,21 +439,21 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                   ),
                   const SizedBox(height: 18),
 
-                  _label('复盘', '为什么错、下次怎么避免（可空）'),
+                  _label(_s('复盘', 'Review note'), _s('为什么错、下次怎么避免（可空）', 'Why it went wrong and how to avoid it; optional')),
                   TextField(
                     key: const ValueKey<String>('mistake_note'),
                     controller: _note,
                     minLines: 2,
                     maxLines: 6,
                     style: TextStyle(fontSize: 14, color: palette.textPrimary),
-                    decoration: _decoration('比如「顶点式记反了，先写配方再代入」'),
+                    decoration: _decoration(_s('比如「顶点式记反了，先写配方再代入」', 'e.g. “mixed up the vertex form; complete the square first”')),
                   ),
                   if (!_isNew && widget.item!.mastered) ...<Widget>[
                     const SizedBox(height: 18),
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _reArm,
                       icon: const Icon(Icons.replay_rounded, size: 18),
-                      label: const Text('已掌握，重新练习'),
+                      label: Text(_s('已掌握，重新练习', 'Mastered; practise again')),
                     ),
                   ],
                   const SizedBox(height: 22),
@@ -448,12 +462,12 @@ class _MistakeEditPageState extends State<MistakeEditPage> {
                     child: FilledButton(
                       key: const ValueKey<String>('mistake_save'),
                       onPressed: _busy ? null : _save,
-                      child: Text(_busy ? '保存中…' : (_isNew ? '存下这道题' : '保存修改')),
+                      child: Text(_busy ? _s('保存中…', 'Saving…') : (_isNew ? _s('存下这道题', 'Save this item') : _s('保存修改', 'Save changes'))),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '第一次复习排在三天后，第二次一周后；两次都「会了」就标掌握。',
+                    _s('第一次复习排在三天后，第二次一周后；两次都「会了」就标掌握。', 'First review three days out, second a week later; two passes mark it mastered.'),
                     style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
                   ),
                 ],
@@ -547,7 +561,7 @@ class _ImageSlot extends StatelessWidget {
                       const SizedBox(height: 6),
                       Text(label, style: TextStyle(fontSize: 12, color: palette.textSecondary)),
                       const SizedBox(height: 2),
-                      Text('拍 / 选 / 粘贴', style: TextStyle(fontSize: 10, color: palette.textTertiary)),
+                      Text(_s('拍 / 选 / 粘贴', 'Take / pick / paste'), style: TextStyle(fontSize: 10, color: palette.textTertiary)),
                     ],
                   )
                 : Stack(
@@ -564,7 +578,7 @@ class _ImageSlot extends StatelessWidget {
                             color: Colors.black.withValues(alpha: 0.55),
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text('换图', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.9))),
+                          child: Text(_s('换图', 'Replace'), style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.9))),
                         ),
                       ),
                     ],

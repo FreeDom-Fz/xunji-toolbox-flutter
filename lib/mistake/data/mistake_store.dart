@@ -255,9 +255,9 @@ class MistakeStore extends ChangeNotifier {
   /// 恢复：整体替换；不接受空 JSON / 非本模块结构
   Future<int> restoreFromJson(String raw) async {
     final Object? decoded = jsonDecode(raw);
-    if (decoded is! Map) throw const FormatException('不是一个 JSON 对象');
+    if (decoded is! Map) throw const FormatException('Not a JSON object');
     final Object? list = decoded['items'];
-    if (list is! List) throw const FormatException('备份里没有 items');
+    if (list is! List) throw const FormatException('The backup has no items field');
     final List<MistakeItem> next = list.map(MistakeItem.fromJson).whereType<MistakeItem>().toList();
     _items = next;
     final Object? l = decoded['reviewLog'];

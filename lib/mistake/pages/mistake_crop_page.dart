@@ -4,9 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../services/mistake_native.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 裁剪页：拖动四角/整体，只用框内的部分
 ///
@@ -142,7 +147,7 @@ class _MistakeCropPageState extends State<MistakeCropPage> {
       if (!mounted) return;
       if (name == null) {
         setState(() => _busy = false);
-        AppToast.show(context, const SnackBar(content: Text('这张图没能存下来，换一张试试')));
+        AppToast.show(context, SnackBar(content: Text(_s('这张图没能存下来，换一张试试', 'This image could not be saved; try another one'))));
         return;
       }
       Navigator.of(context).pop(name);
@@ -168,25 +173,25 @@ class _MistakeCropPageState extends State<MistakeCropPage> {
                   IconButton(
                     key: const ValueKey<String>('crop_cancel'),
                     onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                    tooltip: '取消',
+                    tooltip: _s('取消', 'Cancel'),
                     icon: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
                   ),
                   Expanded(
                     child: Text(
-                      '裁剪${widget.label}',
+                      _s('裁剪${widget.label}', 'Crop ${widget.label}'),
                       style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                   ),
                   IconButton(
                     onPressed: _busy ? null : _reset,
-                    tooltip: '重置裁剪框',
+                    tooltip: _s('重置裁剪框', 'Reset the crop box'),
                     icon: const Icon(Icons.restart_alt_rounded, color: Colors.white70, size: 21),
                   ),
                   TextButton(
                     key: const ValueKey<String>('crop_confirm'),
                     onPressed: _busy ? null : _confirm,
                     child: Text(
-                      _busy ? '处理中…' : '完成',
+                      _busy ? _s('处理中…', 'Processing…') : _s('完成', 'Done'),
                       style: TextStyle(color: palette.brandBlue, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -210,10 +215,10 @@ class _MistakeCropPageState extends State<MistakeCropPage> {
                               File(widget.rawPath),
                               fit: BoxFit.fill,
                               cacheWidth: (area.width * MediaQuery.devicePixelRatioOf(context)).round(),
-                              errorBuilder: (_, _, _) => const ColoredBox(
+                              errorBuilder: (_, _, _) => ColoredBox(
                                 color: Colors.black26,
                                 child: Center(
-                                  child: Text('这张图读不出来', style: TextStyle(color: Colors.white70)),
+                                  child: Text(_s('这张图读不出来', 'This image cannot be read'), style: const TextStyle(color: Colors.white70)),
                                 ),
                               ),
                             ),
@@ -239,7 +244,10 @@ class _MistakeCropPageState extends State<MistakeCropPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
               child: Text(
-                '拖动四角框住题干，确认后自动压到长边 1600、JPEG 80。框外的部分不会保留。',
+                _s(
+                  '拖动四角框住题干，确认后自动压到长边 1600、JPEG 80。框外的部分不会保留。',
+                  'Drag the corners around the question; on confirm it is resized to a 1600px long edge at JPEG 80. Anything outside the box is dropped.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, height: 1.5, color: Colors.white.withValues(alpha: 0.6)),
               ),

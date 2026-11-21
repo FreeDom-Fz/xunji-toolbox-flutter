@@ -1,4 +1,20 @@
+import '../../i18n/app_language.dart';
 import '../models/mistake_models.dart';
+
+const List<String> _monthsEn = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /// 错题本的排期与显示口径（纯函数，方便测试）
 ///
@@ -68,16 +84,23 @@ class MistakeEngine {
 
   /// 列表右侧的状态文案
   static String statusText(MistakeItem item, DateTime now) {
-    if (item.mastered) return '已掌握';
+    final bool en = LanguageStore.instance.isEnglish;
+    if (item.mastered) return en ? 'Mastered' : '已掌握';
     final DateTime? next = item.nextReviewAt;
-    if (next == null) return '未排期';
-    if (sameDay(next, now)) return '今天重做';
-    if (next.isBefore(atNine(now))) return '已过期 ${dayText(next, now)}';
-    return '${dayText(next, now)} 重做';
+    if (next == null) return en ? 'Not scheduled' : '未排期';
+    if (sameDay(next, now)) return en ? 'Redo today' : '今天重做';
+    if (next.isBefore(atNine(now))) {
+      return en ? 'Overdue · ${dayText(next, now)}' : '已过期 ${dayText(next, now)}';
+    }
+    return en ? 'Redo · ${dayText(next, now)}' : '${dayText(next, now)} 重做';
   }
 
-  /// 9/17 这种短日期；跨年带上年份
+  /// 9/17 这种短日期；跨年带上年份。英文走 `Sep 17` / `Sep 17, 2025`
   static String dayText(DateTime time, DateTime now) {
+    if (LanguageStore.instance.isEnglish) {
+      final String md = '${_monthsEn[time.month - 1]} ${time.day}';
+      return time.year == now.year ? md : '$md, ${time.year}';
+    }
     if (time.year == now.year) return '${time.month}/${time.day}';
     return '${time.year}/${time.month}/${time.day}';
   }
@@ -111,4 +134,21 @@ class MistakeEngine {
   }
 
   static List<String> defaultSubjects() => const <String>['数学', '语文', '英语', '物理', '化学', '生物', '编程', '专业课'];
+
+  /// 默认科目的英文名：只影响显示，写进题目仍是中文科目
+  static String subjectLabel(String zh) {
+    if (!LanguageStore.instance.isEnglish) return zh;
+    return switch (zh) {
+      '数学' => 'Math',
+      '语文' => 'Chinese',
+      '英语' => 'English',
+      '物理' => 'Physics',
+      '化学' => 'Chemistry',
+      '生物' => 'Biology',
+      '编程' => 'Programming',
+      '专业课' => 'Coursework',
+      '未分科目' => 'Unassigned',
+      _ => zh,
+    };
+  }
 }

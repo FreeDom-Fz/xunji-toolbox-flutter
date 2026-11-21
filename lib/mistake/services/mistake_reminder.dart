@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../i18n/app_language.dart';
 import '../data/mistake_store.dart';
 import '../engine/mistake_engine.dart';
 import '../models/mistake_models.dart';
@@ -33,7 +34,7 @@ class MistakeReminder {
       alarms.add(<String, Object?>{
         'id': stableId(e.id),
         'mistakeId': e.id,
-        'title': '错题该重做了',
+        'title': LanguageStore.instance.isEnglish ? 'Mistakes to redo' : '错题该重做了',
         'body': _bodyOf(e),
         'at': next.millisecondsSinceEpoch,
       });
@@ -43,7 +44,7 @@ class MistakeReminder {
 
   static String _bodyOf(MistakeItem item) {
     final String subject = item.subject.trim();
-    final String head = subject.isEmpty ? item.title : '$subject · ${item.title}';
+    final String head = subject.isEmpty ? item.title : '${MistakeEngine.subjectLabel(subject)} · ${item.title}';
     return '$head · ${MistakeEngine.dayText(item.nextReviewAt ?? DateTime.now(), DateTime.now())}';
   }
 
