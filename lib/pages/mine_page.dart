@@ -113,10 +113,12 @@ class _Board extends StatelessWidget {
             _SectionLabel(tr(context, '个性化')),
             const SizedBox(height: 8),
             _Card(
+              padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  _PersonalRow(
-                    rowKey: 'mine_display_font',
+                  _AboutTile(
+                    key: const ValueKey<String>('mine_display_font'),
                     icon: Icons.monitor_outlined,
                     title: tr(context, '显示与字体'),
                     onTap: () => Navigator.of(context).push(
@@ -125,9 +127,8 @@ class _Board extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _Divider(color: scheme.outlineVariant),
-                  _PersonalRow(
-                    rowKey: 'mine_language',
+                  _AboutTile(
+                    key: const ValueKey<String>('mine_language'),
                     icon: Icons.translate_rounded,
                     title: tr(context, '语言'),
                     onTap: () => _showLanguageSheet(context),
@@ -139,100 +140,25 @@ class _Board extends StatelessWidget {
             _SectionLabel(tr(context, '数据与迁移')),
             const SizedBox(height: 8),
             _Card(
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const BackupPage()),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: <Widget>[
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: scheme.primaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.lock_outline_rounded,
-                            size: 19,
-                            color: scheme.onPrimaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            tr(context, '备份与迁移'),
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ],
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _AboutTile(
+                    icon: Icons.lock_outline_rounded,
+                    title: tr(context, '备份与迁移'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const BackupPage()),
                     ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            _Card(
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const DataExportPage(),
+                  _AboutTile(
+                    icon: Icons.file_download_outlined,
+                    title: tr(context, '导出数据'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const DataExportPage()),
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: <Widget>[
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.file_download_outlined,
-                            size: 19,
-                            color: scheme.onSecondaryContainer,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            tr(context, '导出数据'),
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -762,6 +688,7 @@ class _GlanceCell extends StatelessWidget {
 /// 塞进 Material `Icon` 的方形盒子里会被裁边。
 class _AboutTile extends StatelessWidget {
   const _AboutTile({
+    super.key,
     this.icon,
     this.brand,
     required this.title,
@@ -929,78 +856,6 @@ class _Card extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
       ),
       child: child,
-    );
-  }
-}
-
-class _Divider extends StatelessWidget {
-  const _Divider({required this.color});
-
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Container(height: 1, color: color),
-    );
-  }
-}
-
-/// 个性化分组里的一行：左侧图标块、中间标题、右侧箭头
-class _PersonalRow extends StatelessWidget {
-  const _PersonalRow({
-    required this.rowKey,
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  final String rowKey;
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    return InkWell(
-      key: ValueKey<String>(rowKey),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-        child: Row(
-          children: <Widget>[
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

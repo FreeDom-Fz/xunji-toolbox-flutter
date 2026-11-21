@@ -155,6 +155,9 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(find.text('关于我们'), 220, scrollable: list);
+    // 分组收紧后这一行可能只露一半，先把它完整拉进视口再点
+    await tester.ensureVisible(find.text('关于我们'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('关于我们'));
     await tester.pumpAndSettle();
 
