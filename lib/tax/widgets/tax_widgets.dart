@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../tax_i18n.dart';
+
 import '../../theme/app_theme.dart';
 
 /// 计算器 / 模板的图标映射：集中在这里，图标仍是 const，MaterialIcons 才能正常树摇
@@ -154,7 +156,7 @@ class TaxCalcTile extends StatelessWidget {
                 if (onToggleFavorite != null)
                   IconButton(
                     onPressed: onToggleFavorite,
-                    tooltip: favorite ? '取消常用' : '设为常用',
+                    tooltip: favorite ? taxTr('取消常用') : taxTr('设为常用'),
                     icon: Icon(
                       favorite ? Icons.star_rounded : Icons.star_border_rounded,
                       size: 20,
@@ -183,8 +185,8 @@ String taxTime(DateTime t) {
   final DateTime day = DateTime(t.year, t.month, t.day);
   final int diff = today.difference(day).inDays;
   final String hm = '${two(t.hour)}:${two(t.minute)}';
-  if (diff == 0) return '今天 $hm';
-  if (diff == 1) return '昨天 $hm';
+  if (diff == 0) return '${taxTr('今天')} $hm';
+  if (diff == 1) return '${taxTr('昨天')} $hm';
   if (t.year == now.year) return '${two(t.month)}-${two(t.day)} $hm';
   return '${t.year}-${two(t.month)}-${two(t.day)}';
 }

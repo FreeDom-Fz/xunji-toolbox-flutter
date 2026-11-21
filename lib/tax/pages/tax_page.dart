@@ -5,6 +5,7 @@ import '../data/calc_defs.dart';
 import '../data/tax_store.dart';
 import '../models/tax_models.dart';
 import '../rules/tax_rules.dart';
+import '../tax_i18n.dart';
 import '../widgets/tax_widgets.dart';
 import 'tax_calc_page.dart';
 import 'tax_history_page.dart';
@@ -36,13 +37,13 @@ class _TaxPageState extends State<TaxPage> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        title: Text('免责声明', style: dialogTitleStyle(palette)),
-        content: Text(TaxPolicy.disclaimer, style: dialogBodyStyle(palette)),
+        title: Text(taxTr('免责声明'), style: dialogTitleStyle(palette)),
+        content: Text(taxTr(TaxPolicy.disclaimer), style: dialogBodyStyle(palette)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             style: dialogActionStyle(palette),
-            child: const Text('我知道了'),
+            child: Text(taxTr('我知道了')),
           ),
         ],
       ),
@@ -79,7 +80,7 @@ class _TaxPageState extends State<TaxPage> {
                   children: [
                     _buildFlagship(palette),
                     _buildFavorites(palette),
-                    TaxSectionHeader(title: '场景模板', subtitle: '一键带入税率与参数，改成自己的数就行'),
+                    TaxSectionHeader(title: taxTr('场景模板'), subtitle: taxTr('一键带入税率与参数，改成自己的数就行')),
                     _buildPresets(palette),
                     for (final CalcCategory category in [
                       CalcCategory.tax,
@@ -107,14 +108,14 @@ class _TaxPageState extends State<TaxPage> {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: taxTr('返回'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
           ),
           Expanded(
             child: Text(
-              '税务与利润',
+              taxTr('税务与利润'),
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
           ),
@@ -125,7 +126,7 @@ class _TaxPageState extends State<TaxPage> {
                 builder: (_) => const TaxHistoryPage(),
               ),
             ),
-            tooltip: '历史记录',
+            tooltip: taxTr('历史记录'),
             icon: Icon(Icons.history_rounded, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
             padding: EdgeInsets.zero,
@@ -139,13 +140,13 @@ class _TaxPageState extends State<TaxPage> {
   String _categoryTitle(CalcCategory c) {
     switch (c) {
       case CalcCategory.flagship:
-        return '旗舰';
+        return taxTr('旗舰');
       case CalcCategory.tax:
-        return '税种计算';
+        return taxTr('税种计算');
       case CalcCategory.profit:
-        return '利润与经营';
+        return taxTr('利润与经营');
       case CalcCategory.reverse:
-        return '反向测算';
+        return taxTr('反向测算');
     }
   }
 
@@ -154,11 +155,11 @@ class _TaxPageState extends State<TaxPage> {
       case CalcCategory.flagship:
         return '';
       case CalcCategory.tax:
-        return '增值税 / 附加 / 所得税 / 个税（按月·全年）/ 印花税';
+        return taxTr('增值税 / 附加 / 所得税 / 个税（按月·全年）/ 印花税');
       case CalcCategory.profit:
-        return '利润拆解、保本点、方案对比';
+        return taxTr('利润拆解、保本点、方案对比');
       case CalcCategory.reverse:
-        return '从想要的结果倒推条件';
+        return taxTr('从想要的结果倒推条件');
     }
   }
 
@@ -195,7 +196,7 @@ class _TaxPageState extends State<TaxPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '综合税费',
+                        taxTr('综合税费'),
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                       ),
                     ],
@@ -218,7 +219,7 @@ class _TaxPageState extends State<TaxPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const TaxSectionHeader(title: '常用'),
+            TaxSectionHeader(title: taxTr('常用')),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -240,7 +241,7 @@ class _TaxPageState extends State<TaxPage> {
                           Icon(taxIcon(calculatorById(id).iconKey), size: 15, color: palette.brandBlueDark),
                           const SizedBox(width: 6),
                           Text(
-                            calculatorById(id).name,
+                            taxTr(calculatorById(id).name),
                             style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
                           ),
                         ],
@@ -267,7 +268,7 @@ class _TaxPageState extends State<TaxPage> {
               SizedBox(
                 width: itemWidth,
                 child: TaxCard(
-                  onTap: () => _openCalc(preset.calcId, values: preset.values, note: preset.note),
+                  onTap: () => _openCalc(preset.calcId, values: preset.values, note: taxTr(preset.note)),
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -275,7 +276,7 @@ class _TaxPageState extends State<TaxPage> {
                       Icon(taxIcon(preset.iconKey), size: 20, color: palette.brandBlueDark),
                       const SizedBox(height: 8),
                       Text(
-                        preset.name,
+                        taxTr(preset.name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
@@ -303,8 +304,8 @@ class _TaxPageState extends State<TaxPage> {
               for (int i = 0; i < defs.length; i++)
                 TaxCalcTile(
                   iconKey: defs[i].iconKey,
-                  name: defs[i].name,
-                  subtitle: defs[i].subtitle,
+                  name: taxTr(defs[i].name),
+                  subtitle: taxTr(defs[i].subtitle),
                   favorite: favorites.contains(defs[i].id),
                   onTap: () => _openCalc(defs[i].id),
                   onToggleFavorite: () => TaxStore.instance.toggleFavoriteCalc(defs[i].id),
@@ -325,8 +326,12 @@ class _TaxPageState extends State<TaxPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TaxSectionHeader(
-              title: '最近记录',
-              subtitle: records.isEmpty ? '算过一次就会留在这里' : '共 ${records.length} 条，点开可回填参数',
+              title: taxTr('最近记录'),
+              subtitle: records.isEmpty
+                  ? taxTr('算过一次就会留在这里')
+                  : (taxIsEn
+                      ? '${records.length} records, tap one to refill'
+                      : '共 ${records.length} 条，点开可回填参数'),
               trailing: records.isEmpty
                   ? null
                   : TextButton(
@@ -342,7 +347,7 @@ class _TaxPageState extends State<TaxPage> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         foregroundColor: palette.brandBlueDark,
                       ),
-                      child: const Text('全部', style: TextStyle(fontSize: 12.5)),
+                      child: Text(taxTr('全部'), style: const TextStyle(fontSize: 12.5)),
                     ),
             ),
             if (records.isEmpty)
@@ -353,7 +358,7 @@ class _TaxPageState extends State<TaxPage> {
                     Icon(Icons.history_rounded, size: 18, color: palette.textTertiary),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text('还没有记录', style: TextStyle(fontSize: 12.5, height: 1.5, color: palette.textSecondary)),
+                      child: Text(taxTr('还没有记录'), style: TextStyle(fontSize: 12.5, height: 1.5, color: palette.textSecondary)),
                     ),
                   ],
                 ),
@@ -368,7 +373,11 @@ class _TaxPageState extends State<TaxPage> {
                         onTap: () => _openCalc(
                           records[i].calcId,
                           values: records[i].values,
-                          note: records[i].note.isEmpty ? null : '回填：${records[i].note}',
+                          note: records[i].note.isEmpty
+                              ? null
+                              : (taxIsEn
+                                  ? 'Refill: ${records[i].note}'
+                                  : '回填：${records[i].note}'),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
@@ -379,7 +388,7 @@ class _TaxPageState extends State<TaxPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      records[i].calcName,
+                                      taxTr(records[i].calcName),
                                       style: TextStyle(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w600,
@@ -388,7 +397,7 @@ class _TaxPageState extends State<TaxPage> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${taxTime(records[i].createdAt)}　${records[i].ledger}',
+                                      '${taxTime(records[i].createdAt)}　${taxTr(records[i].ledger)}',
                                       style: TextStyle(fontSize: 11, color: palette.textTertiary),
                                     ),
                                   ],
