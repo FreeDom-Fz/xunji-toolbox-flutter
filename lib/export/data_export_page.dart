@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/module_ui.dart';
@@ -19,6 +20,9 @@ class _DataExportPageState extends State<DataExportPage> {
   bool _loading = true;
   DataExportKind? _busyKind;
   DataExportFormat? _busyFormat;
+
+  bool get _en => LanguageStore.instance.isEnglish;
+  String _s(String zh, String en) => _en ? en : zh;
 
   bool get _busy => _busyKind != null;
 
@@ -50,8 +54,10 @@ class _DataExportPageState extends State<DataExportPage> {
         SnackBar(
           content: Text(
             path == null
-                ? '${kind.label}${format.label}没有生成成功，再试一次'
-                : '${kind.label}${format.label}已生成，在分享面板里选保存位置或发给其他 App',
+                ? _s('${kind.label}${format.label}没有生成成功，再试一次',
+                    'Could not create the ${kind.label} ${format.label} file. Try again.')
+                : _s('${kind.label}${format.label}已生成，在分享面板里选保存位置或发给其他 App',
+                    'The ${kind.label} ${format.label} file is ready. Choose where to save it or which app to send it to.'),
           ),
           duration: const Duration(milliseconds: 2200),
         ),
@@ -67,7 +73,7 @@ class _DataExportPageState extends State<DataExportPage> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '数据导出'),
+            ModuleTopBar(title: _s('数据导出', 'Export data')),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -171,7 +177,11 @@ class _DataExportPageState extends State<DataExportPage> {
   }
 
   Widget _rulesCard(AppPalette palette) {
-    return Text('导出文件是明文，注意保存与分享范围。', style: TextStyle(fontSize: 11.5, color: palette.textTertiary));
+    return Text(
+      _s('导出文件是明文，注意保存与分享范围。',
+          'Export files are plain text; mind where you save them and who you share them with.'),
+      style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
+    );
   }
 
   IconData _iconOf(DataExportKind kind) {
