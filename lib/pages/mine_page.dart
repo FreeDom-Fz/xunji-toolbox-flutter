@@ -22,9 +22,9 @@ import 'display_font_page.dart';
 /// 顶部双面卡的高度（两面共用）。
 ///
 /// 正面内容约 54，背面两段（年份与入口、三列数字）约 73，空态再加一行到 90；
-/// 卡内上下各留 10 的内边距后，118 保证两面都放得下。两面必须等高的原因：
+/// 卡内上下各留 6 的内边距后，110 保证两面都放得下。两面必须等高的原因：
 /// 翻转时卡一长一缩，下面整页会跳。
-const double _faceHeight = 118;
+const double _faceHeight = 110;
 
 /// 「我的」页：名片卡与个性化入口
 ///
@@ -423,7 +423,7 @@ class _GlanceFace extends StatelessWidget {
     final int year = r?.year ?? DateTime.now().year;
 
     return _HeroCard(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Column(
         // 顶行（年份 + 入口）贴顶、三列贴底；有数据时不留第三段说明，
         // 空态与加载态才补一行提示，那两行只在这种时候才有信息价值
@@ -805,7 +805,7 @@ class _SectionLabel extends StatelessWidget {
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
     required this.child,
-    this.padding = const EdgeInsets.fromLTRB(16, 10, 16, 10),
+    this.padding = const EdgeInsets.fromLTRB(16, 6, 16, 6),
   });
 
   final Widget child;
