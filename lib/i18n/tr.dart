@@ -74,6 +74,15 @@ const Map<String, String> _en = <String, String>{
   '更新检查稍后接入': 'Update check coming soon',
   '项目开源': 'Open source',
   '源码地址待补': 'Repository link pending',
+  '应用权限': 'App permissions',
+  '权限管理': 'Permissions',
+  '发送通知': 'Notifications',
+  '闹钟与提醒': 'Alarms and reminders',
+  '忽略电池优化': 'Battery optimization',
+  '生物识别': 'Biometric unlock',
+  '其他权限': 'Other permissions',
+  '已开启': 'On',
+  '去设置': 'Go to settings',
 
   // 显示与字体
   '界面配色': 'Interface color',

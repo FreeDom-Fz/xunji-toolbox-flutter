@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -44,6 +45,7 @@ class MainActivity : FlutterFragmentActivity() {
     private val memoChannel = "com.example.studyapp/memo"
     private val focusChannel = "com.example.studyapp/focus"
     private val mistakeChannel = "com.example.studyapp/mistake"
+    private val permissionChannel = "com.example.studyapp/permissions"
 
     private val pickRequest = 2001
     private val captureRequest = 2002
@@ -474,6 +476,18 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+        // 应用权限：「我的」页那张权限表只查四个真会变的授权，缺一个就跳系统页去补
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, permissionChannel)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "snapshot" -> result.success(permissionSnapshot())
+                    "open" -> result.success(
+                        openPermissionTarget(call.argument<String>("target") ?: "")
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannel)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -1211,6 +1225,59 @@ class MainActivity : FlutterFragmentActivity() {
         val manager = BiometricManager.from(this)
         return manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
             BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    // ---------- 应用权限：四项状态 + 跳系统设置 ----------
+
+    /**
+     * 权限页要的四项：通知、精确闹钟、省电白名单、生物识别。
+     * 其余声明过的权限（震动、开机自启）系统不给查询入口，页面上归到「其他权限」。
+     */
+    private fun permissionSnapshot(): Map<String, Any> {
+        val power = getSystemService(PowerManager::class.java)
+        val batteryUnrestricted =
+            power?.isIgnoringBatteryOptimizations(packageName) ?: false
+        return mapOf(
+            "notifications" to CountdownAlarms.hasNotificationPermission(this),
+            "exactAlarm" to CountdownAlarms.canScheduleExact(this),
+            "batteryUnrestricted" to batteryUnrestricted,
+            "biometric" to canUseBiometric(),
+        )
+    }
+
+    /** 某一项点「去设置」：先试对应页，打不开就退到应用详情，别让点击变成死键 */
+    private fun openPermissionTarget(target: String): Boolean {
+        val direct: Intent? = when (target) {
+            "notifications" -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            "exactAlarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:$packageName")
+                )
+            } else {
+                null
+            }
+            "battery" -> Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            "biometric" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Intent(Settings.ACTION_BIOMETRIC_ENROLL)
+            } else {
+                Intent(Settings.ACTION_SECURITY_SETTINGS)
+            }
+            else -> null
+        }
+        if (direct != null) {
+            direct.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { startActivity(direct) }.isSuccess) return true
+        }
+        val fallback = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:$packageName")
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { startActivity(fallback) }.isSuccess
     }
 
     private fun authenticateLedger(

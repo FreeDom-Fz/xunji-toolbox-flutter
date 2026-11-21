@@ -17,6 +17,7 @@ import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
 import '../widgets/simple_sheet.dart';
 import 'about_page.dart';
+import 'app_permissions_page.dart';
 import 'display_font_page.dart';
 
 /// 顶部双面卡的高度（两面共用）。
@@ -156,6 +157,27 @@ class _Board extends StatelessWidget {
                     title: tr(context, '导出数据'),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(builder: (_) => const DataExportPage()),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            _SectionLabel(tr(context, '应用权限')),
+            const SizedBox(height: 8),
+            _Card(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _AboutTile(
+                    key: const ValueKey<String>('mine_permissions'),
+                    icon: Icons.shield_outlined,
+                    title: tr(context, '权限管理'),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AppPermissionsPage(),
+                      ),
                     ),
                   ),
                 ],
