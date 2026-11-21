@@ -1,5 +1,25 @@
 import 'package:flutter/foundation.dart';
 
+import '../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 英文态用的月份缩写，与中文「N 月」并列，避免两页各写一套。
+const List<String> reviewMonthShort = <String>[
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
 /// 某一天的记录量。只做只读统计，不参与任何模块的写入。
 @immutable
 class DayReview {
@@ -106,6 +126,13 @@ class YearReview {
 /// 年度回顾里时长的统一写法：60 分钟起进位到小时，整点不拖「0 分」。
 /// 年视图与年度卡片共用这一份，避免两处口径漂移。
 String reviewDuration(int minutes) {
+  if (_en) {
+    if (minutes <= 0) return '0 min';
+    if (minutes < 60) return '$minutes min';
+    final int hours = minutes ~/ 60;
+    final int rest = minutes % 60;
+    return rest == 0 ? '${hours}h' : '${hours}h $rest min';
+  }
   if (minutes <= 0) return '0 分钟';
   if (minutes < 60) return '$minutes 分钟';
   final int hours = minutes ~/ 60;

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../search/today_page.dart';
 import '../theme/app_theme.dart';
 import '../widgets/module_ui.dart';
+import 'review_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 年视图里点开某一天后看到的当天回放。
 ///
@@ -18,13 +23,13 @@ class DayReviewPage extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     final DateTime date = DateTime(day.year, day.month, day.day);
     final String weekday = <String>[
-      '周一',
-      '周二',
-      '周三',
-      '周四',
-      '周五',
-      '周六',
-      '周日',
+      _s('周一', 'Monday'),
+      _s('周二', 'Tuesday'),
+      _s('周三', 'Wednesday'),
+      _s('周四', 'Thursday'),
+      _s('周五', 'Friday'),
+      _s('周六', 'Saturday'),
+      _s('周日', 'Sunday'),
     ][date.weekday - 1];
 
     return Scaffold(
@@ -33,8 +38,10 @@ class DayReviewPage extends StatelessWidget {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '${date.year} 年 ${date.month} 月 ${date.day} 日',
-              subtitle: '$weekday · 当天记录 · 全部账本',
+              title: _en
+                  ? '${reviewMonthShort[date.month - 1]} ${date.day}, ${date.year}'
+                  : '${date.year} 年 ${date.month} 月 ${date.day} 日',
+              subtitle: '$weekday · ${_s('当天记录 · 全部账本', 'Day in review · all ledgers')}',
             ),
             Expanded(
               child: TodayPage(day: date, showHeader: false, bottomPadding: 24),

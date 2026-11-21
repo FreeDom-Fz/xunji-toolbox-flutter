@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../search/search_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/module_ui.dart';
@@ -7,6 +8,11 @@ import 'day_review_page.dart';
 import 'review_models.dart';
 import 'review_service.dart';
 import 'year_card_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
+String _count(int n, String zhUnit, String enOne, String enMany) =>
+    _en ? '$n ${n == 1 ? enOne : enMany}' : '$n $zhUnit';
 
 /// 年视图：12 个月的记录格子，点某一天进入当天回放。
 ///
@@ -82,13 +88,15 @@ class _YearReviewPageState extends State<YearReviewPage> {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '$_year 年',
-              subtitle: _loading ? '正在汇总' : '只显示记录过的内容',
+              title: _en ? '$_year' : '$_year 年',
+              subtitle: _loading
+                  ? _s('正在汇总', 'Tallying up')
+                  : _s('只显示记录过的内容', 'Only what you have logged'),
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('year_prev'),
                   onPressed: canPrev ? () => _changeYear(-1) : null,
-                  tooltip: '上一年',
+                  tooltip: _s('上一年', 'Previous year'),
                   icon: const Icon(Icons.chevron_left_rounded, size: 22),
                   constraints: const BoxConstraints.tightFor(
                     width: 40,
@@ -99,7 +107,7 @@ class _YearReviewPageState extends State<YearReviewPage> {
                 IconButton(
                   key: const ValueKey<String>('year_next'),
                   onPressed: canNext ? () => _changeYear(1) : null,
-                  tooltip: '下一年',
+                  tooltip: _s('下一年', 'Next year'),
                   icon: const Icon(Icons.chevron_right_rounded, size: 22),
                   constraints: const BoxConstraints.tightFor(
                     width: 40,
@@ -173,7 +181,7 @@ class _YearHero extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
-                  '天有记录',
+                  _en ? 'days logged' : '天有记录',
                   style: TextStyle(fontSize: 12, color: palette.textSecondary),
                 ),
               ),
@@ -182,7 +190,9 @@ class _YearHero extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: <Widget>[
                   Text(
-                    '${review.records} 条',
+                    _en
+                        ? _count(review.records, '条', 'entry', 'entries')
+                        : '${review.records} 条',
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -190,7 +200,7 @@ class _YearHero extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '全年记录 · 全部账本',
+                    _s('全年记录 · 全部账本', 'Full year · all ledgers'),
                     style: TextStyle(fontSize: 10, color: palette.textTertiary),
                   ),
                 ],
@@ -200,7 +210,8 @@ class _YearHero extends StatelessWidget {
           if (review.isEmpty) ...<Widget>[
             const SizedBox(height: 10),
             Text(
-              '这一年还没有记录。写一条便签、打一次卡，或完成一次专注，这里就会亮起来。',
+              _s('这一年还没有记录。写一条便签、打一次卡，或完成一次专注，这里就会亮起来。',
+                  'Nothing logged this year yet. Write a note, check in, or finish a focus session and this fills in.'),
               style: TextStyle(
                 fontSize: 11,
                 height: 1.4,
@@ -213,10 +224,10 @@ class _YearHero extends StatelessWidget {
               spacing: 14,
               runSpacing: 6,
               children: <Widget>[
-                _Fact(label: '专注', value: _duration(review.focusMinutes)),
-                _Fact(label: '工时', value: _duration(review.workMinutes)),
-                _Fact(label: '支出', value: _money(review.expenseCents)),
-                _Fact(label: '笔记', value: '${review.notes} 篇'),
+                _Fact(label: _s('专注', 'Focus'), value: _duration(review.focusMinutes)),
+                _Fact(label: _s('工时', 'Work'), value: _duration(review.workMinutes)),
+                _Fact(label: _s('支出', 'Spending'), value: _money(review.expenseCents)),
+                _Fact(label: _s('笔记', 'Notes'), value: _en ? '${review.notes}' : '${review.notes} 篇'),
               ],
             ),
           ],
@@ -292,7 +303,7 @@ class _YearCardEntry extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        '生成年度卡片',
+                        _s('生成年度卡片', 'Make a year card'),
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -301,7 +312,8 @@ class _YearCardEntry extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '把这一年的数字做成一张图，可保存或分享',
+                        _s('把这一年的数字做成一张图，可保存或分享',
+                            'Turn this year into one image you can save or share'),
                         style: TextStyle(
                           fontSize: 10.5,
                           color: palette.textTertiary,
@@ -333,7 +345,7 @@ class _Legend extends StatelessWidget {
     return Row(
       children: <Widget>[
         Text(
-          '颜色越深，记录越多',
+          _s('颜色越深，记录越多', 'Darker means more records'),
           style: TextStyle(fontSize: 10, color: palette.textTertiary),
         ),
         const Spacer(),
@@ -364,7 +376,9 @@ class _MonthCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final int leading = DateTime(month.year, month.month, 1).weekday - 1;
-    const List<String> weekdays = <String>['一', '二', '三', '四', '五', '六', '日'];
+    final List<String> weekdays = _en
+        ? const <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : const <String>['一', '二', '三', '四', '五', '六', '日'];
 
     return ModuleCard(
       key: ValueKey<String>('year_month_${month.month}'),
@@ -374,7 +388,7 @@ class _MonthCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Text(
-                '${month.month} 月',
+                _en ? reviewMonthShort[month.month - 1] : '${month.month} 月',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
@@ -383,7 +397,11 @@ class _MonthCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                month.activeDays == 0 ? '没有记录' : '${month.activeDays} 天',
+                month.activeDays == 0
+                    ? _s('没有记录', 'No entries')
+                    : _en
+                    ? _count(month.activeDays, '天', 'day', 'days')
+                    : '${month.activeDays} 天',
                 style: TextStyle(fontSize: 10, color: palette.textTertiary),
               ),
             ],
@@ -449,7 +467,10 @@ class _DayCell extends StatelessWidget {
         : (level >= 3 ? Colors.white : palette.textPrimary);
 
     return Semantics(
-      label: '${day.day.month} 月 ${day.day.day} 日，${day.records} 条记录',
+      label: _en
+          ? '${reviewMonthShort[day.day.month - 1]} ${day.day.day}, '
+              '${_count(day.records, '条', 'entry', 'entries')}'
+          : '${day.day.month} 月 ${day.day.day} 日，${day.records} 条记录',
       button: !isFuture,
       child: Material(
         color: Colors.transparent,

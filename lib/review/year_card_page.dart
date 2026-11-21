@@ -5,9 +5,13 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../i18n/app_language.dart';
 import '../services/transfer_service.dart';
 import '../widgets/app_toast.dart';
 import 'review_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 年度回顾卡片页：把一年的汇总压成一张能保存 / 发出去的图。
 ///
@@ -45,7 +49,9 @@ class _YearCardPageState extends State<YearCardPage> {
     return data?.buffer.asUint8List();
   }
 
-  String get _fileName => '寻烬工具箱-年度回顾-${widget.review.year}.png';
+  String get _fileName => _en
+      ? 'Xunji-Year-in-review-${widget.review.year}.png'
+      : '寻烬工具箱-年度回顾-${widget.review.year}.png';
 
   Future<void> _run({required bool share}) async {
     if (_busy) return;
@@ -55,7 +61,7 @@ class _YearCardPageState extends State<YearCardPage> {
     try {
       final Uint8List? bytes = await _snapshot();
       if (bytes == null) {
-        _snack('这一页还没渲染完，等一下再试');
+        _snack(_s('这一页还没渲染完，等一下再试', 'This page is still rendering, try again in a moment'));
         return;
       }
       path = await TransferService.writeCacheBytes(
@@ -63,7 +69,7 @@ class _YearCardPageState extends State<YearCardPage> {
         fileName: _fileName,
       );
       if (path == null) {
-        _snack('图片没落盘，先检查存储空间');
+        _snack(_s('图片没落盘，先检查存储空间', 'The image was not written, check storage space'));
         return;
       }
       if (share) {
@@ -72,7 +78,7 @@ class _YearCardPageState extends State<YearCardPage> {
           mime: 'image/png',
           title: _fileName,
         );
-        if (ok) _snack('已经拉起分享面板');
+        if (ok) _snack(_s('已经拉起分享面板', 'Share sheet is open'));
       } else {
         saved = await TransferService.saveToDownloads(
           path: path,
@@ -80,13 +86,13 @@ class _YearCardPageState extends State<YearCardPage> {
           mime: 'image/png',
         );
         if (saved == null || saved.isEmpty) {
-          _snack('没写进下载目录，可以改用分享');
+          _snack(_s('没写进下载目录，可以改用分享', 'Could not save to Downloads, try sharing instead'));
         }
       }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-    if (saved != null) _snack('已保存到 $saved');
+    if (saved != null) _snack(_en ? 'Saved to $saved' : '已保存到 $saved');
   }
 
   @override
@@ -102,16 +108,16 @@ class _YearCardPageState extends State<YearCardPage> {
                 children: <Widget>[
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: '返回',
+                    tooltip: _s('返回', 'Back'),
                     icon: const Icon(
                       Icons.arrow_back_rounded,
                       size: 22,
                       color: Color(0xFFB0B0B0),
                     ),
                   ),
-                  const Text(
-                    '年度卡片',
-                    style: TextStyle(
+                  Text(
+                    _s('年度卡片', 'Year card'),
+                    style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: Color(0xFFF2F2F2),
@@ -151,7 +157,7 @@ class _YearCardPageState extends State<YearCardPage> {
                         side: const BorderSide(color: Color(0xFF3A3A3A)),
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: const Text('保存图片'),
+                      child: Text(_s('保存图片', 'Save image')),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -163,7 +169,9 @@ class _YearCardPageState extends State<YearCardPage> {
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
-                      child: Text(_busy ? '正在出图…' : '分享'),
+                      child: Text(_busy
+                          ? _s('正在出图…', 'Rendering…')
+                          : _s('分享', 'Share')),
                     ),
                   ),
                 ],
@@ -214,9 +222,9 @@ class _YearCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Text(
-                '寻烬工具箱',
-                style: TextStyle(
+              Text(
+                _s('寻烬工具箱', 'Xunji Toolbox'),
+                style: const TextStyle(
                   fontSize: 10.5,
                   letterSpacing: 2,
                   color: _cardInkFaint,
@@ -224,7 +232,7 @@ class _YearCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                '年度回顾',
+                _s('年度回顾', 'Year in review'),
                 style: TextStyle(
                   fontSize: 10.5,
                   letterSpacing: 2,
@@ -247,7 +255,9 @@ class _YearCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             review.activeDays <= 0
-                ? '这一年还没有记录'
+                ? _s('这一年还没有记录', 'Nothing logged this year')
+                : _en
+                ? '${review.activeDays} days logged · ${review.records} ${review.records == 1 ? 'entry' : 'entries'}'
                 : '${review.activeDays} 天在记录 · 共 ${review.records} 条',
             style: const TextStyle(fontSize: 12.5, color: _cardInkSoft),
           ),
@@ -256,15 +266,15 @@ class _YearCard extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: _CardTile(
-                  label: '条目',
+                  label: _s('条目', 'Entries'),
                   value: '${review.records}',
-                  unit: '条',
+                  unit: _s('条', 'entries'),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: _CardTile(
-                  label: '专注',
+                  label: _s('专注', 'Focus'),
                   value: _splitDuration(review.focusMinutes).$1,
                   unit: _splitDuration(review.focusMinutes).$2,
                 ),
@@ -276,7 +286,7 @@ class _YearCard extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: _CardTile(
-                  label: '结余',
+                  label: _s('结余', 'Balance'),
                   value:
                       '${balance < 0 ? '−' : '+'}${reviewMoney(balance.abs())}',
                   unit: '',
@@ -287,17 +297,17 @@ class _YearCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _CardTile(
-                  label: '打卡',
+                  label: _s('打卡', 'Check-ins'),
                   value: '${review.checkins}',
-                  unit: '次',
+                  unit: _s('次', 'times'),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 26),
-          const Text(
-            '每月记录',
-            style: TextStyle(
+          Text(
+            _s('每月记录', 'By month'),
+            style: const TextStyle(
               fontSize: 10.5,
               letterSpacing: 1.5,
               color: _cardInkFaint,
@@ -310,8 +320,8 @@ class _YearCard extends StatelessWidget {
           const SizedBox(height: 16),
           _FootLine(review: review),
           const SizedBox(height: 18),
-          const Text(
-            '记录你走过的每一天',
+          Text(
+            _s('记录你走过的每一天', 'Every day you logged'),
             style: TextStyle(
               fontSize: 10,
               letterSpacing: 1,
@@ -327,6 +337,13 @@ class _YearCard extends StatelessWidget {
 /// 「1860 分钟」在卡片上要压成一个数和一个小单位，所以单独拆开，
 /// 和年视图里那句「31 小时」保持同一进位规则。
 (String, String) _splitDuration(int minutes) {
+  if (_en) {
+    if (minutes <= 0) return ('0', 'min');
+    if (minutes < 60) return ('$minutes', 'min');
+    final int hours = minutes ~/ 60;
+    final int rest = minutes % 60;
+    return rest == 0 ? ('$hours', 'h') : ('$hours h $rest', 'min');
+  }
   final String text = reviewDuration(minutes);
   final int space = text.indexOf(' ');
   if (space <= 0) return (text, '');
@@ -481,15 +498,27 @@ class _FootLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final List<String> parts = <String>[
-      if (review.workMinutes > 0) '工作 ${reviewDuration(review.workMinutes)}',
-      if (review.notes > 0) '笔记 ${review.notes} 篇',
-      if (review.workoutSets > 0) '健身 ${review.workoutSets} 组',
-      if (review.mistakes > 0) '错题 ${review.mistakes} 道',
+      if (review.workMinutes > 0)
+        _en
+            ? 'Work ${reviewDuration(review.workMinutes)}'
+            : '工作 ${reviewDuration(review.workMinutes)}',
+      if (review.notes > 0)
+        _en
+            ? 'Notes ${review.notes}'
+            : '笔记 ${review.notes} 篇',
+      if (review.workoutSets > 0)
+        _en
+            ? 'Workouts ${review.workoutSets}'
+            : '健身 ${review.workoutSets} 组',
+      if (review.mistakes > 0)
+        _en
+            ? 'Mistakes ${review.mistakes}'
+            : '错题 ${review.mistakes} 道',
     ];
     if (parts.isEmpty) {
-      return const Text(
-        '这一年还没有别的记录',
-        style: TextStyle(fontSize: 11.5, color: _cardInkFaint),
+      return Text(
+        _s('这一年还没有别的记录', 'Nothing else logged this year'),
+        style: const TextStyle(fontSize: 11.5, color: _cardInkFaint),
       );
     }
     return Wrap(
