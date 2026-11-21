@@ -498,55 +498,69 @@ class _RecordHeader extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
-      child: SizedBox(
-        height: 46,
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
+      // 顶栏按标题的文字高度定高，不再写死 46：写死会在标题下方留一截空白，
+      // 日周月切换条就贴不到顶栏底边。日历按钮 40 的点击区比标题高，若直接
+      // 参与测量同样会把顶栏撑到 40——这里给它一个 28 的槽、让它居中溢出，
+      // 于是顶栏底边＝标题底边，和切换条之间只隔下面那个 2。
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  key: const ValueKey<String>('today_title'),
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                if (dateLabel != null) ...<Widget>[
+                  const SizedBox(height: 1),
                   Text(
-                    title,
-                    key: const ValueKey<String>('today_title'),
+                    dateLabel!,
+                    key: const ValueKey<String>('today_date_label'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                      color: palette.textPrimary,
+                      fontSize: 12,
+                      color: palette.textSecondary,
                     ),
                   ),
-                  if (dateLabel != null) ...<Widget>[
-                    const SizedBox(height: 1),
-                    Text(
-                      dateLabel!,
-                      key: const ValueKey<String>('today_date_label'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: palette.textSecondary,
-                      ),
-                    ),
-                  ],
                 ],
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 40,
+            height: 28,
+            child: OverflowBox(
+              minWidth: 40,
+              maxWidth: 40,
+              minHeight: 40,
+              maxHeight: 40,
+              child: IconButton(
+                key: const ValueKey<String>('today_calendar'),
+                onPressed: onPickDate,
+                tooltip: tr(context, '选择日期'),
+                icon: Icon(
+                  Icons.calendar_today_rounded,
+                  size: 19,
+                  color: palette.textSecondary,
+                ),
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                padding: EdgeInsets.zero,
               ),
             ),
-            IconButton(
-              key: const ValueKey<String>('today_calendar'),
-              onPressed: onPickDate,
-              tooltip: tr(context, '选择日期'),
-              icon: Icon(
-                Icons.calendar_today_rounded,
-                size: 19,
-                color: palette.textSecondary,
-              ),
-              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-              padding: EdgeInsets.zero,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -643,10 +657,10 @@ class _SummaryCard extends StatelessWidget {
         ? _todoColor(brightness)
         : (snap.todoOpen > 0 ? warning : palette.textSecondary);
     final Color netTone = netCents > 0 ? positive : palette.textPrimary;
-    // 分格用的虚线：深色下压一点白，浅色下压一点墨，始终比正文淡、
+    // 分格用的细实线：深色下压一点白，浅色下压一点墨，始终比正文淡、
     // 又比卡片底明显——线只是分隔，不和指标数值抢注意力。
-    final Color dashTone = palette.textSecondary.withValues(
-      alpha: brightness == Brightness.dark ? 0.26 : 0.20,
+    final Color lineTone = palette.textSecondary.withValues(
+      alpha: brightness == Brightness.dark ? 0.18 : 0.12,
     );
 
     return Container(
@@ -702,7 +716,7 @@ class _SummaryCard extends StatelessWidget {
                       onTap: onRecordsTap,
                     ),
                   ),
-                  _DashedDivider(vertical: true, color: dashTone),
+                  _CellDivider(vertical: true, color: lineTone),
                   Expanded(
                     child: _SummaryMetric(
                       key: const ValueKey<String>('today_summary_focus'),
@@ -721,7 +735,7 @@ class _SummaryCard extends StatelessWidget {
                 ],
               ),
             ),
-            _DashedDivider(vertical: false, color: dashTone),
+            _CellDivider(vertical: false, color: lineTone),
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -747,7 +761,7 @@ class _SummaryCard extends StatelessWidget {
                       onTap: onTodoTap,
                     ),
                   ),
-                  _DashedDivider(vertical: true, color: dashTone),
+                  _CellDivider(vertical: true, color: lineTone),
                   Expanded(
                     child: _SummaryMetric(
                       key: const ValueKey<String>('today_summary_balance'),
@@ -967,12 +981,12 @@ class _SummaryMetric extends StatelessWidget {
   }
 }
 
-/// 合并卡里的分格虚线：竖线切列、横线切行，十字交叉把四格分开。
+/// 合并卡里的分格线：竖线切列、横线切行，十字交叉把四格分开。
 ///
-/// 用虚线而不是实线或留白，是因为四格本来就是一张卡里的四个读数，
-/// 虚线只提示「这里是不同指标」，不像表格线那样把卡切成四个独立区块。
-class _DashedDivider extends StatelessWidget {
-  const _DashedDivider({required this.vertical, required this.color});
+/// 用细实线而不是留白，是因为四格本来就是一张卡里的四个读数，
+/// 线只提示「这里是不同指标」，不像粗表格线那样把卡切成四个独立区块。
+class _CellDivider extends StatelessWidget {
+  const _CellDivider({required this.vertical, required this.color});
 
   /// true 为竖线（切左右两列），false 为横线（切上下两行）。
   final bool vertical;
@@ -980,49 +994,14 @@ class _DashedDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: vertical ? 1 : double.infinity,
-      height: vertical ? double.infinity : 1,
-      child: CustomPaint(
-        painter: _DashedDividerPainter(vertical: vertical, color: color),
-      ),
-    );
+    return vertical
+        ? SizedBox(width: 1, child: ColoredBox(color: color))
+        : SizedBox(
+            width: double.infinity,
+            height: 1,
+            child: ColoredBox(color: color),
+          );
   }
-}
-
-/// 虚线本体：4 段实、4 段空，线宽 1，两端对齐到整条线的末尾。
-class _DashedDividerPainter extends CustomPainter {
-  const _DashedDividerPainter({required this.vertical, required this.color});
-
-  final bool vertical;
-  final Color color;
-
-  static const double _dash = 4;
-  static const double _gap = 4;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    final double total = vertical ? size.height : size.width;
-    double at = 0;
-    while (at < total) {
-      final double end = at + _dash > total ? total : at + _dash;
-      if (vertical) {
-        final double x = size.width / 2;
-        canvas.drawLine(Offset(x, at), Offset(x, end), paint);
-      } else {
-        final double y = size.height / 2;
-        canvas.drawLine(Offset(at, y), Offset(end, y), paint);
-      }
-      at = end + _gap;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedDividerPainter oldDelegate) =>
-      oldDelegate.vertical != vertical || oldDelegate.color != color;
 }
 
 enum _TimelineFilter {
