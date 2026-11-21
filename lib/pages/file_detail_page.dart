@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../data/note_doc.dart';
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
+import '../i18n/app_language.dart';
 import '../note/note_editor.dart';
 import '../note/note_editor_controller.dart';
 import '../note/note_toolbar.dart';
@@ -61,6 +62,13 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
   Timer? _autosave;
   bool _saving = false;
   bool _saveAgain = false;
+
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  String _s(String zh, String en) => _en ? en : zh;
+
+  /// 便签挂在根层时 chip 显示内置树名；英文界面只换显示，不动已存数据
+  String get _folderLabelShown => _en && _folderLabel == '认知树' ? 'Cognition tree' : _folderLabel;
 
   @override
   void initState() {
@@ -195,8 +203,8 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              row('从相册选择', Icons.photo_library_outlined, _ImageSource.gallery),
-              row('拍照', Icons.photo_camera_outlined, _ImageSource.camera),
+              row(_s('从相册选择', 'Choose from library'), Icons.photo_library_outlined, _ImageSource.gallery),
+              row(_s('拍照', 'Take a photo'), Icons.photo_camera_outlined, _ImageSource.camera),
               const SizedBox(height: 8),
             ],
           ),
@@ -210,7 +218,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
       return source == _ImageSource.gallery ? await ImageService.pickFromGallery() : await ImageService.takePhoto();
     } on PlatformException catch (error) {
       if (mounted) {
-        _snack(error.message ?? '打不开相机或相册');
+        _snack(error.message ?? _s('打不开相机或相册', 'Cannot open the camera or photo library'));
       }
       return null;
     }
@@ -254,12 +262,20 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
               Padding(
                 padding: const EdgeInsets.only(top: 18, bottom: 6),
                 child: Text(
-                  '分享笔记',
+                  _s('分享笔记', 'Share note'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: palette.textPrimary),
                 ),
               ),
-              row('以文字形式分享', '只发标题和正文文字，正文里的图片不跟着走', 'text'),
-              row('以图片形式分享', '把整篇渲染成一张长图，文字和图片一起发出去', 'image'),
+              row(
+                _s('以文字形式分享', 'Share as text'),
+                _s('只发标题和正文文字，正文里的图片不跟着走', 'Sends only the title and text; images in the body are left out'),
+                'text',
+              ),
+              row(
+                _s('以图片形式分享', 'Share as image'),
+                _s('把整篇渲染成一张长图，文字和图片一起发出去', 'Renders the whole note as one long image with text and pictures'),
+                'image',
+              ),
               const SizedBox(height: 6),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -272,7 +288,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
                       backgroundColor: palette.surfaceContainer,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
                     ),
-                    child: Text('取消', style: TextStyle(fontSize: 15, color: palette.textPrimary)),
+                    child: Text(_s('取消', 'Cancel'), style: TextStyle(fontSize: 15, color: palette.textPrimary)),
                   ),
                 ),
               ),
@@ -296,7 +312,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
   }
 
   Future<void> _shareAsText() async {
-    final title = _title.text.trim().isEmpty ? '未命名' : _title.text.trim();
+    final title = _title.text.trim().isEmpty ? TreeNode.untitled : _title.text.trim();
     final body = _doc.toPlainText().trim();
     final text = body.isEmpty ? title : '$title\n\n$body';
     final ok = await ShareService.shareText(title: title, text: text);
@@ -304,7 +320,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
       return;
     }
     if (!ok) {
-      _snack('当前设备没有可用的分享面板');
+      _snack(_s('当前设备没有可用的分享面板', 'No share sheet is available on this device'));
     }
   }
 
@@ -405,7 +421,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
                                         decoration: InputDecoration(
                                           isDense: true,
                                           border: InputBorder.none,
-                                          hintText: '标题',
+                                          hintText: _s('标题', 'Title'),
                                           hintStyle: TextStyle(
                                             fontSize: 19,
                                             fontWeight: FontWeight.w700,
@@ -415,7 +431,9 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        '上次编辑 ${formatNoteTime(_updatedAt)} ｜ $chars字',
+                                        _en
+                                            ? 'Last edited ${formatNoteTimeEn(_updatedAt)} | $chars characters'
+                                            : '上次编辑 ${formatNoteTime(_updatedAt)} ｜ $chars字',
                                         style: TextStyle(fontSize: 12, color: palette.textTertiary),
                                       ),
                                       const SizedBox(height: 10),
@@ -460,7 +478,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回上一级',
+            tooltip: _s('返回上一级', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -468,14 +486,14 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
           const Spacer(),
           IconButton(
             onPressed: () => _openShareSheet(palette),
-            tooltip: '分享',
+            tooltip: _s('分享', 'Share'),
             icon: Icon(Icons.share_outlined, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
           ),
           IconButton(
             onPressed: () => _confirmDelete(palette),
-            tooltip: '删除',
+            tooltip: _s('删除', 'Delete'),
             icon: Icon(Icons.delete_outline, size: 22, color: palette.danger),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -498,7 +516,7 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
             Icon(Icons.folder_outlined, size: 14, color: palette.brandBlueDark),
             const SizedBox(width: 6),
             Text(
-              _folderLabel,
+              _folderLabelShown,
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: palette.brandBlueDark),
             ),
           ],
@@ -519,18 +537,23 @@ class _FileDetailPageState extends State<FileDetailPage> with WidgetsBindingObse
             titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
             contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
             actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            title: Text('删除便签', style: dialogTitleStyle(palette)),
-            content: Text('「${title.isEmpty ? TreeNode.untitled : title}」删除后无法恢复。', style: dialogBodyStyle(palette)),
+            title: Text(_s('删除便签', 'Delete note'), style: dialogTitleStyle(palette)),
+            content: Text(
+              _en
+                  ? '"${title.isEmpty ? TreeNode.untitled : title}" will be deleted. This cannot be undone.'
+                  : '「${title.isEmpty ? TreeNode.untitled : title}」删除后无法恢复。',
+              style: dialogBodyStyle(palette),
+            ),
             actions: [
               TextButton(
                 style: dialogActionStyle(palette, color: palette.textSecondary),
                 onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('取消'),
+                child: Text(_s('取消', 'Cancel')),
               ),
               TextButton(
                 style: dialogActionStyle(palette, color: palette.danger),
                 onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('删除'),
+                child: Text(_s('删除', 'Delete')),
               ),
             ],
           ),

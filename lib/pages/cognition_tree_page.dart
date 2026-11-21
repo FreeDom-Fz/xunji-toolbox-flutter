@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
 import '../data/tree_transfer.dart';
+import '../i18n/app_language.dart';
 import '../services/transfer_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -31,6 +32,14 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   bool _mindmap = false;
 
   TreeItem get _tree => _repo.find(_treeId) ?? _repo.trees.first;
+
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  String _s(String zh, String en) => _en ? en : zh;
+
+  /// 内置树的落盘名是中文，英文界面只在显示处换掉，不动存量数据
+  String _nameOf(TreeItem tree) =>
+      _en && tree.builtin && tree.name == '认知树' ? 'Cognition tree' : tree.name;
 
   @override
   void dispose() {
@@ -62,7 +71,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
             Expanded(
               child: _mindmap
                   ? MindMapView(
-                      rootTitle: _tree.name,
+                      rootTitle: _nameOf(_tree),
                       nodes: _tree.nodes,
                       onOpenNode: (node) => _openNode(node, keepMindmap: true),
                     )
@@ -76,9 +85,9 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
           : FloatingActionButton.extended(
               onPressed: _showCreateSheet,
               backgroundColor: palette.brandBlue,
-              foregroundColor: Colors.white,
+              foregroundColor: AppPalette.inkOn(palette.brandBlue),
               icon: const Icon(Icons.add),
-              label: const Text('新建'),
+              label: Text(_s('新建', 'New')),
             ),
     );
   }
@@ -90,7 +99,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回上一级',
+            tooltip: _s('返回上一级', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -98,7 +107,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
           const SizedBox(width: 4),
           Expanded(
             child: Text(
-              _tree.name,
+              _nameOf(_tree),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -110,7 +119,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
           ),
           PopupMenuButton<String>(
             key: const ValueKey<String>('tree_menu'),
-            tooltip: '树管理',
+            tooltip: _s('树管理', 'Tree options'),
             padding: EdgeInsets.zero,
             position: PopupMenuPosition.under,
             icon: Icon(Icons.more_horiz, size: 22, color: palette.textPrimary),
@@ -119,46 +128,46 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
               _menuItem(
                 value: 'create',
                 icon: Icons.account_tree_outlined,
-                label: '创建新的树',
+                label: _s('创建新的树', 'Create a new tree'),
               ),
               _menuItem(
                 value: 'switch',
                 icon: Icons.swap_horiz_rounded,
-                label: '切换已有树',
+                label: _s('切换已有树', 'Switch tree'),
               ),
               const PopupMenuDivider(height: 8),
               _menuItem(
                 value: 'export',
                 icon: Icons.ios_share_rounded,
-                label: '导出这棵树',
+                label: _s('导出这棵树', 'Export this tree'),
               ),
               _menuItem(
                 value: 'import',
                 icon: Icons.file_download_outlined,
-                label: '导入树文件',
+                label: _s('导入树文件', 'Import a tree file'),
               ),
               const PopupMenuDivider(height: 8),
               _menuItem(
                 value: 'default',
                 icon: Icons.star_outline_rounded,
-                label: '设为默认进入的树',
+                label: _s('设为默认进入的树', 'Set as the default tree'),
               ),
               _menuItem(
                 value: 'rename',
                 icon: Icons.drive_file_rename_outline_rounded,
-                label: '重命名当前树',
+                label: _s('重命名当前树', 'Rename this tree'),
               ),
               _menuItem(
                 value: 'delete',
                 icon: Icons.delete_outline_rounded,
-                label: '删除当前树',
+                label: _s('删除当前树', 'Delete this tree'),
                 danger: true,
               ),
             ],
           ),
           IconButton(
             onPressed: () => setState(() => _mindmap = !_mindmap),
-            tooltip: _mindmap ? '目录模式' : '脑图模式',
+            tooltip: _mindmap ? _s('目录模式', 'List view') : _s('脑图模式', 'Mind map'),
             icon: Icon(
               _mindmap ? Icons.view_list_rounded : Icons.hub_outlined,
               size: 22,
@@ -196,7 +205,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  hintText: '搜索当前树内的标题',
+                  hintText: _s('搜索当前树内的标题', 'Search titles in this tree'),
                   hintStyle: TextStyle(
                     fontSize: 14,
                     color: palette.textTertiary,
@@ -210,7 +219,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
                   _search.clear();
                   setState(() => _query = '');
                 },
-                tooltip: '清空',
+                tooltip: _s('清空', 'Clear'),
                 icon: Icon(Icons.close, size: 16, color: palette.textTertiary),
                 constraints: const BoxConstraints.tightFor(
                   width: 40,
@@ -251,7 +260,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
               ),
               const SizedBox(height: 14),
               Text(
-                searching ? '没有匹配的标题' : '还没有任何节点',
+                searching ? _s('没有匹配的标题', 'No matching titles') : _s('还没有任何节点', 'No nodes yet'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -260,7 +269,9 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
               ),
               const SizedBox(height: 6),
               Text(
-                searching ? '「${_tree.name}」内无结果' : '点右下角「新建」',
+                searching
+                    ? (_en ? 'Nothing matches in "${_nameOf(_tree)}"' : '「${_tree.name}」内无结果')
+                    : _s('点右下角「新建」', 'Tap "New" at the bottom right'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
@@ -318,7 +329,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    node.title,
+                    node.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -433,17 +444,20 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   Future<void> _exportCurrentTree() async {
     final includeImages = await showAppSheet<bool>(
       context,
-      title: '导出「${_tree.name}」',
+      title: _en ? 'Export "${_nameOf(_tree)}"' : '导出「${_tree.name}」',
       children: [
         SheetRow(
-          title: '带图片一起走',
-          subtitle: '正文里的图片内嵌进文件，换台设备打开也看得见（文件会变大）',
+          title: _s('带图片一起走', 'Include images'),
+          subtitle: _s(
+            '正文里的图片内嵌进文件，换台设备打开也看得见（文件会变大）',
+            'Images in the notes are embedded in the file, so they open on another device too (the file gets larger)',
+          ),
           onTap: () => Navigator.of(context).pop(true),
         ),
         const SheetGap(),
         SheetRow(
-          title: '只导文字',
-          subtitle: '不打包图片，文件小很多',
+          title: _s('只导文字', 'Text only'),
+          subtitle: _s('不打包图片，文件小很多', 'No images are packed in; the file is much smaller'),
           onTap: () => Navigator.of(context).pop(false),
         ),
       ],
@@ -455,8 +469,12 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
     TreeExportResult result;
     try {
       result = await _runWithBusy(
-        '正在打包这棵树…',
-        () => buildTreeExport(_tree, includeImages: includeImages),
+        _s('正在打包这棵树…', 'Packing this tree…'),
+        () => buildTreeExport(
+          _tree,
+          includeImages: includeImages,
+          nameOverride: _en ? _nameOf(_tree) : null,
+        ),
       );
     } on TreeTransferException catch (error) {
       if (mounted) {
@@ -465,7 +483,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
       return;
     } catch (error) {
       if (mounted) {
-        _snack('导出失败了：$error');
+        _snack(_en ? 'Export failed: $error' : '导出失败了：$error');
       }
       return;
     }
@@ -480,14 +498,17 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
     if (!mounted) {
       return;
     }
-    final missing = result.stats.missingImages > 0
-        ? '，其中 ${result.stats.missingImages} 张图在这台设备上已经找不到'
+    final missingCount = result.stats.missingImages;
+    final missing = missingCount > 0
+        ? (_en
+            ? ' · $missingCount ${missingCount == 1 ? 'image is' : 'images are'} missing on this device'
+            : '，其中 $missingCount 张图在这台设备上已经找不到')
         : '';
     if (savedPath == null) {
-      _snack('文件已经生成，但分享面板没打开');
+      _snack(_s('文件已经生成，但分享面板没打开', 'The file was created, but the share sheet did not open'));
     } else {
       _snack(
-        '已导出 ${result.stats.describe()} · ${result.stats.describeImages()}$missing',
+        '${_en ? 'Exported' : '已导出'} ${result.stats.describe()} · ${result.stats.describeImages()}$missing',
       );
     }
   }
@@ -500,14 +521,14 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
     }
     final raw = picked['content'] ?? '';
     if (raw.isEmpty) {
-      _snack('这个文件是空的');
+      _snack(_s('这个文件是空的', 'This file is empty'));
       return;
     }
 
     TreeImportResult result;
     try {
       result = await _runWithBusy(
-        '正在导入…',
+        _s('正在导入…', 'Importing…'),
         () =>
             parseTreeImport(raw, saveImage: TransferService.saveImportedImage),
       );
@@ -518,7 +539,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
       return;
     } catch (error) {
       if (mounted) {
-        _snack('导入失败了：$error');
+        _snack(_en ? 'Import failed: $error' : '导入失败了：$error');
       }
       return;
     }
@@ -536,7 +557,11 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
       _query = '';
       _search.clear();
     });
-    _snack('已导入「${result.tree.name}」：${result.stats.describe()}');
+    _snack(
+      _en
+          ? 'Imported "${result.tree.name}": ${result.stats.describe()}'
+          : '已导入「${result.tree.name}」：${result.stats.describe()}',
+    );
   }
 
   /// 干活期间压着一个不可取消的进度层，用 DialogRoute 句柄精确移除，
@@ -562,12 +587,12 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   Future<void> _showSwitchSheet({bool forDefault = false}) async {
     await showAppSheet(
       context,
-      title: forDefault ? '默认进入的树' : '切换已创建的树',
+      title: forDefault ? _s('默认进入的树', 'Default tree') : _s('切换已创建的树', 'Switch tree'),
       children: [
         for (final tree in _repo.trees)
           SheetRow(
-            title: tree.name,
-            subtitle: tree.builtin ? '系统内置' : '自定义树',
+            title: _nameOf(tree),
+            subtitle: tree.builtin ? _s('系统内置', 'Built-in') : _s('自定义树', 'Custom tree'),
             checked: forDefault
                 ? tree.id == _repo.defaultTreeId
                 : tree.id == _treeId,
@@ -576,7 +601,11 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
               Navigator.of(context).pop();
               if (forDefault) {
                 await _repo.setDefault(tree.id);
-                _snack('默认进入的树已设为「${tree.name}」');
+                _snack(
+                  _en
+                      ? 'Default tree set to "${_nameOf(tree)}"'
+                      : '默认进入的树已设为「${tree.name}」',
+                );
                 if (mounted) {
                   setState(() {});
                 }
@@ -598,18 +627,18 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   Future<void> _showCreateSheet() async {
     await showAppSheet(
       context,
-      title: '新建',
+      title: _s('新建', 'New'),
       children: [
         SheetRow(
-          title: '新建文件夹',
+          title: _s('新建文件夹', 'New folder'),
           onTap: () {
             Navigator.of(context).pop();
             _createNode(TreeNode.typeFolder);
           },
         ),
         SheetRow(
-          title: '新建文件',
-          subtitle: '纯文本便签',
+          title: _s('新建文件', 'New note'),
+          subtitle: _s('纯文本便签', 'Plain text note'),
           onTap: () {
             Navigator.of(context).pop();
             _createNode(TreeNode.typeFile);
@@ -622,16 +651,16 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   // ---------- 数据操作 ----------
 
   Future<void> _createTree() async {
-    final name = await _askName('新建认知树');
+    final name = await _askName(_s('新建认知树', 'New cognition tree'));
     if (name == null) {
       return;
     }
     if (name.trim().isEmpty) {
-      _snack('名称不能为空');
+      _snack(_s('名称不能为空', 'The name cannot be empty'));
       return;
     }
     if (_repo.nameExists(name)) {
-      _snack('已有同名的树，换一个名字');
+      _snack(_s('已有同名的树，换一个名字', 'A tree with this name already exists'));
       return;
     }
     final tree = await _repo.addTree(name);
@@ -643,26 +672,26 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
       _query = '';
       _search.clear();
     });
-    _snack('已创建并切换到「${tree.name}」');
+    _snack(_en ? 'Created and switched to "${tree.name}"' : '已创建并切换到「${tree.name}」');
   }
 
   Future<void> _renameTree() async {
-    final name = await _askName('重命名认知树', initial: _tree.name);
+    final name = await _askName(_s('重命名认知树', 'Rename cognition tree'), initial: _tree.name);
     if (name == null) {
       return;
     }
     if (name.trim().isEmpty) {
-      _snack('名称不能为空');
+      _snack(_s('名称不能为空', 'The name cannot be empty'));
       return;
     }
     if (_repo.nameExists(name, ignoreId: _treeId)) {
-      _snack('已有同名的树，换一个名字');
+      _snack(_s('已有同名的树，换一个名字', 'A tree with this name already exists'));
       return;
     }
     await _repo.renameTree(_treeId, name);
     if (mounted) {
       setState(() {});
-      _snack('已重命名为「${name.trim()}」');
+      _snack(_en ? 'Renamed to "${name.trim()}"' : '已重命名为「${name.trim()}」');
     }
   }
 
@@ -674,21 +703,23 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
         titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
         contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
         actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        title: Text('删除认知树', style: dialogTitleStyle(palette)),
+        title: Text(_s('删除认知树', 'Delete cognition tree'), style: dialogTitleStyle(palette)),
         content: Text(
-          '「${_tree.name}」及其下面的所有文件夹与便签都会被删除，无法恢复。',
+          _en
+              ? 'All folders and notes under "${_nameOf(_tree)}" will be deleted. This cannot be undone.'
+              : '「${_tree.name}」及其下面的所有文件夹与便签都会被删除，无法恢复。',
           style: dialogBodyStyle(palette),
         ),
         actions: [
           TextButton(
             style: dialogActionStyle(palette, color: palette.textSecondary),
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           TextButton(
             style: dialogActionStyle(palette, color: palette.danger),
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
@@ -705,20 +736,22 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
       _query = '';
       _search.clear();
     });
-    _snack('已删除');
+    _snack(_s('已删除', 'Deleted'));
   }
 
   Future<void> _createNode(String type) async {
-    final name = await _askName(type == TreeNode.typeFolder ? '新建文件夹' : '新建文件');
+    final name = await _askName(
+      type == TreeNode.typeFolder ? _s('新建文件夹', 'New folder') : _s('新建文件', 'New note'),
+    );
     if (name == null) {
       return;
     }
     if (name.trim().isEmpty) {
-      _snack('名称不能为空');
+      _snack(_s('名称不能为空', 'The name cannot be empty'));
       return;
     }
     if (_repo.nodeNameExists(_treeId, null, name)) {
-      _snack('这一层已有同名节点，换一个名字');
+      _snack(_s('这一层已有同名节点，换一个名字', 'A node with this name already exists here'));
       return;
     }
     final TreeNode node = await _repo.addNode(_treeId, null, type, name);
@@ -727,7 +760,7 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
     }
     setState(() {});
     if (node.isFolder) {
-      _snack('文件夹已创建');
+      _snack(_s('文件夹已创建', 'Folder created'));
       return;
     }
     // 新建的便签是空白的，停在这一页等于让用户再点一次才写得了字。

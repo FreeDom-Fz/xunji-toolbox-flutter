@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 命名输入框：打开即全选，确定回传文本。
 ///
@@ -13,11 +18,15 @@ Future<String?> askNameDialog(
   BuildContext context, {
   required String title,
   String initial = '',
-  String hint = '给一个名字',
+  String? hint,
 }) {
   return showDialog<String>(
     context: context,
-    builder: (_) => _NameInputDialog(title: title, initial: initial, hint: hint),
+    builder: (_) => _NameInputDialog(
+      title: title,
+      initial: initial,
+      hint: hint ?? _s('给一个名字', 'Enter a name'),
+    ),
   );
 }
 
@@ -69,12 +78,12 @@ class _NameInputDialogState extends State<_NameInputDialog> {
         TextButton(
           style: dialogActionStyle(palette, color: palette.textSecondary),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(_s('取消', 'Cancel')),
         ),
         TextButton(
           style: dialogActionStyle(palette),
           onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: const Text('确定'),
+          child: Text(_s('确定', 'OK')),
         ),
       ],
     );

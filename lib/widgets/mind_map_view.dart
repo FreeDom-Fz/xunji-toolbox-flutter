@@ -3,7 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../data/tree_models.dart';
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 思维导图视图：同一棵树换一种渲染方式（不改底层数据）
 /// - 文件夹 = 可折叠父节点，点一下展开 / 收起
@@ -54,12 +59,12 @@ class _MindMapViewState extends State<MindMapView> {
               Icon(Icons.account_tree_outlined, size: 52, color: palette.textTertiary.withValues(alpha: 0.6)),
               const SizedBox(height: 14),
               Text(
-                '还没有任何节点',
+                _s('还没有任何节点', 'No nodes yet'),
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
               ),
               const SizedBox(height: 6),
               Text(
-                '切回目录模式，点右下角「新建」先建一个文件夹或便签',
+                _s('切回目录模式，点右下角「新建」先建一个文件夹或便签', 'Switch back to list view and tap "New" at the bottom right to add a folder or a note'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.6),
               ),
@@ -70,9 +75,8 @@ class _MindMapViewState extends State<MindMapView> {
     }
 
     final root = _buildRoot();
-    _place(root, _pad);
-    final int maxDepth = _maxDepth(root);
-    final Size canvas = Size(_pad * 2 + (maxDepth + 1) * _nodeW + maxDepth * _hGap, _pad * 2 + root.subtreeH);
+    _place(root, _pad, _pad);
+    final Size canvas = Size(_maxRight(root) + _pad, _pad * 2 + root.subtreeH);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -135,6 +139,8 @@ class _MindMapViewState extends State<MindMapView> {
 
   _LayoutNode _buildRoot() {
     final root = _LayoutNode(node: null, depth: 0, title: widget.rootTitle, isFolder: true, isRoot: true);
+    // 根节点文字是树名，比节点标题长，给它更宽的一格，免得被截成「Cognitio…」
+    root.width = 176;
     final collapsed = _folded.contains('__root');
     final children = collapsed ? <TreeNode>[] : _foldersFirst(widget.nodes);
     root.childCount = widget.nodes.length;
@@ -146,7 +152,7 @@ class _MindMapViewState extends State<MindMapView> {
   }
 
   _LayoutNode _buildNode(TreeNode node, int depth) {
-    final laid = _LayoutNode(node: node, depth: depth, title: node.title, isFolder: node.isFolder, isRoot: false);
+    final laid = _LayoutNode(node: node, depth: depth, title: node.displayTitle, isFolder: node.isFolder, isRoot: false);
     laid.childCount = node.children.length;
     final collapsed = _folded.contains(node.id);
     if (!collapsed) {
@@ -170,22 +176,23 @@ class _MindMapViewState extends State<MindMapView> {
     n.subtreeH = total + _vGap * (n.children.length - 1);
   }
 
-  void _place(_LayoutNode n, double top) {
-    n.x = _pad + n.depth * (_nodeW + _hGap);
+  void _place(_LayoutNode n, double top, double left) {
+    n.x = left;
     n.y = top + n.subtreeH / 2 - _nodeH / 2;
     var childTop = top;
     for (final child in n.children) {
-      _place(child, childTop);
+      _place(child, childTop, n.x + n.width + _hGap);
       childTop += child.subtreeH + _vGap;
     }
   }
 
-  int _maxDepth(_LayoutNode n) {
-    var deepest = n.depth;
+  /// 整棵树最右缘（节点宽度可不同，根节点那一格更宽）
+  double _maxRight(_LayoutNode n) {
+    var right = n.x + n.width;
     for (final child in n.children) {
-      deepest = math.max(deepest, _maxDepth(child));
+      right = math.max(right, _maxRight(child));
     }
-    return deepest;
+    return right;
   }
 
   List<_LayoutNode> _flatten(_LayoutNode n) {
@@ -199,7 +206,7 @@ class _MindMapViewState extends State<MindMapView> {
   List<_Edge> _collectEdges(_LayoutNode n) {
     final edges = <_Edge>[];
     for (final child in n.children) {
-      final Offset from = Offset(n.x + _nodeW, n.y + _nodeH / 2);
+      final Offset from = Offset(n.x + n.width, n.y + _nodeH / 2);
       final Offset to = Offset(child.x, child.y + _nodeH / 2);
       edges.add(_Edge(from, to));
       edges.addAll(_collectEdges(child));
@@ -213,13 +220,14 @@ class _MindMapViewState extends State<MindMapView> {
     final bool root = laid.isRoot;
     final bool folder = laid.isFolder;
     final Color bg = root ? palette.brandBlue : palette.surface;
-    final Color fg = root ? Colors.white : palette.textPrimary;
-    final Color sub = root ? Colors.white.withValues(alpha: 0.8) : palette.textTertiary;
+    final Color ink = AppPalette.inkOn(bg);
+    final Color fg = root ? ink : palette.textPrimary;
+    final Color sub = root ? ink.withValues(alpha: 0.8) : palette.textTertiary;
 
     return Positioned(
       left: laid.x,
       top: laid.y,
-      width: _nodeW,
+      width: laid.width,
       height: _nodeH,
       child: Material(
         color: bg,
@@ -238,7 +246,7 @@ class _MindMapViewState extends State<MindMapView> {
                 Icon(
                   root ? Icons.account_tree_rounded : (folder ? Icons.folder_rounded : Icons.sticky_note_2_outlined),
                   size: 17,
-                  color: root ? Colors.white : palette.brandBlueDark,
+                  color: root ? ink : palette.brandBlueDark,
                 ),
                 const SizedBox(width: 7),
                 Expanded(
@@ -321,6 +329,7 @@ class _LayoutNode {
   int childCount = 0;
   double x = 0;
   double y = 0;
+  double width = _nodeW;
   double subtreeH = _nodeH;
 }
 

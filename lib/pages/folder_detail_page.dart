@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/mind_map_view.dart';
@@ -42,6 +43,10 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
 
   TreeNode? get _folder => TreeNode.find(_repo.roots(widget.treeId), widget.folderId);
 
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  String _s(String zh, String en) => _en ? en : zh;
+
   @override
   void initState() {
     super.initState();
@@ -79,10 +84,11 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
         body: SafeArea(
           child: Column(
             children: [
-              _buildTopBar(palette, '文件夹'),
+              _buildTopBar(palette, _s('文件夹', 'Folder')),
               Expanded(
                 child: Center(
-                  child: Text('这个文件夹已经不在了', style: TextStyle(color: palette.textSecondary)),
+                  child: Text(_s('这个文件夹已经不在了', 'This folder no longer exists'),
+                      style: TextStyle(color: palette.textSecondary)),
                 ),
               ),
             ],
@@ -112,9 +118,9 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _showCreateSheet,
         backgroundColor: palette.brandBlue,
-        foregroundColor: Colors.white,
+        foregroundColor: AppPalette.inkOn(palette.brandBlue),
         icon: const Icon(Icons.add),
-        label: const Text('新建'),
+        label: Text(_s('新建', 'New')),
       ),
     );
   }
@@ -141,7 +147,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回上一级',
+            tooltip: _s('返回上一级', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -157,14 +163,14 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
           ),
           IconButton(
             onPressed: _toggleView,
-            tooltip: _mindmap ? '目录模式' : '脑图模式',
+            tooltip: _mindmap ? _s('目录模式', 'List view') : _s('脑图模式', 'Mind map'),
             icon: Icon(_mindmap ? Icons.view_list_rounded : Icons.hub_outlined, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
           ),
           IconButton(
             onPressed: _backToTreeHome,
-            tooltip: '回到主页',
+            tooltip: _s('回到主页', 'Home'),
             icon: Icon(Icons.home_outlined, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -188,7 +194,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (subFolders.isNotEmpty) ...[
-            Text('子文件夹', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+            Text(_s('子文件夹', 'Subfolders'), style: TextStyle(fontSize: 13, color: palette.textTertiary)),
             const SizedBox(height: 8),
             SizedBox(
               height: 112,
@@ -202,7 +208,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
             const SizedBox(height: 18),
           ],
           if (files.isNotEmpty) ...[
-            Text('文件', style: TextStyle(fontSize: 13, color: palette.textTertiary)),
+            Text(_s('文件', 'Notes'), style: TextStyle(fontSize: 13, color: palette.textTertiary)),
             const SizedBox(height: 8),
             // 长按起来拖动可换顺序：其余行让出空位再用弹簧滑过去
             ReorderableFileList(
@@ -255,7 +261,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
                 ),
                 const Spacer(),
                 Text(
-                  node.title,
+                  node.displayTitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.3, color: palette.textPrimary),
@@ -298,7 +304,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    node.title,
+                    node.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
@@ -324,12 +330,12 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
             Icon(Icons.folder_open_rounded, size: 52, color: palette.textTertiary.withValues(alpha: 0.6)),
             const SizedBox(height: 14),
             Text(
-              '这一层还是空的',
+              _s('这一层还是空的', 'This level is empty'),
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: palette.textPrimary),
             ),
             const SizedBox(height: 6),
             Text(
-              '点右下角「新建」，给这个文件夹加点内容',
+              _s('点右下角「新建」，给这个文件夹加点内容', 'Tap "New" at the bottom right to add something here'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: palette.textSecondary, height: 1.6),
             ),
@@ -351,8 +357,14 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
           titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
           contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          title: Text('这里还是空的', style: dialogTitleStyle(palette)),
-          content: Text('可以先建一个文件夹整理下一层，或者直接写一份纯文本便签。', style: dialogBodyStyle(palette)),
+          title: Text(_s('这里还是空的', 'This folder is empty'), style: dialogTitleStyle(palette)),
+          content: Text(
+            _s(
+              '可以先建一个文件夹整理下一层，或者直接写一份纯文本便签。',
+              'Start a folder for the next level, or write a plain text note right away.',
+            ),
+            style: dialogBodyStyle(palette),
+          ),
           actions: [
             // 用 Row 强制三个按钮并排（OverflowBar 在窄屏会折成竖排）
             Row(
@@ -363,13 +375,13 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
                     Navigator.of(dialogContext).pop();
                     _createChild(TreeNode.typeFile);
                   },
-                  child: const Text('新建文件'),
+                  child: Text(_s('新建文件', 'New note')),
                 ),
                 const Spacer(),
                 TextButton(
                   style: dialogActionStyle(palette, color: palette.textSecondary),
                   onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('以后再说'),
+                  child: Text(_s('以后再说', 'Later')),
                 ),
                 const Spacer(),
                 TextButton(
@@ -378,7 +390,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
                     Navigator.of(dialogContext).pop();
                     _createChild(TreeNode.typeFolder);
                   },
-                  child: const Text('新建文件夹'),
+                  child: Text(_s('新建文件夹', 'New folder')),
                 ),
               ],
             ),
@@ -391,18 +403,18 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
   Future<void> _showCreateSheet() async {
     await showAppSheet(
       context,
-      title: '新建',
+      title: _s('新建', 'New'),
       children: [
         SheetRow(
-          title: '新建文件夹',
+          title: _s('新建文件夹', 'New folder'),
           onTap: () {
             Navigator.of(context).pop();
             _createChild(TreeNode.typeFolder);
           },
         ),
         SheetRow(
-          title: '新建文件',
-          subtitle: '纯文本便签',
+          title: _s('新建文件', 'New note'),
+          subtitle: _s('纯文本便签', 'Plain text note'),
           onTap: () {
             Navigator.of(context).pop();
             _createChild(TreeNode.typeFile);
@@ -413,16 +425,19 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
   }
 
   Future<void> _createChild(String type) async {
-    final name = await askNameDialog(context, title: type == TreeNode.typeFolder ? '新建文件夹' : '新建文件');
+    final name = await askNameDialog(
+      context,
+      title: type == TreeNode.typeFolder ? _s('新建文件夹', 'New folder') : _s('新建文件', 'New note'),
+    );
     if (!mounted || name == null) {
       return;
     }
     if (name.trim().isEmpty) {
-      _snack('名称不能为空');
+      _snack(_s('名称不能为空', 'The name cannot be empty'));
       return;
     }
     if (_repo.nodeNameExists(widget.treeId, widget.folderId, name)) {
-      _snack('这一层已有同名节点，换一个名字');
+      _snack(_s('这一层已有同名节点，换一个名字', 'A node with this name already exists here'));
       return;
     }
     final TreeNode node = await _repo.addNode(widget.treeId, widget.folderId, type, name);
@@ -431,7 +446,7 @@ class _FolderDetailPageState extends State<FolderDetailPage> {
     }
     setState(() {});
     if (node.isFolder) {
-      _snack('文件夹已创建');
+      _snack(_s('文件夹已创建', 'Folder created'));
       return;
     }
     // 新建的便签是空白的，停在这一页等于让用户再点一次才写得了字。

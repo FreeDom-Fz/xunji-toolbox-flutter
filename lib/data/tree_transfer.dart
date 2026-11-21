@@ -3,8 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../i18n/app_language.dart';
 import 'note_doc.dart';
 import 'tree_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 单棵树的导入 / 导出。
 ///
@@ -56,18 +61,25 @@ class TreeTransferStats {
   }
 
   String describe() {
-    final parts = <String>[if (folders > 0) '$folders 个文件夹', if (files > 0) '$files 个便签'];
+    final parts = <String>[
+      if (folders > 0) _en ? (folders == 1 ? '1 folder' : '$folders folders') : '$folders 个文件夹',
+      if (files > 0) _en ? (files == 1 ? '1 note' : '$files notes') : '$files 个便签',
+    ];
     if (parts.isEmpty) {
-      return '空树';
+      return _s('空树', 'Empty tree');
     }
     return parts.join(' · ');
   }
 
   String describeImages() {
     if (images == 0) {
-      return '没有图片';
+      return _s('没有图片', 'No images');
     }
-    return '$images 张图（${(imageBytes / 1024 / 1024).toStringAsFixed(1)}MB）';
+    final megabytes = (imageBytes / 1024 / 1024).toStringAsFixed(1);
+    if (_en) {
+      return '${images == 1 ? '1 image' : '$images images'} ($megabytes MB)';
+    }
+    return '$images 张图（${megabytes}MB）';
   }
 }
 
@@ -97,17 +109,23 @@ Future<TreeExportResult> buildTreeExport(
   TreeItem tree, {
   bool includeImages = true,
   Future<Uint8List?> Function(String path)? readImage,
+  String? nameOverride,
 }) async {
   final stats = TreeTransferStats();
   final reader = readImage ?? _readFileBytes;
+  final treeName = nameOverride ?? tree.name;
   final nodes = <Map<String, dynamic>>[];
   for (final node in tree.nodes) {
     nodes.add(await _exportNode(node, stats, reader, includeImages));
   }
   if (stats.imageBytes > kMaxExportImageBytes) {
+    final megabytes = (stats.imageBytes / 1024 / 1024).toStringAsFixed(1);
     throw TreeTransferException(
-      '这次图片合计 ${(stats.imageBytes / 1024 / 1024).toStringAsFixed(1)}MB，'
-      '打包成一个文件会很大，建议改成「只导文字」。',
+      _en
+          ? 'These images total $megabytes MB and would make a very large file. '
+              'Choose "Text only" instead.'
+          : '这次图片合计 $megabytes MB，'
+              '打包成一个文件会很大，建议改成「只导文字」。',
     );
   }
   final payload = <String, dynamic>{
@@ -115,22 +133,25 @@ Future<TreeExportResult> buildTreeExport(
     'version': kTreeExportVersion,
     'app': '寻烬工具箱',
     'exportedAt': DateTime.now().toIso8601String(),
-    'tree': <String, dynamic>{'id': tree.id, 'name': tree.name, 'createdAt': tree.createdAt, 'nodes': nodes},
+    'tree': <String, dynamic>{'id': tree.id, 'name': treeName, 'createdAt': tree.createdAt, 'nodes': nodes},
   };
   final json = const JsonEncoder.withIndent('  ').convert(payload);
-  return TreeExportResult(json: json, fileName: exportFileNameFor(tree.name), stats: stats);
+  return TreeExportResult(json: json, fileName: exportFileNameFor(treeName), stats: stats);
 }
 
 /// 导出文件名：寻烬-树名-20261112-1030.json（去掉文件系统不认的字符）
 String exportFileNameFor(String treeName) {
-  final clean = treeName.replaceAll(RegExp(r'[\\/:*?"<>|\s]'), '').replaceAll('\u0000', '');
-  final safe = clean.isEmpty ? '认知树' : clean;
+  final clean = treeName
+      .replaceAll(RegExp(r'[\\/:*?"<>|]'), '')
+      .replaceAll(RegExp(r'\s+'), '-')
+      .replaceAll('\u0000', '');
+  final safe = clean.isEmpty ? (_en ? 'tree' : '认知树') : clean;
   final now = DateTime.now();
   String two(int v) => v.toString().padLeft(2, '0');
   final stamp =
       '${now.year}${two(now.month)}${two(now.day)}-'
       '${two(now.hour)}${two(now.minute)}';
-  return '寻烬-$safe-$stamp.json';
+  return '${_en ? 'Xunji' : '寻烬'}-$safe-$stamp.json';
 }
 
 Future<Map<String, dynamic>> _exportNode(
@@ -219,7 +240,12 @@ Future<TreeImportResult> parseTreeImport(
   try {
     decoded = jsonDecode(raw);
   } catch (_) {
-    throw TreeTransferException('这个文件读不出结构，可能不是树文件，也可能被改坏了。');
+    throw TreeTransferException(
+      _s(
+        '这个文件读不出结构，可能不是树文件，也可能被改坏了。',
+        'This file has no readable structure. It may not be a tree file, or it may be damaged.',
+      ),
+    );
   }
 
   Map<String, dynamic>? treeMap;
@@ -231,11 +257,20 @@ Future<TreeImportResult> parseTreeImport(
     final schema = decoded['schema'];
     if (schema != null) {
       if (schema != kTreeExportSchema) {
-        throw TreeTransferException('这不是「寻烬工具箱」导出的树文件。');
+        throw TreeTransferException(
+          _s(
+            '这不是「寻烬工具箱」导出的树文件。',
+            'This file was not exported by Xunji Toolbox.',
+          ),
+        );
       }
       final version = (decoded['version'] as num?)?.toInt() ?? 0;
       if (version > kTreeExportVersion) {
-        throw TreeTransferException('这个文件的版本比当前版本新（v$version），先升级再用。');
+        throw TreeTransferException(
+          _en
+              ? 'This file is newer than this version (v$version). Update the app before importing it.'
+              : '这个文件的版本比当前版本新（v$version），先升级再用。',
+        );
       }
     }
     final tree = decoded['tree'];
@@ -262,7 +297,9 @@ Future<TreeImportResult> parseTreeImport(
   }
 
   if (rawNodes == null) {
-    throw TreeTransferException('这个文件里没有找到节点树。');
+    throw TreeTransferException(
+      _s('这个文件里没有找到节点树。', 'No node tree was found in this file.'),
+    );
   }
 
   final stats = TreeTransferStats();
@@ -272,7 +309,11 @@ Future<TreeImportResult> parseTreeImport(
 
   Future<List<TreeNode>> buildChildren(List<dynamic> list, int depth) async {
     if (depth > kMaxImportDepth) {
-      throw TreeTransferException('层级太深（超过 $kMaxImportDepth 层），这个文件不太正常。');
+      throw TreeTransferException(
+        _en
+            ? 'Nesting is deeper than $kMaxImportDepth levels. This file does not look right.'
+            : '层级太深（超过 $kMaxImportDepth 层），这个文件不太正常。',
+      );
     }
     final out = <TreeNode>[];
     for (final item in list) {
@@ -280,7 +321,11 @@ Future<TreeImportResult> parseTreeImport(
         continue;
       }
       if (stats.totalNodes >= kMaxImportNodes) {
-        throw TreeTransferException('节点太多（超过 $kMaxImportNodes 个），这个文件不太正常。');
+        throw TreeTransferException(
+          _en
+              ? 'This file holds more than $kMaxImportNodes nodes. It does not look right.'
+              : '节点太多（超过 $kMaxImportNodes 个），这个文件不太正常。',
+        );
       }
       counter++;
       final type = _nodeTypeOf(item);
@@ -307,7 +352,7 @@ Future<TreeImportResult> parseTreeImport(
 
   final tree = TreeItem(
     id: 'tree_import_${seq}_${counter + 1}',
-    name: name.isEmpty ? '导入的树' : name,
+    name: name.isEmpty ? _s('导入的树', 'Imported tree') : name,
     builtin: false,
     createdAt: createdAt > 0 ? createdAt : now,
     nodes: nodes,

@@ -4,11 +4,16 @@ import 'package:flutter/services.dart';
 import '../data/note_doc.dart';
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
+import '../i18n/app_language.dart';
 import '../services/share_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import 'name_dialog.dart';
 import 'simple_sheet.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 长按才弹操作的卡片：长按到时间先给震动，等手指抬起后再弹弹层。
 /// 直接在 onLongPress 里弹会出问题——弹层在手指还按着时就出现，抬手那一下正好落在
@@ -47,17 +52,29 @@ Future<void> showNodeActions(
 }) async {
   final String? picked = await showAppSheet<String>(
     context,
-    title: node.title,
+    title: node.displayTitle,
     children: [
-      SheetRow(title: '重命名', subtitle: node.isFolder ? '文件夹' : '便签', onTap: () => Navigator.of(context).pop('rename')),
       SheetRow(
-        title: '删除',
-        subtitle: node.isFolder && node.count() > 1 ? '连同里面 ${node.count() - 1} 个节点一起删除，无法恢复' : '删除后无法恢复',
+        title: _s('重命名', 'Rename'),
+        subtitle: node.isFolder ? _s('文件夹', 'Folder') : _s('便签', 'Note'),
+        onTap: () => Navigator.of(context).pop('rename'),
+      ),
+      SheetRow(
+        title: _s('删除', 'Delete'),
+        subtitle: node.isFolder && node.count() > 1
+            ? (_en
+                ? 'Deletes all ${node.count() - 1} nodes inside; this cannot be undone'
+                : '连同里面 ${node.count() - 1} 个节点一起删除，无法恢复')
+            : _s('删除后无法恢复', 'This cannot be undone'),
         danger: true,
         onTap: () => Navigator.of(context).pop('delete'),
       ),
       if (!node.isFolder)
-        SheetRow(title: '分享文件', subtitle: '把标题和正文发给其它应用，不改变原文件', onTap: () => Navigator.of(context).pop('share')),
+        SheetRow(
+          title: _s('分享文件', 'Share note'),
+          subtitle: _s('把标题和正文发给其它应用，不改变原文件', 'Sends the title and text to another app; the note itself is not changed'),
+          onTap: () => Navigator.of(context).pop('share'),
+        ),
     ],
   );
   if (!context.mounted || picked == null) {
@@ -83,7 +100,7 @@ Future<void> _shareNode(BuildContext context, TreeNode node) async {
     return;
   }
   if (!ok) {
-    _snack(context, '当前设备没有可用的分享面板');
+    _snack(context, _s('当前设备没有可用的分享面板', 'No share sheet is available on this device'));
   }
 }
 
@@ -94,17 +111,17 @@ Future<void> _renameNode(
   required VoidCallback onChanged,
 }) async {
   final repo = TreeRepository.instance;
-  final String? name = await askNameDialog(context, title: '重命名', initial: node.title);
+  final String? name = await askNameDialog(context, title: _s('重命名', 'Rename'), initial: node.title);
   if (!context.mounted || name == null) {
     return;
   }
   if (name.trim().isEmpty) {
-    _snack(context, '名称不能为空');
+    _snack(context, _s('名称不能为空', 'The name cannot be empty'));
     return;
   }
   final String? parentId = TreeNode.parentOf(repo.roots(treeId), node.id)?.id;
   if (repo.nodeNameExists(treeId, parentId, name, ignoreNodeId: node.id)) {
-    _snack(context, '这一层已有同名节点，换一个名字');
+    _snack(context, _s('这一层已有同名节点，换一个名字', 'A node with this name already exists here'));
     return;
   }
   await repo.renameNode(treeId, node.id, name);
@@ -112,7 +129,7 @@ Future<void> _renameNode(
     return;
   }
   onChanged();
-  _snack(context, '已重命名为「${name.trim()}」');
+  _snack(context, _en ? 'Renamed to "${name.trim()}"' : '已重命名为「${name.trim()}」');
 }
 
 Future<void> _deleteNode(
@@ -130,23 +147,30 @@ Future<void> _deleteNode(
           titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 8),
           contentPadding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-          title: Text(node.isFolder ? '删除文件夹' : '删除便签', style: dialogTitleStyle(palette)),
+          title: Text(
+            node.isFolder ? _s('删除文件夹', 'Delete folder') : _s('删除便签', 'Delete note'),
+            style: dialogTitleStyle(palette),
+          ),
           content: Text(
             node.isFolder && node.count() > 1
-                ? '「${node.title}」及里面 ${node.count() - 1} 个节点都会被删除，无法恢复。'
-                : '「${node.title}」会被删除，无法恢复。',
+                ? (_en
+                    ? '"${node.title}" and all ${node.count() - 1} nodes inside it will be deleted. This cannot be undone.'
+                    : '「${node.title}」及里面 ${node.count() - 1} 个节点都会被删除，无法恢复。')
+                : (_en
+                    ? '"${node.title}" will be deleted. This cannot be undone.'
+                    : '「${node.title}」会被删除，无法恢复。'),
             style: dialogBodyStyle(palette),
           ),
           actions: [
             TextButton(
               style: dialogActionStyle(palette, color: palette.textSecondary),
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消'),
+              child: Text(_s('取消', 'Cancel')),
             ),
             TextButton(
               style: dialogActionStyle(palette, color: palette.danger),
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('删除'),
+              child: Text(_s('删除', 'Delete')),
             ),
           ],
         ),
@@ -160,7 +184,7 @@ Future<void> _deleteNode(
     return;
   }
   onChanged();
-  _snack(context, '已删除');
+  _snack(context, _s('已删除', 'Deleted'));
 }
 
 void _snack(BuildContext context, String message) {

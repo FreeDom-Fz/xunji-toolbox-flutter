@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/app_language.dart';
 import 'tree_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 树与节点的持久化：SharedPreferences 存一份嵌套 JSON，与原生版结构一致
 class TreeRepository {
@@ -47,7 +52,7 @@ class TreeRepository {
       _trees.add(
         TreeItem(
           id: _newId('tree'),
-          name: '认知树',
+          name: _s('认知树', 'Cognition tree'),
           builtin: true,
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ),
@@ -114,13 +119,15 @@ class TreeRepository {
 
   /// 导入时重名就往后加序号：「树名（导入）」「树名（导入 2）」…
   String uniqueTreeName(String wanted) {
-    final base = wanted.trim().isEmpty ? '导入的树' : wanted.trim();
+    final base = wanted.trim().isEmpty ? _s('导入的树', 'Imported tree') : wanted.trim();
     if (!nameExists(base)) {
       return base;
     }
     var index = 1;
     while (true) {
-      final candidate = index == 1 ? '$base（导入）' : '$base（导入 $index）';
+      final candidate = index == 1
+          ? (_en ? '$base (imported)' : '$base（导入）')
+          : (_en ? '$base (imported $index)' : '$base（导入 $index）');
       if (!nameExists(candidate)) {
         return candidate;
       }
@@ -150,7 +157,7 @@ class TreeRepository {
       _trees.add(
         TreeItem(
           id: _newId('tree'),
-          name: '认知树',
+          name: _s('认知树', 'Cognition tree'),
           builtin: true,
           createdAt: DateTime.now().millisecondsSinceEpoch,
         ),

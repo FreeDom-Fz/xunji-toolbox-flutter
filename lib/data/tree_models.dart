@@ -1,3 +1,7 @@
+import '../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
 /// 认知树的数据模型：一棵树 → 若干节点（文件夹可再嵌套文件夹 / 便签）
 class TreeNode {
   TreeNode({
@@ -25,6 +29,9 @@ class TreeNode {
   final List<TreeNode> children;
 
   bool get isFolder => type == typeFolder;
+
+  /// 老数据里空白标题存的是「未命名」，英文态在显示处换掉
+  String get displayTitle => _en && title == '未命名' ? 'Untitled' : title;
 
   /// 含自身在内的节点总数
   int count() {
@@ -91,8 +98,6 @@ class TreeNode {
     return null;
   }
 
-  static const String _untitled = '未命名';
-
   static String formatTime(int millis) {
     final t = DateTime.fromMillisecondsSinceEpoch(millis);
     String two(int v) => v.toString().padLeft(2, '0');
@@ -125,7 +130,7 @@ class TreeNode {
     );
   }
 
-  static String get untitled => _untitled;
+  static String get untitled => _en ? 'Untitled' : '未命名';
 }
 
 /// 一棵树（内置树或自定义树）
