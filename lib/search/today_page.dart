@@ -311,7 +311,9 @@ class _TodayPageState extends State<TodayPage> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 16,
-                widget.showHeader ? 8 : 0,
+                // 切换条就是顶栏的最后一行：它下沿到内容区只留 2，
+                // 于是「切换条底边距顶栏底边 2」正好落在内容起点上。
+                widget.showHeader ? 2 : 0,
                 16,
                 widget.bottomPadding,
               ),
