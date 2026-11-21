@@ -55,9 +55,14 @@ class AppTabBar extends StatefulWidget {
   static const double itemInset = 4;
 
   /// 选中胶囊的白色抬高浓度：清透档下背景会明显透上来，选中项必须最实，
-  /// 否则文字要跟透过来的内容抢注意力；深色只能提一层，给高了会像贴纸
+  /// 否则文字要跟透过来的内容抢注意力。
+  ///
+  /// 深色只给 0.10（曾 0.14）：栏体压暗以后，0.14 的胶囊在一层近黑玻璃上
+  /// 是一块亮度齐平的浅灰垫子，端上看着像贴了块塑料片。降到 0.10 之后再
+  /// 叠一道自上而下衰减的高光（见 build 里的 sheen），胶囊上亮下暗，
+  /// 才像光从玻璃里透出来，而不是颜色涂上去的
   static const double selectedWhiteAlphaLight = 0.85;
-  static const double selectedWhiteAlphaDark = 0.14;
+  static const double selectedWhiteAlphaDark = 0.10;
 
   /// 玻璃体染色浓度：深色模式靠它补「体亮度」（纯黑背景下乘法提亮无效，
   /// 必须做加法项），浅色模式只当降级分支的半透明底
@@ -268,14 +273,37 @@ class _AppTabBarState extends State<AppTabBar>
                       // 同样接近白的栏体里立起来，只能靠边缘定义而不是继续加白。
                       // 这道 0.8px 的极淡暗边是 iOS 26 选中胶囊的做法：不改变
                       // 胶囊亮度，只给它一条轮廓线，滚到纯白内容上也不会消失。
-                      // 深色下胶囊是 0.14 白、与栏体本来就有暗度差，加边反而发脏
-                      border: dark
-                          ? null
-                          : Border.all(
-                              color: const Color(0x14000000),
-                              width: 0.8,
-                            ),
+                      // 深色只留 5% 的极淡白边：玻璃里一块受光的区域没有硬边，
+                      // 轮廓是靠自身渐亮区分出来的，描一圈亮线就成贴纸边了
+                      border: Border.all(
+                        color: dark
+                            ? const Color(0x0DFFFFFF)
+                            : const Color(0x14000000),
+                        width: 0.8,
+                      ),
                     ),
+                    // 深色胶囊的受光：一团从左上方打进来的柔光，往下、往右收掉。
+                    // 用径向而不是线性渐变，是因为光在胶囊里是聚成一块的：线性
+                    // 渐变会把它铺成上下两条同宽的色带，仍然像贴片
+                    child: dark
+                        ? const DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(28),
+                              ),
+                              gradient: RadialGradient(
+                                center: Alignment(-0.45, -0.95),
+                                radius: 1.05,
+                                stops: <double>[0, 0.55, 1],
+                                colors: <Color>[
+                                  Color(0x1EFFFFFF),
+                                  Color(0x0CFFFFFF),
+                                  Color(0x00FFFFFF),
+                                ],
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                 ),
               ),

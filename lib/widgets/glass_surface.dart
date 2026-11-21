@@ -84,6 +84,11 @@ class GlassSurface extends StatefulWidget {
   /// σ2 时笔画还完整，透上来会跟标签抢注意力；σ8 以上就只剩均值，没有内容感
   static const double blurSigma = 3;
 
+  /// 深色下的磨砂：σ8。深色底上白字与近黑底的对比是 12:1 量级，压暗之后
+  /// 笔画仍然认得出，「关于我们」这类标题会从标签底下透出来跟「主页」打架。
+  /// 深色因此多糊一档，只留行块的位置感，不留字形
+  static const double darkBlurSigma = 8;
+
   /// 光学参数按 `min(设备像素比, 2)` 换算：3 倍屏不封顶会明显加重 GPU 负担
   static const double pixelRatioCap = 2;
 
@@ -223,13 +228,13 @@ class _GlassSurfaceState extends State<GlassSurface> {
     }
     // 两层：内层用原生高斯把背景糊掉（质量好、不会出现稀疏取样的重影），
     // 外层着色器在「已糊过」的画面上做折射、色散和边缘处理。
+    final double sigma = widget.dark
+        ? GlassSurface.darkBlurSigma
+        : GlassSurface.blurSigma;
     return BackdropFilter(
       filter: filter,
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(
-          sigmaX: GlassSurface.blurSigma,
-          sigmaY: GlassSurface.blurSigma,
-        ),
+        filter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
         child: widget.child,
       ),
     );
