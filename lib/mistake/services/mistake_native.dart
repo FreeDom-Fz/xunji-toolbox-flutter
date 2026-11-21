@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
+
 /// 错题本原生桥：图片裁剪压缩、剪贴板取图、zip 备份、复习提醒
 ///
 /// 图片目录由原生给一次（`filesDir/mistake_images`），之后 Dart 侧只拿文件名拼路径。
@@ -59,7 +61,9 @@ class MistakeNative {
       });
       return (name == null || name.isEmpty) ? null : name;
     } on PlatformException catch (error) {
-      throw StateError(error.message ?? '图片处理失败');
+      throw StateError(
+        error.message ?? (LanguageStore.instance.isEnglish ? 'Image processing failed' : '图片处理失败'),
+      );
     } catch (_) {
       return null;
     }

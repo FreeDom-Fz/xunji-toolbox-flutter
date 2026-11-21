@@ -3,6 +3,11 @@ import 'dart:math';
 
 import 'package:encrypt/encrypt.dart' as enc;
 
+import '../../i18n/app_language.dart';
+
+FormatException _fmt(String zh, String en) =>
+    FormatException(LanguageStore.instance.isEnglish ? en : zh);
+
 /// 便签数据的 AES 加密：整份 JSON 加密后再落盘
 ///
 /// - 密钥是首启随机生成的 32 字节（AES-256），与密文一起放在本机
@@ -45,11 +50,11 @@ class MemoCrypto {
   /// 密文包 → 明文 JSON；密钥不对或数据被改坏时抛 FormatException
   static String decrypt(String payload, String keyBase64) {
     final Object? decoded = jsonDecode(payload);
-    if (decoded is! Map) throw const FormatException('加密数据格式不对');
+    if (decoded is! Map) throw _fmt('加密数据格式不对', 'The encrypted data is malformed');
     final String ivText = (decoded['iv'] as String?) ?? '';
     final String dataText = (decoded['data'] as String?) ?? '';
     if (ivText.isEmpty || dataText.isEmpty) {
-      throw const FormatException('加密数据不完整');
+      throw _fmt('加密数据不完整', 'The encrypted data is incomplete');
     }
     final enc.Key key = enc.Key.fromBase64(keyBase64);
     final enc.Encrypter encrypter = enc.Encrypter(
@@ -58,7 +63,7 @@ class MemoCrypto {
     try {
       return encrypter.decrypt64(dataText, iv: enc.IV.fromBase64(ivText));
     } catch (error) {
-      throw FormatException('解密失败：$error');
+      throw _fmt('解密失败：$error', 'Cannot decrypt the data: $error');
     }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../theme/app_theme.dart';
 
 /// 新模块（工时 / 专注 / 健身）共用的轻量 UI 组件
@@ -30,7 +31,7 @@ class ModuleTopBar extends StatelessWidget {
           IconButton(
             key: const ValueKey<String>('module_back'),
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: LanguageStore.instance.isEnglish ? 'Back' : '返回',
             icon: Icon(
               Icons.arrow_back_rounded,
               size: 22,

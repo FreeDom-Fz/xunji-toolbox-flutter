@@ -178,7 +178,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
           const SizedBox(height: 4),
           Text(
             LanguageStore.instance.isEnglish
-                ? 'Entries go into the current book "$bookName". Re-importing the same statement skips rows by transaction number, so nothing is counted twice.'
+                ? 'Entries go into the current book "${tr(context, bookName)}". Re-importing the same statement skips rows by transaction number, so nothing is counted twice.'
                 : '流水会记到当前账本「$bookName」；重复导入同一份账单时按交易单号跳过，不会重复记账。',
             style: TextStyle(fontSize: 11.5, height: 1.6, color: palette.textTertiary),
           ),
@@ -238,7 +238,7 @@ class _LedgerImportPageState extends State<LedgerImportPage> {
           Text(
             LanguageStore.instance.isEnglish
                 ? '${r.inserted} entries written, ${r.skipped} duplicates skipped'
-                    '${r.createdAccounts.isEmpty ? '' : '. New accounts: ${r.createdAccounts.join(', ')}'}'
+                    '${r.createdAccounts.isEmpty ? '' : '. New accounts: ${r.createdAccounts.map((String name) => tr(context, name)).join(', ')}'}'
                 : '写入 ${r.inserted} 笔，跳过重复 ${r.skipped} 笔'
                     '${r.createdAccounts.isEmpty ? '' : '；新建账户：${r.createdAccounts.join('、')}'}',
             style: TextStyle(fontSize: 12.5, height: 1.6, color: palette.textSecondary),

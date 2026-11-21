@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../i18n/app_language.dart';
+
 /// 树文件的进出口：写文件交给系统分享面板、拉系统文件选择器读回文本。
 /// 依旧走 MainActivity 里的一条 MethodChannel，不引第三方包。
 class TransferService {
@@ -208,7 +210,7 @@ class TransferService {
         <String, Object>{'bytes': bytes, 'ext': ext},
       );
       if (path == null || path.isEmpty) {
-        throw StateError('图片没存下来');
+        throw StateError(LanguageStore.instance.isEnglish ? 'The image was not saved' : '图片没存下来');
       }
       return path;
     } catch (error) {
