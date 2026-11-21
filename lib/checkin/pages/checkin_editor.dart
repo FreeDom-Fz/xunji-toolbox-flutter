@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../models/checkin_models.dart';
 import 'checkin_icons.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 新建 / 编辑打卡项的底部弹层
 Future<CheckInDraft?> showCheckInEditor(BuildContext context, {CheckInHabit? habit}) {
@@ -69,7 +73,9 @@ class _CheckInEditorSheetState extends State<_CheckInEditorSheet> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  widget.habit == null ? '新建打卡' : '编辑打卡',
+                  widget.habit == null
+                      ? _s('新建打卡', 'New check-in')
+                      : _s('编辑打卡', 'Edit check-in'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
               ),
@@ -90,7 +96,7 @@ class _CheckInEditorSheetState extends State<_CheckInEditorSheet> {
                       onSubmitted: (_) => _save(),
                       style: TextStyle(fontSize: 15, color: palette.textPrimary),
                       decoration: InputDecoration(
-                        hintText: '打卡项名称',
+                        hintText: _s('打卡项名称', 'Check-in name'),
                         counterText: '',
                         filled: true,
                         fillColor: palette.searchBarBg,
@@ -113,7 +119,7 @@ class _CheckInEditorSheetState extends State<_CheckInEditorSheet> {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 9),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('选个图标', style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                child: Text(_s('选个图标', 'Pick an icon'), style: TextStyle(fontSize: 12, color: palette.textTertiary)),
               ),
             ),
             Padding(
@@ -135,7 +141,7 @@ class _CheckInEditorSheetState extends State<_CheckInEditorSheet> {
                 child: FilledButton(
                   key: const ValueKey<String>('checkin_save'),
                   onPressed: _save,
-                  child: const Text('保存'),
+                  child: Text(_s('保存', 'Save')),
                 ),
               ),
             ),

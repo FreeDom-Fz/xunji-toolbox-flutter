@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
@@ -11,6 +12,10 @@ import '../models/checkin_models.dart';
 import 'checkin_editor.dart';
 import 'checkin_icons.dart';
 import 'checkin_widgets.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
+String _days(int n) => _en ? '$n ${n == 1 ? 'day' : 'days'}' : '$n 天';
 
 class CheckInPage extends StatefulWidget {
   const CheckInPage({super.key});
@@ -50,10 +55,10 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     if (habit == null) {
-      _toast('最多 ${CheckInEngine.maxHabits} 个打卡项');
+      _toast(_en ? 'Up to ${CheckInEngine.maxHabits} check-in items' : '最多 ${CheckInEngine.maxHabits} 个打卡项');
       return;
     }
-    _toast('已新建「${habit.name}」');
+    _toast(_en ? 'Created "${habit.name}"' : '已新建「${habit.name}」');
   }
 
   Future<void> _toggle(CheckInHabit habit, DateTime now) async {
@@ -61,7 +66,7 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
     if (!mounted || checked == null) return;
     if (!checked) {
       HapticFeedback.selectionClick();
-      _toast('已取消打卡');
+      _toast(_s('已取消打卡', 'Check-in undone'));
       return;
     }
 
@@ -72,12 +77,15 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
 
     if (allDone) {
       HapticFeedback.heavyImpact();
-      _toast('今天全部完成');
+      _toast(_s('今天全部完成', 'Everything done today'));
       return;
     }
     HapticFeedback.mediumImpact();
     if (after != null) {
-      _toast('连续 ${CheckInEngine.stats(after, now).current} 天');
+      final int streak = CheckInEngine.stats(after, now).current;
+      _toast(_en
+          ? 'Streak: $streak ${streak == 1 ? 'day' : 'days'}'
+          : '连续 $streak 天');
     }
   }
 
@@ -133,12 +141,12 @@ class _CheckInPageState extends State<CheckInPage> with WidgetsBindingObserver {
             return Column(
               children: <Widget>[
                 ModuleTopBar(
-                  title: '打卡',
+                  title: _s('打卡', 'Check-in'),
                   actions: <Widget>[
                     IconButton(
                       key: const ValueKey<String>('checkin_add'),
                       onPressed: _add,
-                      tooltip: '新建打卡项',
+                      tooltip: _s('新建打卡项', 'New check-in item'),
                       icon: Icon(
                         Icons.add_rounded,
                         size: 22,
@@ -310,7 +318,7 @@ class _TodayHero extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '今日',
+                            _s('今日', 'Today'),
                             style: TextStyle(
                               fontSize: 10,
                               color: palette.textTertiary,
@@ -325,7 +333,11 @@ class _TodayHero extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            allDone ? '全部完成' : '还差 ${total - done} 项',
+                            allDone
+                                ? _s('全部完成', 'All done')
+                                : _en
+                                    ? '${total - done} left'
+                                    : '还差 ${total - done} 项',
                             style: TextStyle(
                               fontSize: 24,
                               height: 1.2,
@@ -344,7 +356,11 @@ class _TodayHero extends StatelessWidget {
                               ),
                               const SizedBox(width: 3),
                               Text(
-                                current > 0 ? '连续 $current 天' : '从今天开始',
+                                current > 0
+                                    ? (_en
+                                        ? 'Streak: $current ${current == 1 ? 'day' : 'days'}'
+                                        : '连续 $current 天')
+                                    : _s('从今天开始', 'Start today'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -376,8 +392,8 @@ class _TodayHero extends StatelessWidget {
                     children: <Widget>[
                       _HeroStat(
                         icon: Icons.emoji_events_outlined,
-                        value: '$longest 天',
-                        label: '最长',
+                        value: _days(longest),
+                        label: _s('最长', 'Longest'),
                         tint: checkInGoldText(context),
                         palette: palette,
                       ),
@@ -386,8 +402,8 @@ class _TodayHero extends StatelessWidget {
                       ),
                       _HeroStat(
                         icon: Icons.calendar_month_outlined,
-                        value: '$allTotal 天',
-                        label: '累计',
+                        value: _days(allTotal),
+                        label: _s('累计', 'Total'),
                         tint: palette.brandBlueDark,
                         palette: palette,
                       ),
@@ -396,8 +412,8 @@ class _TodayHero extends StatelessWidget {
                       ),
                       _HeroStat(
                         icon: Icons.date_range_outlined,
-                        value: '$thisMonth 天',
-                        label: '本月',
+                        value: _days(thisMonth),
+                        label: _s('本月', 'This month'),
                         tint: palette.textSecondary,
                         palette: palette,
                       ),
@@ -586,7 +602,9 @@ class _HabitCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 2),
                             Text(
-                              '连续 ${stats.current} 天',
+                              _en
+                                  ? 'Streak: ${stats.current} ${stats.current == 1 ? 'day' : 'days'}'
+                                  : '连续 ${stats.current} 天',
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -611,7 +629,9 @@ class _HabitCard extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              '累计 ${stats.total} 天',
+                              _en
+                                  ? 'Total: ${stats.total} ${stats.total == 1 ? 'day' : 'days'}'
+                                  : '累计 ${stats.total} 天',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: palette.textTertiary,
@@ -680,7 +700,9 @@ class _CheckButtonState extends State<_CheckButton>
 
     return Semantics(
       button: true,
-      label: widget.checked ? '取消今天的打卡' : '打卡',
+      label: widget.checked
+          ? _s('取消今天的打卡', 'Undo today\'s check-in')
+          : _s('打卡', 'Check in'),
       child: TweenAnimationBuilder<double>(
         key: ValueKey<bool>(widget.checked),
         tween: Tween<double>(begin: widget.checked ? 0.74 : 1, end: 1),
@@ -856,7 +878,7 @@ class _EmptyCheckIn extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         Text(
-          '还没有打卡项',
+          _s('还没有打卡项', 'No check-in items yet'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w700,
@@ -865,7 +887,7 @@ class _EmptyCheckIn extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '新建一个，今天就能打',
+          _s('新建一个，今天就能打', 'Create one and start today'),
           style: TextStyle(fontSize: 12, color: palette.textSecondary),
         ),
         const SizedBox(height: 22),
@@ -874,7 +896,7 @@ class _EmptyCheckIn extends StatelessWidget {
           child: ModuleActionButton(
             key: const ValueKey<String>('checkin_empty_add'),
             onTap: onAdd,
-            label: '新建打卡项',
+            label: _s('新建打卡项', 'New check-in item'),
           ),
         ),
         const SizedBox(height: 80),

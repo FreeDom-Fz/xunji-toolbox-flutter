@@ -2,8 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../models/checkin_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 打卡页专用的两个强调色：连续用暖金，达成用品牌蓝。
 /// 只服务这个模块，不写进全局主题，避免换肤时把全站带成两种色相。
@@ -174,6 +178,10 @@ class CheckInMilestones extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = paletteOf(context);
     final int? next = goals.cast<int?>().firstWhere((int? goal) => goal! > longest, orElse: () => null);
+    final int remain = next == null ? 0 : next - longest;
+    final String nextText = next == null
+        ? _s('全部达成', 'All reached')
+        : (_en ? '$remain ${remain == 1 ? 'day' : 'days'} to go · ${next}d' : '再 $remain 天到 $next 天');
     final double progress = next == null ? 1 : (longest / next).clamp(0.0, 1.0);
 
     return Column(
@@ -182,12 +190,12 @@ class CheckInMilestones extends StatelessWidget {
         Row(
           children: <Widget>[
             Text(
-              '里程碑',
+              _s('里程碑', 'Milestones'),
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: palette.textPrimary),
             ),
             const Spacer(),
             Text(
-              next == null ? '全部达成' : '再 ${next - longest} 天到 $next 天',
+              nextText,
               style: TextStyle(fontSize: 11, color: next == null ? checkInGoldText(context) : palette.textTertiary),
             ),
           ],
@@ -266,7 +274,7 @@ class _MilestoneBadge extends StatelessWidget {
         ),
         const SizedBox(height: 5),
         Text(
-          '$goal 天',
+          _en ? '${goal}d' : '$goal 天',
           style: TextStyle(
             fontSize: 10,
             fontWeight: achieved || active ? FontWeight.w600 : FontWeight.w400,

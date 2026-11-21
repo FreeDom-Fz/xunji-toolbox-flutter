@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../i18n/app_language.dart';
 import '../engine/checkin_engine.dart';
 import '../models/checkin_models.dart';
 
@@ -114,7 +115,9 @@ class CheckInStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  String get summary => '${_habits.length} 个打卡项';
+  String get summary => LanguageStore.instance.isEnglish
+      ? '${_habits.length} ${_habits.length == 1 ? 'check-in item' : 'check-in items'}'
+      : '${_habits.length} 个打卡项';
 
   Future<void> _save() async {
     final SharedPreferences prefs = await SharedPreferences.getInstance();

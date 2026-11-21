@@ -1,3 +1,4 @@
+import '../../i18n/app_language.dart';
 import '../models/checkin_models.dart';
 
 /// 打卡的日期与连续天数计算。
@@ -85,5 +86,13 @@ class CheckInEngine {
 
   static bool isFutureDay(DateTime day, DateTime now) => checkInDayOnly(day).isAfter(checkInDayOnly(now));
 
-  static String monthTitle(DateTime month) => '${month.year} 年 ${month.month} 月';
+  static const List<String> _enMonths = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  static String monthTitle(DateTime month) =>
+      LanguageStore.instance.isEnglish
+          ? '${_enMonths[month.month - 1]} ${month.year}'
+          : '${month.year} 年 ${month.month} 月';
 }
