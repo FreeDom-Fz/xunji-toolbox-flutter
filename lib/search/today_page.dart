@@ -311,9 +311,7 @@ class _TodayPageState extends State<TodayPage> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 16,
-                // 切换条就是顶栏的最后一行：它下沿到内容区只留 2，
-                // 于是「切换条底边距顶栏底边 2」正好落在内容起点上。
-                widget.showHeader ? 2 : 0,
+                widget.showHeader ? 8 : 0,
                 16,
                 widget.bottomPadding,
               ),
@@ -500,11 +498,8 @@ class _RecordHeader extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
-      // 顶栏高度就取日历按钮那 40：按钮是这一条里最高的元素，按它定高，
-      // 顶栏底边才不会落到按钮下沿之上（否则切换条会顶进按钮的点击区）。
-      // 标题在 40 里垂直居中，切换条再距顶栏底边 2。
       child: SizedBox(
-        height: 40,
+        height: 46,
         child: Row(
           children: <Widget>[
             Expanded(
