@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../data/countdown_export.dart';
@@ -16,6 +17,10 @@ import '../services/countdown_native.dart';
 import '../services/countdown_reminder.dart';
 import '../widgets/countdown_widgets.dart';
 import 'countdown_edit_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 详情页：大号数字 + 天/周/月/年切换 + 精确时长（秒级跳动）+ 工作日 + 提醒 + 分享卡片
 class CountdownDetailPage extends StatefulWidget {
@@ -71,8 +76,8 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
         body: SafeArea(
           child: Column(
             children: <Widget>[
-              const CountdownTopBar(title: '条目'),
-              const Expanded(child: Center(child: Text('这条已经被删掉了'))),
+              CountdownTopBar(title: _s('条目', 'Entry')),
+              Expanded(child: Center(child: Text(_s('这条已经被删掉了', 'This entry has been deleted')))),
             ],
           ),
         ),
@@ -89,13 +94,13 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
             return Column(
               children: <Widget>[
                 CountdownTopBar(
-                  title: current.title,
+                  title: titleLabel(current.title),
                   subtitle: '${CountdownEngine.effectiveMode(current, DateTime.now()).label} · ${current.repeat.label}',
                   actions: <Widget>[
                     IconButton(
                       key: const ValueKey<String>('cd_detail_edit'),
                       onPressed: () => _openEdit(current),
-                      tooltip: '编辑',
+                      tooltip: _s('编辑', 'Edit'),
                       icon: Icon(Icons.edit_outlined, size: 20, color: palette.textSecondary),
                       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                       padding: EdgeInsets.zero,
@@ -103,9 +108,9 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                     PopupMenuButton<String>(
                       key: const ValueKey<String>('cd_detail_more'),
                       onSelected: (String v) => _moreAction(current, v),
-                      itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                        PopupMenuItem<String>(value: 'archive', child: Text('移到归档')),
-                        PopupMenuItem<String>(value: 'delete', child: Text('删除')),
+                      itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                        PopupMenuItem<String>(value: 'archive', child: Text(_s('移到归档', 'Move to archive'))),
+                        PopupMenuItem<String>(value: 'delete', child: Text(_s('删除', 'Delete'))),
                       ],
                       icon: Icon(Icons.more_horiz, size: 20, color: palette.textSecondary),
                     ),
@@ -118,48 +123,66 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                       _heroCard(current, palette),
                       const SizedBox(height: 10),
                       _unitRow(current, palette),
-                      const CountdownSectionTitle('精确时长'),
+                      CountdownSectionTitle(_s('精确时长', 'Exact duration')),
                       CountdownCard(child: _exactBlock(current, palette)),
-                      const CountdownSectionTitle('日期与计算'),
+                      CountdownSectionTitle(_s('日期与计算', 'Date & counting')),
                       CountdownCard(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                         child: Column(
                           children: <Widget>[
                             CountdownInfoRow(
-                              label: '目标日期',
+                              label: _s('目标日期', 'Target date'),
                               value:
                                   '${CountdownEngine.dateTextOf(current.target)} '
                                   '${CountdownEngine.weekdayLabel(current.target)}',
                             ),
                             if (current.hasTime)
-                              CountdownInfoRow(label: '时间', value: CountdownEngine.timeText(current.target)),
+                              CountdownInfoRow(
+                                label: _s('时间', 'Time'),
+                                value: _en
+                                    ? CountdownEngine.hourMinuteText(current.target.hour, current.target.minute)
+                                    : CountdownEngine.timeText(current.target),
+                              ),
                             CountdownInfoRow(
-                              label: '农历',
+                              label: _s('农历', 'Lunar'),
                               value: LunarHelper.label(current.target).isEmpty
                                   ? '—'
                                   : LunarHelper.label(current.target),
                             ),
                             if (LunarHelper.holidayName(current.target).isNotEmpty)
-                              CountdownInfoRow(label: '节日', value: LunarHelper.holidayName(current.target)),
-                            CountdownInfoRow(label: '重复', value: current.repeat.label),
+                              CountdownInfoRow(
+                                label: _s('节日', 'Holiday'),
+                                value: LunarHelper.holidayName(current.target),
+                              ),
+                            CountdownInfoRow(label: _s('重复', 'Repeat'), value: current.repeat.label),
                             if (current.repeating)
                               CountdownInfoRow(
-                                label: '下一次',
+                                label: _s('下一次', 'Next'),
                                 value:
                                     '${CountdownEngine.dateTextOf(CountdownEngine.occurrenceOnOrAfter(current, DateTime.now()))} ${CountdownEngine.weekdayLabel(CountdownEngine.occurrenceOnOrAfter(current, DateTime.now()))}',
                               ),
-                            CountdownInfoRow(label: '计数', value: current.inclusiveDay ? '含当天' : '不含当天'),
-                            CountdownInfoRow(label: '工作日模式', value: current.workdayMode ? '按工作日显示' : '按自然日显示'),
+                            CountdownInfoRow(
+                              label: _s('计数', 'Counting'),
+                              value: current.inclusiveDay
+                                  ? _s('含当天', 'Includes the day')
+                                  : _s('不含当天', 'Excludes the day'),
+                            ),
+                            CountdownInfoRow(
+                              label: _s('工作日模式', 'Counting mode'),
+                              value: current.workdayMode
+                                  ? _s('按工作日显示', 'Count workdays')
+                                  : _s('按自然日显示', 'Count calendar days'),
+                            ),
                           ],
                         ),
                       ),
-                      const CountdownSectionTitle('提醒'),
+                      CountdownSectionTitle(_s('提醒', 'Reminders')),
                       CountdownCard(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
                         child: Column(
                           children: <Widget>[
-                            CountdownInfoRow(label: '提醒', value: _reminderText(current)),
-                            CountdownInfoRow(label: '下一次提醒', value: _nextReminderText(current)),
+                            CountdownInfoRow(label: _s('提醒', 'Reminder'), value: _reminderText(current)),
+                            CountdownInfoRow(label: _s('下一次提醒', 'Next reminder'), value: _nextReminderText(current)),
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
@@ -171,20 +194,24 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  '重复条目的提醒只排下一次，响过之后打开 App 会自动排下一次。',
+                                  _s(
+                                    '重复条目的提醒只排下一次，响过之后打开 App 会自动排下一次。',
+                                    'A repeating entry only schedules the next reminder; after it rings, '
+                                        'opening the app schedules the following one.',
+                                  ),
                                   style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
                                 ),
                               ),
                             Divider(height: 18, color: palette.cardStroke),
                             CountdownInfoRow(
                               key: const ValueKey<String>('cd_health_row'),
-                              label: '系统检查',
+                              label: _s('系统检查', 'System check'),
                               value: _healthText(),
                               valueColor: _healthBad ? palette.danger : null,
                             ),
                             CountdownInfoRow(
                               key: const ValueKey<String>('cd_health_bg_row'),
-                              label: '后台限制',
+                              label: _s('后台限制', 'Background limits'),
                               value: _backgroundText(),
                               valueColor: _backgroundBad ? palette.danger : null,
                             ),
@@ -192,9 +219,14 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                               Padding(
                                 padding: const EdgeInsets.only(top: 4),
                                 child: Text(
-                                  '${_romName.isEmpty ? '这类' : _romName} 系统把 App 从最近任务划掉后会冻结进程，'
-                                  '闹钟到点没人接、通知就不会弹。请在「应用信息」里打开「自启动」，'
-                                  '并把省电策略改成「无限制」。',
+                                  _en
+                                      ? 'This system may freeze the app once it is swiped away from '
+                                            'recent tasks, so no alarm can fire and no notification appears. '
+                                            'Open App info, allow auto-start, and set battery usage to '
+                                            'unrestricted.'
+                                      : '${_romName.isEmpty ? '这类' : _romName} 系统把 App 从最近任务划掉后会冻结进程，'
+                                            '闹钟到点没人接、通知就不会弹。请在「应用信息」里打开「自启动」，'
+                                            '并把省电策略改成「无限制」。',
                                   key: const ValueKey<String>('cd_health_bg_note'),
                                   style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
                                 ),
@@ -208,7 +240,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                     await CountdownNative.openNotificationSettings();
                                     await _loadHealth();
                                   },
-                                  child: const Text('通知设置', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('通知设置', 'Notification settings'), style: const TextStyle(fontSize: 12)),
                                 ),
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_fix_exact'),
@@ -216,7 +248,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                     await CountdownNative.openExactAlarmSettings();
                                     await _loadHealth();
                                   },
-                                  child: const Text('闹钟与提醒', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('闹钟与提醒', 'Alarms & reminders'), style: const TextStyle(fontSize: 12)),
                                 ),
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_fix_autostart'),
@@ -224,15 +256,19 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                     final bool ok = await CountdownNative.openAutoStartSettings();
                                     if (!ok && context.mounted) {
                                       AppToast.show(context,
-                                        const SnackBar(
-                                          content: Text('没找到这机型的自启动页面，已打开应用详情，可在「自启动」或「电池」里设置'),
-                                          duration: Duration(seconds: 4),
+                                        SnackBar(
+                                          content: Text(_s(
+                                            '没找到这机型的自启动页面，已打开应用详情，可在「自启动」或「电池」里设置',
+                                            'No auto-start page on this device. App info is open instead; '
+                                                'set auto-start or battery there.',
+                                          )),
+                                          duration: const Duration(seconds: 4),
                                         ),
                                       );
                                     }
                                     await _loadHealth();
                                   },
-                                  child: const Text('自启动', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('自启动', 'Auto-start'), style: const TextStyle(fontSize: 12)),
                                 ),
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_fix_battery'),
@@ -240,29 +276,43 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                                     await CountdownNative.openBatterySettings();
                                     await _loadHealth();
                                   },
-                                  child: const Text('电池不受限', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('电池不受限', 'No battery limit'), style: const TextStyle(fontSize: 12)),
                                 ),
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_refresh'),
                                   onPressed: _loadHealth,
-                                  child: const Text('重新检查', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('重新检查', 'Check again'), style: const TextStyle(fontSize: 12)),
                                 ),
                                 TextButton(
                                   key: const ValueKey<String>('cd_health_test'),
                                   onPressed: () async {
                                     final bool ok = await CountdownNative.testAlarm(
-                                      title: '寻烬工具箱 · 测试提醒',
-                                      body: '看到这条说明通知链路是通的，15 秒后自动弹出',
+                                      title: _s('寻烬工具箱 · 测试提醒', 'Xunji Toolbox · Test reminder'),
+                                      body: _s(
+                                        '看到这条说明通知链路是通的，15 秒后自动弹出',
+                                        'Seeing this means notifications work. It fired 15 seconds after scheduling.',
+                                      ),
                                     );
                                     if (!context.mounted) return;
                                     AppToast.show(context,
                                       SnackBar(
-                                        content: Text(ok ? '已挂上一条测试提醒，约 15 秒后弹出（可先退到桌面看通知栏）' : '测试提醒没排上：当前环境没有原生闹钟能力'),
+                                        content: Text(
+                                          ok
+                                              ? _s(
+                                                  '已挂上一条测试提醒，约 15 秒后弹出（可先退到桌面看通知栏）',
+                                                  'Test reminder scheduled, it will appear in about 15 seconds '
+                                                      '(you can go to the home screen and check the notification shade).',
+                                                )
+                                              : _s(
+                                                  '测试提醒没排上：当前环境没有原生闹钟能力',
+                                                  'Test reminder was not scheduled: this build has no native alarm support',
+                                                ),
+                                        ),
                                         duration: const Duration(seconds: 4),
                                       ),
                                     );
                                   },
-                                  child: const Text('15 秒后试一条', style: TextStyle(fontSize: 12)),
+                                  child: Text(_s('15 秒后试一条', 'Test in 15s'), style: const TextStyle(fontSize: 12)),
                                 ),
                               ],
                             ),
@@ -270,7 +320,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                         ),
                       ),
                       if (current.note.isNotEmpty) ...<Widget>[
-                        const CountdownSectionTitle('备注'),
+                        CountdownSectionTitle(_s('备注', 'Note')),
                         CountdownCard(
                           child: Text(
                             current.note,
@@ -286,7 +336,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                               key: const ValueKey<String>('cd_detail_share'),
                               onPressed: () => _openShareCard(current),
                               icon: const Icon(Icons.ios_share_rounded, size: 18),
-                              label: const Text('分享卡片'),
+                              label: Text(_s('分享卡片', 'Share card')),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: palette.brandBlueDark,
                                 minimumSize: const Size(0, 44),
@@ -300,7 +350,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                               key: const ValueKey<String>('cd_detail_save_edit'),
                               onPressed: () => _openEdit(current),
                               icon: const Icon(Icons.edit_outlined, size: 18),
-                              label: const Text('编辑'),
+                              label: Text(_s('编辑', 'Edit')),
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(0, 44),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -311,8 +361,13 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                       ),
                       const SizedBox(height: 14),
                       Text(
-                        '天数按本机时区自然日算；工作日排除周末与法定节假日、含调休上班日，'
-                        '节假日数据约到 2027 年国庆，之后年份只排除周末。',
+                        _s(
+                          '天数按本机时区自然日算；工作日排除周末与法定节假日、含调休上班日，'
+                              '节假日数据约到 2027 年国庆，之后年份只排除周末。',
+                          'Days are counted in the device time zone. Workdays skip weekends and public '
+                              'holidays and include make-up workdays; holiday data runs to National Day 2027, '
+                              'and later years only skip weekends.',
+                        ),
                         style: TextStyle(fontSize: 11, height: 1.65, color: palette.textTertiary),
                       ),
                     ],
@@ -345,7 +400,7 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
                 decoration: BoxDecoration(color: cat.color, shape: BoxShape.circle),
               ),
               const SizedBox(width: 6),
-              Text(cat.name, style: TextStyle(fontSize: 12, color: cat.color)),
+              Text(categoryNameLabel(cat.name), style: TextStyle(fontSize: 12, color: cat.color)),
               const Spacer(),
               Text(CountdownEngine.headline(e, now), style: TextStyle(fontSize: 12, color: palette.textSecondary)),
             ],
@@ -391,15 +446,15 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
     final int dayValue = CountdownEngine.signedDays(e, now);
     switch (_unit) {
       case CountdownUnit.day:
-        return (dayValue, '天');
+        return (dayValue, _s('天', 'days'));
       case CountdownUnit.week:
-        return (dayValue ~/ 7, '周');
+        return (dayValue ~/ 7, _s('周', 'weeks'));
       case CountdownUnit.month:
         final CountdownDuration d = _duration(e, now);
-        return (d.years * 12 + d.months, '个月');
+        return (d.years * 12 + d.months, _s('个月', 'months'));
       case CountdownUnit.year:
         final CountdownDuration d = _duration(e, now);
-        return (d.years, '年');
+        return (d.years, _s('年', 'years'));
     }
   }
 
@@ -427,25 +482,25 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
       children: <Widget>[
         CountdownChip(
           key: const ValueKey<String>('cd_unit_day'),
-          label: '天',
+          label: _s('天', 'Day'),
           selected: _unit == CountdownUnit.day,
           onTap: () => setState(() => _unit = CountdownUnit.day),
         ),
         CountdownChip(
           key: const ValueKey<String>('cd_unit_week'),
-          label: '周',
+          label: _s('周', 'Week'),
           selected: _unit == CountdownUnit.week,
           onTap: () => setState(() => _unit = CountdownUnit.week),
         ),
         CountdownChip(
           key: const ValueKey<String>('cd_unit_month'),
-          label: '月',
+          label: _s('月', 'Month'),
           selected: _unit == CountdownUnit.month,
           onTap: () => setState(() => _unit = CountdownUnit.month),
         ),
         CountdownChip(
           key: const ValueKey<String>('cd_unit_year'),
-          label: '年',
+          label: _s('年', 'Year'),
           selected: _unit == CountdownUnit.year,
           onTap: () => setState(() => _unit = CountdownUnit.year),
         ),
@@ -453,7 +508,9 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
           Padding(
             padding: const EdgeInsets.only(left: 2),
             child: Text(
-              '工作日：${CountdownEngine.effectiveMode(e, DateTime.now()) == CountdownMode.countdown ? CountdownEngine.workdaysUntil(e, DateTime.now()) : CountdownEngine.workdaysSince(e, DateTime.now())} 天',
+              _en
+                  ? 'Workdays: ${CountdownEngine.effectiveMode(e, DateTime.now()) == CountdownMode.countdown ? CountdownEngine.workdaysUntil(e, DateTime.now()) : CountdownEngine.workdaysSince(e, DateTime.now())}'
+                  : '工作日：${CountdownEngine.effectiveMode(e, DateTime.now()) == CountdownMode.countdown ? CountdownEngine.workdaysUntil(e, DateTime.now()) : CountdownEngine.workdaysSince(e, DateTime.now())} 天',
               style: TextStyle(fontSize: 12, color: palette.textSecondary),
             ),
           ),
@@ -464,20 +521,34 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
   Widget _exactBlock(CountdownEvent e, AppPalette palette) {
     final DateTime now = DateTime.now();
     final CountdownDuration d = _duration(e, now);
-    final String prefix = CountdownEngine.effectiveMode(e, now) == CountdownMode.countdown ? '还剩' : '已过';
+    final bool counting = CountdownEngine.effectiveMode(e, now) == CountdownMode.countdown;
     // 没设具体时间时，精确到时分秒会和「还剩 N 天」对不上，这里只报自然日
-    final String text = e.hasTime ? d.text : '${d.totalDays} 天';
+    final String text = e.hasTime
+        ? d.text
+        : _s('${d.totalDays} 天', '${d.totalDays} ${d.totalDays == 1 ? 'day' : 'days'}');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          '$prefix $text',
+          _en
+              ? '${counting ? 'Left' : 'Elapsed'} $text'
+              : '${counting ? '还剩' : '已过'} $text',
           key: const ValueKey<String>('cd_exact_text'),
           style: TextStyle(fontSize: 15, height: 1.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
         ),
         const SizedBox(height: 6),
         Text(
-          e.hasTime ? '按日历拆分：年/月按整段算，剩余落到天、时、分、秒；每秒刷新。' : '没设具体时间，按自然日算；打开「时间」开关后这里会精确到时分秒。',
+          e.hasTime
+              ? _s(
+                  '按日历拆分：年/月按整段算，剩余落到天、时、分、秒；每秒刷新。',
+                  'Split by the calendar: whole months and years first, the rest in days, hours, '
+                      'minutes and seconds; refreshed every second.',
+                )
+              : _s(
+                  '没设具体时间，按自然日算；打开「时间」开关后这里会精确到时分秒。',
+                  'No specific time is set, so this counts whole days. Turn on the time switch '
+                      'to see hours, minutes and seconds.',
+                ),
           style: TextStyle(fontSize: 11, height: 1.5, color: palette.textTertiary),
         ),
       ],
@@ -485,35 +556,56 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
   }
 
   String _reminderText(CountdownEvent e) {
-    if (!e.hasAnyReminder) return '未开启';
+    if (!e.hasAnyReminder) return _s('未开启', 'Off');
     final List<String> parts = <String>[];
-    if (e.remindBeforeDays >= 0) parts.add('提前 ${e.remindBeforeDays} 天');
-    if (e.remindOnDay) parts.add('当天');
+    if (e.remindBeforeDays >= 0) {
+      parts.add(_en ? '${e.remindBeforeDays} days before' : '提前 ${e.remindBeforeDays} 天');
+    }
+    if (e.remindOnDay) parts.add(_s('当天', 'On the day'));
     final String time = CountdownEngine.hourMinuteText(e.remindHour, e.remindMinute);
-    return '${parts.join('、')} · $time';
+    return _en ? '${parts.join(', ')} · $time' : '${parts.join('、')} · $time';
   }
 
   /// 真正排上的那一刻；排不上就说排不上，别让用户以为设了就一定会响
   String _nextReminderText(CountdownEvent e) {
-    if (!e.hasAnyReminder) return '未开启';
+    if (!e.hasAnyReminder) return _s('未开启', 'Off');
     final DateTime? next = CountdownReminder.nextTime(e, DateTime.now());
-    return next == null ? '没有可排的未来时刻' : CountdownEngine.dateTimeTextWithClock(next);
+    return next == null
+        ? _s('没有可排的未来时刻', 'No future time to schedule')
+        : CountdownEngine.dateTimeTextWithClock(next);
   }
 
   String _reminderNote(CountdownEvent e) {
-    if (!e.hasAnyReminder) return '开启「提前提醒」或「当天提醒」后才会排系统通知。';
+    if (!e.hasAnyReminder) {
+      return _s('开启「提前提醒」或「当天提醒」后才会排系统通知。', 'Turn on an advance reminder or the day-of reminder to schedule notifications.');
+    }
     final DateTime now = DateTime.now();
     final DateTime? next = CountdownReminder.nextTime(e, now);
     if (next == null) {
-      return '配置的提醒时刻都已经过去，系统里没有排上任何闹钟，所以不会响。'
-          '把提醒时刻改到今天之后，或者把目标日期改到未来，才会重新排期。';
+      return _s(
+        '配置的提醒时刻都已经过去，系统里没有排上任何闹钟，所以不会响。'
+            '把提醒时刻改到今天之后，或者把目标日期改到未来，才会重新排期。',
+        'Every configured reminder time has passed, so nothing is scheduled and nothing will ring. '
+            'Move the reminder time to later today, or move the target date into the future, '
+            'to schedule again.',
+      );
     }
     if (!CountdownEngine.sameDay(next, now)) {
-      return '今天是 ${CountdownEngine.hourMinuteText(e.remindHour, e.remindMinute)} 提醒，'
-          '这个时刻已经过了，所以今天不会再响；最近一次在 ${CountdownEngine.dateTimeTextWithClock(next)}。';
+      return _s(
+        '今天是 ${CountdownEngine.hourMinuteText(e.remindHour, e.remindMinute)} 提醒，'
+            '这个时刻已经过了，所以今天不会再响；最近一次在 ${CountdownEngine.dateTimeTextWithClock(next)}。',
+        'Today’s reminder is at ${CountdownEngine.hourMinuteText(e.remindHour, e.remindMinute)}, '
+            'which has already passed, so nothing rings today. The next one is at '
+            '${CountdownEngine.dateTimeTextWithClock(next)}.',
+      );
     }
-    return '到点由系统发通知（精确闹钟，可能差几十秒）。下面「系统检查」会读出手机上的真实状态，'
-        '哪一项被关掉就点对应的按钮去开。';
+    return _s(
+      '到点由系统发通知（精确闹钟，可能差几十秒）。下面「系统检查」会读出手机上的真实状态，'
+          '哪一项被关掉就点对应的按钮去开。',
+      'The system posts the notification at the scheduled time (an exact alarm, accurate to '
+          'within a few dozen seconds). The system check below reads the real state of the phone; '
+          'if something is off, use the matching button to turn it on.',
+    );
   }
 
   bool get _healthBad {
@@ -530,22 +622,31 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
   /// 「系统检查」这一行：把真机上可能挡住通知的几项逐条读出来
   String _healthText() {
     final Map<String, Object?>? h = _health;
-    if (h == null) return '读不到原生状态，点「重新检查」';
+    if (h == null) return _s('读不到原生状态，点「重新检查」', 'Cannot read native status; tap check again');
     final List<String> problems = <String>[];
-    if (h['notificationsEnabled'] != true) problems.add('通知未授权或被关闭');
-    final int importance = (h['channelImportance'] as num?)?.toInt() ?? -1;
-    if (importance >= 0 && importance < 4) problems.add('「倒计时提醒」通道被降级，不弹横幅');
-    if (h['channelSound'] == false && h['channelVibration'] == false) {
-      problems.add('「倒计时提醒」通道静音，无声音无震动');
+    if (h['notificationsEnabled'] != true) {
+      problems.add(_s('通知未授权或被关闭', 'Notifications are not allowed or are turned off'));
     }
-    if (h['canExact'] == false) problems.add('「闹钟与提醒」未允许，会晚几分钟');
-    if (problems.isNotEmpty) return problems.join('；');
+    final int importance = (h['channelImportance'] as num?)?.toInt() ?? -1;
+    if (importance >= 0 && importance < 4) {
+      problems.add(_s('「倒计时提醒」通道被降级，不弹横幅', 'The countdown reminder channel is lowered, so no banner appears'));
+    }
+    if (h['channelSound'] == false && h['channelVibration'] == false) {
+      problems.add(_s('「倒计时提醒」通道静音，无声音无震动', 'The countdown reminder channel is silent: no sound, no vibration'));
+    }
+    if (h['canExact'] == false) {
+      problems.add(_s('「闹钟与提醒」未允许，会晚几分钟', 'Alarms and reminders are not allowed, so it may run a few minutes late'));
+    }
+    if (problems.isNotEmpty) return problems.join(_s('；', '; '));
     final int count = (h['alarmCount'] as num?)?.toInt() ?? 0;
-    if (count == 0) return '权限正常；系统里当前没有已排闹钟';
+    if (count == 0) return _s('权限正常；系统里当前没有已排闹钟', 'Permissions look fine; no alarms are scheduled');
     final int nearest = (h['nearestAt'] as num?)?.toInt() ?? 0;
-    if (nearest <= 0) return '权限正常；已排 $count 条';
+    if (nearest <= 0) return _s('权限正常；已排 $count 条', 'Permissions look fine; $count scheduled');
     final DateTime at = DateTime.fromMillisecondsSinceEpoch(nearest);
-    return '权限正常；已排 $count 条，最近 ${CountdownEngine.dateTimeTextWithClock(at)}';
+    return _s(
+      '权限正常；已排 $count 条，最近 ${CountdownEngine.dateTimeTextWithClock(at)}',
+      'Permissions look fine; $count scheduled, next at ${CountdownEngine.dateTimeTextWithClock(at)}',
+    );
   }
 
   /// 机型是否属于「划掉后台就冻结进程」那类（小米 / 红米 / OPPO / vivo / 华为等）
@@ -558,9 +659,11 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
   /// 「后台限制」这一行：电池优化是否已豁免，没豁免时划掉任务就会被系统停掉
   String _backgroundText() {
     final Map<String, Object?>? h = _health;
-    if (h == null) return '读不到原生状态，点「重新检查」';
-    if (h['batteryUnrestricted'] == false) return '未豁免电池优化，划掉任务后会被冻结';
-    return '已豁免电池优化';
+    if (h == null) return _s('读不到原生状态，点「重新检查」', 'Cannot read native status; tap check again');
+    if (h['batteryUnrestricted'] == false) {
+      return _s('未豁免电池优化，划掉任务后会被冻结', 'Not exempt from battery optimisation; swiping the app away freezes it');
+    }
+    return _s('已豁免电池优化', 'Exempt from battery optimisation');
   }
 
   Future<void> _openEdit(CountdownEvent e) async {
@@ -579,13 +682,20 @@ class _CountdownDetailPageState extends State<CountdownDetailPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('删除这条？'),
-        content: Text('「${e.title}」会从列表里消失，提醒与小组件同步清掉。'),
+        title: Text(_s('删除这条？', 'Delete this entry?')),
+        content: Text(
+          _en
+              ? '“${titleLabel(e.title)}” will disappear from the list, and its reminder and widget entry will be cleared.'
+              : '「${e.title}」会从列表里消失，提醒与小组件同步清掉。',
+        ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_s('取消', 'Cancel')),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('删除', style: TextStyle(color: paletteOf(context).danger)),
+            child: Text(_s('删除', 'Delete'), style: TextStyle(color: paletteOf(context).danger)),
           ),
         ],
       ),
@@ -630,7 +740,10 @@ class _ShareCardDialogState extends State<_ShareCardDialog> {
       final ByteData? data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) return;
       final Uint8List bytes = data.buffer.asUint8List();
-      final bool ok = await CountdownExport.shareCard(bytes, title: '${widget.event.title}·倒计时');
+      final bool ok = await CountdownExport.shareCard(
+        bytes,
+        title: _en ? '${titleLabel(widget.event.title)} · Countdown' : '${widget.event.title}·倒计时',
+      );
       if (!mounted) return;
       if (ok) Navigator.of(context).pop();
     } finally {
@@ -640,7 +753,6 @@ class _ShareCardDialogState extends State<_ShareCardDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final AppPalette palette = paletteOf(context);
     final CountdownEvent e = widget.event;
     final DateTime now = DateTime.now();
     final CountdownCategory cat = widget.store.categoryOf(e.categoryId);
@@ -667,18 +779,23 @@ class _ShareCardDialogState extends State<_ShareCardDialog> {
                         color: cat.color.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(cat.name, style: TextStyle(fontSize: 12, color: cat.color)),
+                      child: Text(categoryNameLabel(cat.name), style: TextStyle(fontSize: 12, color: cat.color)),
                     ),
                     const Spacer(),
-                    Text(mode.label, style: TextStyle(fontSize: 12, color: palette.textTertiary)),
+                    Text(mode.label, style: const TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
                   ],
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  e.title,
+                  titleLabel(e.title),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 22, height: 1.3, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF14161C),
+                  ),
                 ),
                 const Spacer(),
                 Text(
@@ -692,13 +809,15 @@ class _ShareCardDialogState extends State<_ShareCardDialog> {
                   ),
                 ),
                 Text(
-                  mode == CountdownMode.countdown ? '天后到来' : '天前发生',
-                  style: TextStyle(fontSize: 13, color: palette.textSecondary),
+                  mode == CountdownMode.countdown
+                      ? _s('天后到来', 'days to go')
+                      : _s('天前发生', 'days ago'),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF5A6070)),
                 ),
                 const SizedBox(height: 16),
                 Text(
                   '${CountdownEngine.dateTextOf(e.target)} ${CountdownEngine.weekdayLabel(e.target)}',
-                  style: TextStyle(fontSize: 13, color: palette.textPrimary),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF14161C)),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -707,21 +826,24 @@ class _ShareCardDialogState extends State<_ShareCardDialog> {
                     if (LunarHelper.holidayName(e.target).isNotEmpty) LunarHelper.holidayName(e.target),
                     if (e.repeat != CountdownRepeat.none) e.repeat.label,
                   ].join(' · '),
-                  style: TextStyle(fontSize: 12, color: palette.textTertiary),
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF8A8F9C)),
                 ),
                 const Spacer(),
-                Text('寻烬工具箱 · 倒计时与纪念日', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  _s('寻烬工具箱 · 倒计时与纪念日', 'Xunji Toolbox · Countdowns'),
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF8A8F9C)),
+                ),
               ],
             ),
           ),
         ),
       ),
       actions: <Widget>[
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('关闭')),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(_s('关闭', 'Close'))),
         FilledButton(
           key: const ValueKey<String>('cd_share_confirm'),
           onPressed: _busy ? null : _share,
-          child: Text(_busy ? '生成中…' : '分享'),
+          child: Text(_busy ? _s('生成中…', 'Generating…') : _s('分享', 'Share')),
         ),
       ],
     );

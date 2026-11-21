@@ -1,5 +1,11 @@
+import '../../i18n/app_language.dart';
 import '../data/countdown_lunar.dart';
 import '../models/countdown_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 英文里 1 与复数分开写
+String _count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
 
 /// 一天里的时长拆分（按日历算，不是按 30 天/月凑）
 class CountdownDuration {
@@ -27,6 +33,17 @@ class CountdownDuration {
 
   /// 「1 年 2 个月 3 天 4 小时 5 分 6 秒」，为 0 的段不写
   String get text {
+    if (_en) {
+      final List<String> parts = <String>[];
+      if (years > 0) parts.add(_count(years, 'year', 'years'));
+      if (months > 0) parts.add(_count(months, 'month', 'months'));
+      if (days > 0) parts.add(_count(days, 'day', 'days'));
+      if (hours > 0) parts.add(_count(hours, 'hour', 'hours'));
+      if (minutes > 0) parts.add(_count(minutes, 'minute', 'minutes'));
+      if (seconds > 0) parts.add(_count(seconds, 'second', 'seconds'));
+      if (parts.isEmpty) return 'Today';
+      return parts.join(' ');
+    }
     final List<String> parts = <String>[];
     if (years > 0) parts.add('$years 年');
     if (months > 0) parts.add('$months 个月');
@@ -155,14 +172,39 @@ class CountdownEngine {
       DateTime(day.year, day.month, day.day, e.hasTime ? e.target.hour : 0, e.hasTime ? e.target.minute : 0);
 
   static const List<String> _weekdays = <String>['一', '二', '三', '四', '五', '六', '日'];
+  static const List<String> _weekdaysEn = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+  static const List<String> _monthsEn = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 
-  static String weekdayLabel(DateTime t) => '周${_weekdays[t.weekday - 1]}';
+  static String weekdayLabel(DateTime t) =>
+      _en ? _weekdaysEn[t.weekday - 1] : '周${_weekdays[t.weekday - 1]}';
 
   static String _two(int v) => v.toString().padLeft(2, '0');
 
   static String dateTextOf(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
 
-  static String monthDayText(DateTime t) => '${t.month} 月 ${t.day} 日';
+  static String monthDayText(DateTime t) =>
+      _en ? '${_monthsEn[t.month - 1]} ${t.day}' : '${t.month} 月 ${t.day} 日';
 
   static String timeText(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
 
@@ -172,6 +214,10 @@ class CountdownEngine {
   /// 选择器里的「上午 12:00」是午夜零点，中午必须选「下午 12:00」（= 12:00）。
   static String hourMinuteText(int hour, int minute) {
     final int h = hour % 24;
+    if (_en) {
+      final int shown = h % 12 == 0 ? 12 : h % 12;
+      return '$shown:${_two(minute)} ${h < 12 ? 'AM' : 'PM'}';
+    }
     final String period = h < 5
         ? '凌晨'
         : h < 8
@@ -234,6 +280,15 @@ class CountdownEngine {
   static String headline(CountdownEvent e, DateTime now) {
     final CountdownMode mode = effectiveMode(e, now);
     final int days = signedDays(e, now);
+    if (_en) {
+      if (days == 0) return 'Today';
+      final String unit = e.workdayMode ? 'workday' : 'day';
+      final String units = e.workdayMode ? 'workdays' : 'days';
+      if (days < 0) return _count(-days, '$unit past', '$units past');
+      return mode == CountdownMode.countdown
+          ? _count(days, '$unit left', '$units left')
+          : _count(days, '$unit elapsed', '$units elapsed');
+    }
     if (days == 0) return '就是今天';
     final String unit = e.workdayMode ? '个工作日' : '天';
     // 兜底：真正走到负数（例如跨时区的边界）也按「已过」说，不写成「还有」

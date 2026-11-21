@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../data/countdown_store.dart';
 import '../engine/countdown_engine.dart';
 import '../models/countdown_models.dart';
 import '../services/countdown_reminder.dart';
 import '../widgets/countdown_widgets.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 归档页：过期不重复的倒计时会自己进来，这里可以恢复或删掉
 class CountdownArchivePage extends StatefulWidget {
@@ -34,14 +39,14 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
       body: SafeArea(
         child: Column(
           children: <Widget>[
-            const CountdownTopBar(title: '归档'),
+            CountdownTopBar(title: _s('归档', 'Archive')),
             Expanded(
               child: AnimatedBuilder(
                 animation: _store,
                 builder: (BuildContext context, _) {
                   final List<CountdownEvent> list = _store.archivedEvents;
                   if (list.isEmpty) {
-                    return const CountdownEmpty(text: '归档是空的');
+                    return CountdownEmpty(text: _s('归档是空的', 'Archive is empty'));
                   }
                   return ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
@@ -59,7 +64,7 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(
-                                      e.title,
+                                      titleLabel(e.title),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -75,7 +80,7 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
                                         const SizedBox(width: 6),
                                         Flexible(
                                           child: Text(
-                                            '${_store.categoryOf(e.categoryId).name} · '
+                                            '${categoryNameLabel(_store.categoryOf(e.categoryId).name)} · '
                                             '${CountdownEngine.dateTextOf(e.target)} · ${e.repeat.label}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
@@ -93,12 +98,12 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
                                   await _store.setArchived(e.id, false);
                                   await CountdownReminder.sync(_store);
                                 },
-                                child: const Text('恢复', style: TextStyle(fontSize: 12.5)),
+                                child: Text(_s('恢复', 'Restore'), style: const TextStyle(fontSize: 12.5)),
                               ),
                               IconButton(
                                 key: ValueKey<String>('cd_archive_delete_${e.id}'),
                                 onPressed: () => _confirmDelete(e),
-                                tooltip: '删除',
+                                tooltip: _s('删除', 'Delete'),
                                 icon: Icon(Icons.delete_outline, size: 18, color: palette.textTertiary),
                                 constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                                 padding: EdgeInsets.zero,
@@ -122,13 +127,20 @@ class _CountdownArchivePageState extends State<CountdownArchivePage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('彻底删除？'),
-        content: Text('「${e.title}」删掉后找不回来。'),
+        title: Text(_s('彻底删除？', 'Delete permanently?')),
+        content: Text(
+          _en
+              ? '“${titleLabel(e.title)}” cannot be recovered once deleted.'
+              : '「${e.title}」删掉后找不回来。',
+        ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_s('取消', 'Cancel')),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('删除', style: TextStyle(color: paletteOf(context).danger)),
+            child: Text(_s('删除', 'Delete'), style: TextStyle(color: paletteOf(context).danger)),
           ),
         ],
       ),

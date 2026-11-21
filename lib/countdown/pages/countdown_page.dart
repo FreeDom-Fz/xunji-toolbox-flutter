@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/simple_sheet.dart';
@@ -17,6 +18,10 @@ import '../widgets/countdown_widgets.dart';
 import 'countdown_archive_page.dart';
 import 'countdown_detail_page.dart';
 import 'countdown_edit_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 列表页：分类筛选 + 三种排序 + 点卡片进详情
 ///
@@ -93,30 +98,30 @@ class _CountdownPageState extends State<CountdownPage> {
         child: Column(
           children: <Widget>[
             CountdownTopBar(
-              title: '倒计时与纪念日',
+              title: _s('倒计时与纪念日', 'Countdowns'),
               actions: <Widget>[
                 IconButton(
                   key: const ValueKey<String>('cd_open_archive'),
                   onPressed: _openArchive,
-                  tooltip: '归档',
+                  tooltip: _s('归档', 'Archive'),
                   icon: Icon(Icons.inventory_2_outlined, size: 20, color: palette.textSecondary),
                   constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                   padding: EdgeInsets.zero,
                 ),
                 PopupMenuButton<String>(
                   key: const ValueKey<String>('cd_export_menu'),
-                  tooltip: '导出',
+                  tooltip: _s('导出', 'Export'),
                   onSelected: _export,
-                  itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(value: 'csv', child: Text('导出 CSV（表格）')),
-                    PopupMenuItem<String>(value: 'json', child: Text('导出 JSON 备份')),
+                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                    PopupMenuItem<String>(value: 'csv', child: Text(_s('导出 CSV（表格）', 'Export CSV (table)'))),
+                    PopupMenuItem<String>(value: 'json', child: Text(_s('导出 JSON 备份', 'Export JSON backup'))),
                   ],
                   icon: Icon(Icons.ios_share_rounded, size: 20, color: palette.textSecondary),
                 ),
                 IconButton(
                   key: const ValueKey<String>('cd_add'),
                   onPressed: () => _openEdit(),
-                  tooltip: '新建',
+                  tooltip: _s('新建', 'New'),
                   icon: Icon(Icons.add_rounded, size: 24, color: palette.brandBlueDark),
                   constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                   padding: EdgeInsets.zero,
@@ -135,11 +140,13 @@ class _CountdownPageState extends State<CountdownPage> {
                       const SizedBox(height: 12),
                       if (list.isEmpty)
                         CountdownEmpty(
-                          text: _store.activeEvents.isEmpty ? '还没有条目' : '这个分类下没有条目',
+                          text: _store.activeEvents.isEmpty
+                              ? _s('还没有条目', 'No entries yet')
+                              : _s('这个分类下没有条目', 'Nothing in this category'),
                           action: FilledButton(
                             key: const ValueKey<String>('cd_empty_add'),
                             onPressed: () => _openEdit(),
-                            child: const Text('新建一条'),
+                            child: Text(_s('新建一条', 'Add one')),
                           ),
                         )
                       else if (_sort == CountdownSort.manual)
@@ -168,7 +175,7 @@ class _CountdownPageState extends State<CountdownPage> {
       children: <Widget>[
         CountdownSelectPill(
           key: const ValueKey<String>('cd_filter_open'),
-          label: current?.name ?? '全部',
+          label: current == null ? _s('全部', 'All') : categoryNameLabel(current.name),
           dotColor: current?.color,
           onTap: _openFilterSheet,
         ),
@@ -181,7 +188,7 @@ class _CountdownPageState extends State<CountdownPage> {
         const Spacer(),
         if (_sort == CountdownSort.manual)
           Text(
-            '长按拖动排序',
+            _s('长按拖动排序', 'Long-press to drag'),
             key: const ValueKey<String>('cd_manual_hint'),
             style: TextStyle(fontSize: 11, color: palette.textTertiary),
           ),
@@ -192,22 +199,22 @@ class _CountdownPageState extends State<CountdownPage> {
   String _sortLabel(CountdownSort sort) {
     switch (sort) {
       case CountdownSort.recent:
-        return '最近';
+        return _s('最近', 'Most recent');
       case CountdownSort.category:
-        return '按分类';
+        return _s('按分类', 'By category');
       case CountdownSort.manual:
-        return '手动';
+        return _s('手动', 'Manual');
     }
   }
 
   Future<void> _openFilterSheet() async {
     final String? picked = await showAppSheet<String>(
       context,
-      title: '按分类筛选',
+      title: _s('按分类筛选', 'Filter by category'),
       children: <Widget>[
         _sheetChoice(
           key: const ValueKey<String>('cd_filter_all'),
-          label: '全部',
+          label: _s('全部', 'All'),
           checked: _filter == 'all',
           color: paletteOf(context).brandBlue,
           value: 'all',
@@ -215,7 +222,7 @@ class _CountdownPageState extends State<CountdownPage> {
         for (final CountdownCategory c in _store.categories)
           _sheetChoice(
             key: ValueKey<String>('cd_filter_${c.id}'),
-            label: c.name,
+            label: categoryNameLabel(c.name),
             checked: _filter == c.id,
             color: c.color,
             value: c.id,
@@ -228,26 +235,26 @@ class _CountdownPageState extends State<CountdownPage> {
   Future<void> _openSortSheet() async {
     final String? picked = await showAppSheet<String>(
       context,
-      title: '排序方式',
+      title: _s('排序方式', 'Sort by'),
       children: <Widget>[
         _sheetChoice(
           key: const ValueKey<String>('cd_sort_recent'),
-          label: '最近',
-          subtitle: '离下一次发生最近的排前面，已过的排后面',
+          label: _s('最近', 'Most recent'),
+          subtitle: _s('离下一次发生最近的排前面，已过的排后面', 'Closest upcoming first, past entries after'),
           checked: _sort == CountdownSort.recent,
           value: 'recent',
         ),
         _sheetChoice(
           key: const ValueKey<String>('cd_sort_category'),
-          label: '按分类',
-          subtitle: '先按分类顺序，同分类内再按最近',
+          label: _s('按分类', 'By category'),
+          subtitle: _s('先按分类顺序，同分类内再按最近', 'Category order first, then closest in each category'),
           checked: _sort == CountdownSort.category,
           value: 'category',
         ),
         _sheetChoice(
           key: const ValueKey<String>('cd_sort_manual'),
-          label: '手动',
-          subtitle: '按你拖出来的顺序；长按卡片即可拖动',
+          label: _s('手动', 'Manual'),
+          subtitle: _s('按你拖出来的顺序；长按卡片即可拖动', 'Order you set by dragging; long-press a card to drag it'),
           checked: _sort == CountdownSort.manual,
           value: 'manual',
         ),
@@ -357,7 +364,7 @@ class _CountdownPageState extends State<CountdownPage> {
                         children: <Widget>[
                           Flexible(
                             child: Text(
-                              e.title,
+                              titleLabel(e.title),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
@@ -383,7 +390,7 @@ class _CountdownPageState extends State<CountdownPage> {
                           Flexible(
                             child: Text(
                               <String>[
-                                cat.name,
+                                categoryNameLabel(cat.name),
                                 CountdownEngine.dateTextOf(e.target),
                                 CountdownEngine.weekdayLabel(e.target),
                                 if (lunar.isNotEmpty) lunar,
@@ -446,7 +453,7 @@ class _CountdownPageState extends State<CountdownPage> {
           children: <Widget>[
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: const Text('编辑'),
+              title: Text(_s('编辑', 'Edit')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CountdownEditPage(event: e)));
@@ -454,7 +461,7 @@ class _CountdownPageState extends State<CountdownPage> {
             ),
             ListTile(
               leading: const Icon(Icons.inventory_2_outlined),
-              title: const Text('移到归档'),
+              title: Text(_s('移到归档', 'Move to archive')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 unawaited(_store.setArchived(e.id, true).then((_) => CountdownReminder.sync(_store)));
@@ -462,7 +469,7 @@ class _CountdownPageState extends State<CountdownPage> {
             ),
             ListTile(
               leading: Icon(Icons.delete_outline, color: paletteOf(context).danger),
-              title: Text('删除', style: TextStyle(color: paletteOf(context).danger)),
+              title: Text(_s('删除', 'Delete'), style: TextStyle(color: paletteOf(context).danger)),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _confirmDelete(e);
@@ -478,13 +485,20 @@ class _CountdownPageState extends State<CountdownPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
-        title: const Text('删除这条？'),
-        content: Text('「${e.title}」会从列表里消失，提醒与小组件同步清掉。'),
+        title: Text(_s('删除这条？', 'Delete this entry?')),
+        content: Text(
+          _en
+              ? '“${titleLabel(e.title)}” will disappear from the list, and its reminder and widget entry will be cleared.'
+              : '「${e.title}」会从列表里消失，提醒与小组件同步清掉。',
+        ),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('取消')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(_s('取消', 'Cancel')),
+          ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text('删除', style: TextStyle(color: paletteOf(context).danger)),
+            child: Text(_s('删除', 'Delete'), style: TextStyle(color: paletteOf(context).danger)),
           ),
         ],
       ),
@@ -500,7 +514,14 @@ class _CountdownPageState extends State<CountdownPage> {
         : await CountdownExport.shareBackup(_store);
     if (!mounted) return;
     AppToast.show(context,
-      SnackBar(content: Text(path == null ? '导出没成功，稍后再试' : '已生成文件，选择保存位置或分享'), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(
+          path == null
+              ? _s('导出没成功，稍后再试', 'Export failed, try again later')
+              : _s('已生成文件，选择保存位置或分享', 'File created. Choose where to save it or share it'),
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 }

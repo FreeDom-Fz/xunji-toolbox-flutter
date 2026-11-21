@@ -1,9 +1,12 @@
 import 'dart:convert';
 
+import '../../i18n/app_language.dart';
 import 'countdown_native.dart';
 import '../data/countdown_store.dart';
 import '../engine/countdown_engine.dart';
 import '../models/countdown_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
 
 /// 提醒的排期与同步：页面只管调 [sync]，具体该在哪一刻响在这里算
 ///
@@ -74,7 +77,7 @@ class CountdownReminder {
       alarms.add(<String, Object?>{
         'id': _stableId(e.id),
         'eventId': e.id,
-        'title': e.title,
+        'title': titleLabel(e.title),
         'body': _body(e, now),
         'at': at.millisecondsSinceEpoch,
       });
@@ -86,9 +89,15 @@ class CountdownReminder {
     final CountdownMode mode = CountdownEngine.effectiveMode(e, now);
     final int days = CountdownEngine.signedDays(e, now);
     final String when = CountdownEngine.dateTextOf(CountdownEngine.occurrenceOnOrAfter(e, now));
-    if (days == 0) return '$when · 就是今天';
-    if (days < 0) return '$when · 已过去 ${-days} 天';
-    return mode == CountdownMode.countdown ? '$when · 还有 $days 天' : '$when · 已经 $days 天';
+    if (days == 0) return _en ? '$when · Today' : '$when · 就是今天';
+    if (days < 0) {
+      final int n = -days;
+      return _en ? '$when · $n ${n == 1 ? 'day' : 'days'} past' : '$when · 已过去 $n 天';
+    }
+    if (mode == CountdownMode.countdown) {
+      return _en ? '$when · $days ${days == 1 ? 'day' : 'days'} left' : '$when · 还有 $days 天';
+    }
+    return _en ? '$when · $days ${days == 1 ? 'day' : 'days'} elapsed' : '$when · 已经 $days 天';
   }
 
   /// 重建全部闹钟 + 推送小组件快照；任何一步失败都不抛给调用方
@@ -109,7 +118,7 @@ class CountdownReminder {
     final List<Map<String, Object?>> top = items.take(5).map((CountdownEvent e) {
       final int n = CountdownEngine.bigNumber(e, at);
       return <String, Object?>{
-        'title': e.title,
+        'title': titleLabel(e.title),
         'days': n,
         'headline': CountdownEngine.headline(e, at),
         'date': CountdownEngine.dateTextOf(CountdownEngine.occurrenceOnOrAfter(e, at)),

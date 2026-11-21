@@ -1,5 +1,22 @@
 import 'package:lunar/lunar.dart';
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 法定节假日名称的英文写法；表里没有的名称原样返回
+const Map<String, String> _holidayEn = <String, String>{
+  '元旦': "New Year's Day",
+  '除夕': "New Year's Eve",
+  '春节': 'Spring Festival',
+  '元宵节': 'Lantern Festival',
+  '清明节': 'Qingming Festival',
+  '劳动节': 'Labour Day',
+  '端午节': 'Dragon Boat Festival',
+  '中秋节': 'Mid-Autumn Festival',
+  '国庆节': 'National Day',
+};
+
 /// 农历换算的唯一入口：项目里其它地方只通过这里碰 `lunar` 包
 ///
 /// 口径：
@@ -18,6 +35,9 @@ class LunarHelper {
     try {
       final Lunar lunar = Lunar.fromDate(solar);
       final int month = lunar.getMonth();
+      if (_en) {
+        return 'Lunar ${month < 0 ? 'leap ' : ''}${month.abs()}/${lunar.getDay()}';
+      }
       final String prefix = month < 0 ? '闰' : '';
       return '农历$prefix${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}';
     } catch (_) {
@@ -65,7 +85,15 @@ class LunarHelper {
   static Holiday? holiday(DateTime day) => HolidayUtil.getHolidayByYmd(day.year, day.month, day.day);
 
   /// 「春节」「国庆节」这类节日名（只有法定节假日能取到，其余返回空）
-  static String holidayName(DateTime day) => holiday(day)?.getName() ?? '';
+  static String holidayName(DateTime day) {
+    final String name = holiday(day)?.getName() ?? '';
+    if (!_en || name.isEmpty) return name;
+    // 连休跨两个节日时名称用「、」拼起来，逐段翻
+    return name
+        .split('、')
+        .map((String part) => _holidayEn[part] ?? part)
+        .join(' & ');
+  }
 
   /// 便于导出与日志：2026-11-13
   static String dateText(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';

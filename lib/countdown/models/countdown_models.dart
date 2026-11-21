@@ -1,5 +1,28 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
+
+/// 默认分类在英文界面里的显示名；用户改过名的分类原样显示
+String categoryNameLabel(String name) {
+  if (!_en) return name;
+  const Map<String, String> map = <String, String>{
+    '生日': 'Birthday',
+    '节日': 'Holiday',
+    '工作': 'Work',
+    '生活': 'Life',
+    '学习': 'Study',
+  };
+  return map[name] ?? name;
+}
+
+/// 解析时补的占位标题在英文界面里写 Untitled
+String titleLabel(String title) =>
+    _en && title == '未命名' ? 'Untitled' : title;
+
 /// 重复规则：不重复 / 每天 / 每周 / 每月 / 每年（公历）/ 每年（农历）
 enum CountdownRepeat { none, everyDay, everyWeek, everyMonth, everyYear, lunarYear }
 
@@ -7,17 +30,17 @@ extension CountdownRepeatLabel on CountdownRepeat {
   String get label {
     switch (this) {
       case CountdownRepeat.none:
-        return '不重复';
+        return _s('不重复', 'None');
       case CountdownRepeat.everyDay:
-        return '每天';
+        return _s('每天', 'Every day');
       case CountdownRepeat.everyWeek:
-        return '每周';
+        return _s('每周', 'Every week');
       case CountdownRepeat.everyMonth:
-        return '每月';
+        return _s('每月', 'Every month');
       case CountdownRepeat.everyYear:
-        return '每年';
+        return _s('每年', 'Every year');
       case CountdownRepeat.lunarYear:
-        return '每年农历';
+        return _s('每年农历', 'Lunar yearly');
     }
   }
 }
@@ -26,7 +49,8 @@ extension CountdownRepeatLabel on CountdownRepeat {
 enum CountdownMode { countdown, countUp }
 
 extension CountdownModeLabel on CountdownMode {
-  String get label => this == CountdownMode.countdown ? '倒计时' : '正计时';
+  String get label =>
+      this == CountdownMode.countdown ? _s('倒计时', 'Countdown') : _s('正计时', 'Count up');
 }
 
 /// 一目了然的时长单位（详情页可切换）
@@ -36,13 +60,13 @@ extension CountdownUnitLabel on CountdownUnit {
   String get label {
     switch (this) {
       case CountdownUnit.day:
-        return '天';
+        return _s('天', 'Day');
       case CountdownUnit.week:
-        return '周';
+        return _s('周', 'Week');
       case CountdownUnit.month:
-        return '月';
+        return _s('月', 'Month');
       case CountdownUnit.year:
-        return '年';
+        return _s('年', 'Year');
     }
   }
 }

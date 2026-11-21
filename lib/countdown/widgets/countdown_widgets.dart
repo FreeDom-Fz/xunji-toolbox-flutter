@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 倒计时模块内部复用的小组件：与计算器/记账统一的圆角卡片、chip 与返回栏
 
@@ -26,7 +31,7 @@ class CountdownTopBar extends StatelessWidget {
         children: <Widget>[
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,

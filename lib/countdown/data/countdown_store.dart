@@ -93,7 +93,7 @@ class CountdownStore extends ChangeNotifier {
           }
         }
       } catch (error) {
-        debugPrint('倒计时数据解析失败，按空数据处理：$error');
+        debugPrint('Failed to parse countdown data, treating as empty: $error');
         _events = <CountdownEvent>[];
       }
     }
