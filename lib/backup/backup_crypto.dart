@@ -4,6 +4,12 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+import '../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
+
 /// 全量备份的加密容器。
 ///
 /// 文件结构是「固定头 + 一段 AES-GCM 密文」，不做任何明文元数据：
@@ -48,7 +54,7 @@ class BackupCrypto {
   }) {
     final String trimmed = password;
     if (trimmed.isEmpty) {
-      throw const BackupCryptoException(BackupCryptoError.emptyPassword, '口令不能为空');
+      throw BackupCryptoException(BackupCryptoError.emptyPassword, _s('口令不能为空', 'The password cannot be empty'));
     }
     final Random rnd = random ?? Random.secure();
     final Uint8List salt = _randomBytes(saltLength, rnd);
@@ -67,30 +73,30 @@ class BackupCrypto {
   /// 加密文件字节 → 明文；口令不对 / 文件被改 / 版本不认识都抛异常
   static Uint8List decrypt(Uint8List bytes, {required String password}) {
     if (password.isEmpty) {
-      throw const BackupCryptoException(BackupCryptoError.emptyPassword, '口令不能为空');
+      throw BackupCryptoException(BackupCryptoError.emptyPassword, _s('口令不能为空', 'The password cannot be empty'));
     }
     if (bytes.length < headerLength + tagBits ~/ 8) {
-      throw const BackupCryptoException(BackupCryptoError.malformed, '备份文件不完整');
+      throw BackupCryptoException(BackupCryptoError.malformed, _s('备份文件不完整', 'This backup file is incomplete'));
     }
     for (var i = 0; i < _magic.length; i++) {
       if (bytes[i] != _magic[i]) {
-        throw const BackupCryptoException(BackupCryptoError.malformed, '这不是寻烬的全量备份文件');
+        throw BackupCryptoException(BackupCryptoError.malformed, _s('这不是寻烬的全量备份文件', 'This is not an Xunji full backup file'));
       }
     }
     final int fileVersion = bytes[4];
     if (fileVersion != version) {
       throw BackupCryptoException(
         BackupCryptoError.unsupportedVersion,
-        '这个备份是 version $fileVersion，当前版本只认 version $version',
+        _s('这个备份是 version $fileVersion，当前版本只认 version $version', 'This backup is version $fileVersion; this build only reads version $version'),
       );
     }
     final int kdf = bytes[5];
     if (kdf != kdfPbkdf2HmacSha256) {
-      throw const BackupCryptoException(BackupCryptoError.unsupportedVersion, '不认识的密钥派生方式');
+      throw BackupCryptoException(BackupCryptoError.unsupportedVersion, _s('不认识的密钥派生方式', 'Unknown key derivation method'));
     }
     final int iterations = _readUint32(bytes, 6);
     if (iterations < 10000 || iterations > 1000000) {
-      throw const BackupCryptoException(BackupCryptoError.malformed, '备份头里的迭代次数不合理');
+      throw BackupCryptoException(BackupCryptoError.malformed, _s('备份头里的迭代次数不合理', 'The iteration count in the backup header is out of range'));
     }
     final Uint8List salt = Uint8List.sublistView(bytes, 10, 10 + saltLength);
     final Uint8List nonce = Uint8List.sublistView(bytes, 10 + saltLength, headerLength);
@@ -103,9 +109,9 @@ class BackupCrypto {
     try {
       return cipher.process(cipherText);
     } on InvalidCipherTextException {
-      throw const BackupCryptoException(BackupCryptoError.wrongPasswordOrCorrupt, '口令不对，或者备份文件被改坏了');
+      throw BackupCryptoException(BackupCryptoError.wrongPasswordOrCorrupt, _s('口令不对，或者备份文件被改坏了', 'The password is wrong, or the backup file was altered'));
     } catch (_) {
-      throw const BackupCryptoException(BackupCryptoError.wrongPasswordOrCorrupt, '口令不对，或者备份文件被改坏了');
+      throw BackupCryptoException(BackupCryptoError.wrongPasswordOrCorrupt, _s('口令不对，或者备份文件被改坏了', 'The password is wrong, or the backup file was altered'));
     }
   }
 

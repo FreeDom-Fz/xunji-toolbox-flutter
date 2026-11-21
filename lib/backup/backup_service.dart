@@ -6,12 +6,17 @@ import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/app_language.dart';
 import '../mistake/services/mistake_native.dart';
 import '../services/transfer_service.dart';
 import 'backup_crypto.dart';
 import 'backup_modules.dart';
 import 'backup_snapshot.dart';
 import 'backup_store.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 备份处理中可观测的阶段。
 ///
@@ -51,10 +56,10 @@ class BackupService {
     final String? notesDir = await TransferService.noteImagesDir();
     final String? mistakeDir = await MistakeNative.imagesDir();
     if (notesDir == null || notesDir.isEmpty) {
-      throw BackupException('拿不到便签图片目录，暂时不能导出');
+      throw BackupException(_s('拿不到便签图片目录，暂时不能导出', 'The note image folder is unavailable, so the export cannot run yet'));
     }
     if (mistakeDir == null || mistakeDir.isEmpty) {
-      throw BackupException('拿不到错题图片目录，暂时不能导出');
+      throw BackupException(_s('拿不到错题图片目录，暂时不能导出', 'The mistake image folder is unavailable, so the export cannot run yet'));
     }
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     await prefs.reload();
@@ -89,7 +94,7 @@ class BackupService {
     final DateTime createdAt = DateTime.parse(packed['createdAt'] as String);
     final String? cache = await TransferService.cacheDir();
     if (cache == null || cache.isEmpty) {
-      throw BackupException('拿不到缓存目录，备份没地方落');
+      throw BackupException(_s('拿不到缓存目录，备份没地方落', 'The cache folder is unavailable, so there is nowhere to write the backup'));
     }
     final Directory dir = Directory('$cache${Platform.pathSeparator}exports');
     if (!await dir.exists()) {
@@ -149,7 +154,7 @@ class BackupService {
   }) async {
     final File file = File(path);
     if (!await file.exists()) {
-      throw BackupException('文件不见了，可能被移走了');
+      throw BackupException(_s('文件不见了，可能被移走了', 'The file is gone; it may have been moved'));
     }
     final Uint8List bytes = await file.readAsBytes();
     final Map<String, Object?> decoded = await _runWithProgress(_makeOpenJob(bytes, password), onProgress);
@@ -173,11 +178,11 @@ class BackupService {
   }) async {
     final Set<String> selected = moduleIds == null ? Set<String>.of(kAllBackupModuleIds) : Set<String>.of(moduleIds);
     if (selected.isEmpty) {
-      throw BackupException('至少勾选一个要恢复的模块');
+      throw BackupException(_s('至少勾选一个要恢复的模块', 'Tick at least one module to restore'));
     }
     for (final String id in selected) {
       if (backupModuleById(id) == null) {
-        throw BackupException('恢复范围里有不认识的模块：$id');
+        throw BackupException(_s('恢复范围里有不认识的模块：$id', 'Unknown module in the restore scope: $id'));
       }
     }
 
@@ -197,13 +202,13 @@ class BackupService {
     if (restoreNotes) {
       notesDir = noteImagesDir ?? await TransferService.noteImagesDir();
       if (notesDir == null || notesDir.isEmpty) {
-        throw BackupException('拿不到便签图片目录，恢复中止');
+        throw BackupException(_s('拿不到便签图片目录，恢复中止', 'The note image folder is unavailable; the restore was stopped'));
       }
     }
     if (restoreMistakes) {
       mistakesDir = mistakeImagesDir ?? await MistakeNative.imagesDir();
       if (mistakesDir == null || mistakesDir.isEmpty) {
-        throw BackupException('拿不到错题图片目录，恢复中止');
+        throw BackupException(_s('拿不到错题图片目录，恢复中止', 'The mistake image folder is unavailable; the restore was stopped'));
       }
     }
 
@@ -382,11 +387,13 @@ Future<Map<String, Object?>> _runPacking(
 }
 
 Future<Map<String, Object?>> Function(SendPort?) _makePackJob(Map<String, Object?> inputs, String password) {
-  return (SendPort? progress) => _packBackupInIsolate(inputs, password, progress);
+  final bool english = _en;
+  return (SendPort? progress) => _packBackupInIsolate(inputs, password, progress, english);
 }
 
 Future<Map<String, Object?>> Function(SendPort?) _makeOpenJob(Uint8List bytes, String password) {
-  return (SendPort? progress) async => _openBackupInIsolate(bytes, password, progress);
+  final bool english = _en;
+  return (SendPort? progress) async => _openBackupInIsolate(bytes, password, progress, english);
 }
 
 /// 在后台 isolate 执行 [job]，并把它通过 [SendPort] 发回的阶段消息转成回调。
@@ -416,6 +423,14 @@ Future<T> _runWithProgress<T>(Future<T> Function(SendPort? progress) job, Backup
   }
 }
 
+/// 后台 isolate 没有 SharedPreferences，语言得由调用方显式带过来，
+/// 否则异常文案会回落中文。
+void _syncIsolateLanguage(bool english) {
+  LanguageStore.instance.language.value = english
+      ? AppLanguage.en
+      : AppLanguage.zh;
+}
+
 /// 闭包只能在这个函数里创建：它的上下文只有 [job] 和 [progress]，
 /// 不会把调用方的页面状态、Timer 或回调链一起捕获进 isolate 消息。
 Future<T> _spawnInIsolate<T>(Future<T> Function(SendPort? progress) job, SendPort? progress) {
@@ -428,9 +443,11 @@ void _sendProgress(SendPort? progress, String stage, {int? done, int? total}) {
 
 Future<Map<String, Object?>> _packBackupInIsolate(
   Map<String, Object?> inputs,
-  String password, [
+  String password,
   SendPort? progress,
-]) async {
+  bool english,
+) async {
+  _syncIsolateLanguage(english);
   try {
     final String notesDir = inputs['noteImagesDir'] as String;
     final String mistakeDir = inputs['mistakeImagesDir'] as String;
@@ -459,7 +476,13 @@ Future<Map<String, Object?>> _packBackupInIsolate(
   }
 }
 
-Map<String, Object?> _openBackupInIsolate(Uint8List bytes, String password, [SendPort? progress]) {
+Map<String, Object?> _openBackupInIsolate(
+  Uint8List bytes,
+  String password,
+  SendPort? progress,
+  bool english,
+) {
+  _syncIsolateLanguage(english);
   try {
     _sendProgress(progress, 'decrypting');
     final Uint8List plain = BackupCrypto.decrypt(bytes, password: password);
@@ -500,7 +523,7 @@ Map<String, Object?> _packedError(Object error) {
 
 void _throwIfPackedError(Map<String, Object?> data) {
   if (data['ok'] != false) return;
-  final String message = (data['message'] as String?) ?? '备份处理失败';
+  final String message = (data['message'] as String?) ?? _s('备份处理失败', 'The backup could not be processed');
   if (data['kind'] == 'crypto') {
     final Object? rawCode = data['code'];
     final BackupCryptoError code = rawCode is int && rawCode >= 0 && rawCode < BackupCryptoError.values.length

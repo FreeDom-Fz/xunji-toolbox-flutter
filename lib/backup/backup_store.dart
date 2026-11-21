@@ -2,8 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../i18n/app_language.dart';
 import '../services/transfer_service.dart';
 import 'backup_snapshot.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 本机备份留档：只保留最近若干份，避免每次导出都堆在应用私有目录里。
 ///
@@ -34,7 +39,7 @@ class BackupStore {
   }) async {
     final Directory? dir = root ?? await _rootDir();
     if (dir == null) {
-      throw BackupException('拿不到本机备份目录，留档失败');
+      throw BackupException(_s('拿不到本机备份目录，留档失败', 'The local backup folder is unavailable, so the copy could not be kept'));
     }
     if (!await dir.exists()) {
       await dir.create(recursive: true);
@@ -85,7 +90,7 @@ class BackupStore {
 
   static Future<void> delete(StoredBackup backup) async {
     if (!_isManagedName(backup.name)) {
-      throw BackupException('这个文件不是本机备份，不能从备份中心删除');
+      throw BackupException(_s('这个文件不是本机备份，不能从备份中心删除', 'This file is not a local backup and cannot be deleted from the backup centre'));
     }
     final File file = File(backup.path);
     final Directory dir = file.parent;
@@ -119,7 +124,7 @@ class BackupStore {
 
   static Future<void> setLocked(StoredBackup backup, bool locked) async {
     if (!_isManagedName(backup.name)) {
-      throw BackupException('这个文件不是本机备份，不能锁定');
+      throw BackupException(_s('这个文件不是本机备份，不能锁定', 'This file is not a local backup and cannot be locked'));
     }
     final Directory dir = File(backup.path).parent;
     final _BackupMeta meta = await _readMeta(dir);
@@ -146,7 +151,7 @@ class BackupStore {
     required int totalLimitBytes,
   }) async {
     final Directory? dir = root ?? await _rootDir();
-    if (dir == null) throw BackupException('拿不到本机备份目录，保留设置没保存');
+    if (dir == null) throw BackupException(_s('拿不到本机备份目录，保留设置没保存', 'The local backup folder is unavailable, so the retention settings were not saved'));
     if (!await dir.exists()) await dir.create(recursive: true);
     final _BackupMeta meta = await _readMeta(dir);
     meta.retention = BackupRetention(
@@ -278,7 +283,7 @@ class BackupStore {
       file = File('${dir.path}$sep$stem-$i.xbk');
       if (!await file.exists()) return file;
     }
-    throw BackupException('同名备份太多，先删一份再试');
+    throw BackupException(_s('同名备份太多，先删一份再试', 'Too many backups share this name; delete one and try again'));
   }
 
   static Future<_BackupMeta> _readMeta(Directory dir) async {
@@ -374,7 +379,7 @@ class StoredBackup {
   /// 锁定的备份不参与轮换清理和总容量清理；用户仍可手动删除。
   final bool locked;
 
-  String get kindLabel => auto ? '恢复前快照' : '手动备份';
+  String get kindLabel => auto ? _s('恢复前快照', 'Pre-restore snapshot') : _s('手动备份', 'Manual backup');
 }
 
 /// 文件名到时间的解析只认自己生成的格式；旧文件解析不了就用文件系统时间。

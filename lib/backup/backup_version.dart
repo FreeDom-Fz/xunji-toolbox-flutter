@@ -1,6 +1,11 @@
+import '../i18n/app_language.dart';
 import 'backup_exception.dart';
 import 'backup_format.dart';
 import 'backup_modules.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 一份已按当前格式规范化的 manifest。
 class NormalizedBackupManifest {
@@ -32,13 +37,13 @@ class BackupManifestMigrator {
     final Object? rawVersion = raw['version'];
     final int version = rawVersion is num ? rawVersion.toInt() : 0;
     if (version == 0) {
-      throw BackupException('备份头里没有版本号，无法确认格式');
+      throw BackupException(_s('备份头里没有版本号，无法确认格式', 'The backup header has no version number, so the format cannot be confirmed'));
     }
     if (version < kBackupMinVersion) {
-      throw BackupException('备份格式是 v$version，当前最低支持 v$kBackupMinVersion');
+      throw BackupException(_s('备份格式是 v$version，当前最低支持 v$kBackupMinVersion', 'The backup format is v$version; the oldest supported is v$kBackupMinVersion'));
     }
     if (version > kBackupVersion) {
-      throw BackupException('备份格式是 v$version，当前最高支持 v$kBackupVersion；请先升级 App');
+      throw BackupException(_s('备份格式是 v$version，当前最高支持 v$kBackupVersion；请先升级 App', 'The backup format is v$version; the newest supported is v$kBackupVersion. Update the app first.'));
     }
 
     Map<String, dynamic> data = Map<String, dynamic>.from(raw);

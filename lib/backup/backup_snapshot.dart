@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../i18n/app_language.dart';
 import '../memo/data/memo_crypto.dart';
 import 'backup_exception.dart';
 import 'backup_format.dart';
@@ -12,6 +13,10 @@ import 'backup_modules.dart';
 import 'backup_version.dart';
 
 export 'backup_exception.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 全量备份覆盖的持久化键。
 ///
@@ -108,7 +113,7 @@ class BackupDraft {
     }
     final List<int>? encoded = ZipEncoder().encode(archive);
     if (encoded == null || encoded.isEmpty) {
-      throw BackupException('备份压缩失败');
+      throw BackupException(_s('备份压缩失败', 'The backup could not be packed'));
     }
     return Uint8List.fromList(encoded);
   }
@@ -159,10 +164,10 @@ class BackupSnapshot {
     try {
       archive = ZipDecoder().decodeBytes(bytes, verify: true);
     } catch (_) {
-      throw BackupException('备份内容解不开，文件可能损坏');
+      throw BackupException(_s('备份内容解不开，文件可能损坏', 'The backup contents cannot be unpacked; the file may be damaged'));
     }
     if (archive.files.length > kMaxRestoreFiles) {
-      throw BackupException('备份里的文件太多，已停止恢复');
+      throw BackupException(_s('备份里的文件太多，已停止恢复', 'The backup holds too many files; the restore was stopped'));
     }
 
     int total = 0;
@@ -170,7 +175,7 @@ class BackupSnapshot {
       if (!file.isFile) continue;
       total += file.size;
       if (total > kMaxRestoreBytes) {
-        throw BackupException('备份解压后超过 256MB，已停止恢复');
+        throw BackupException(_s('备份解压后超过 256MB，已停止恢复', 'The unpacked backup is over 256 MB; the restore was stopped'));
       }
     }
 
@@ -182,24 +187,24 @@ class BackupSnapshot {
       }
     }
     if (manifestFile == null) {
-      throw BackupException('备份里没有 manifest.json');
+      throw BackupException(_s('备份里没有 manifest.json', 'The backup has no manifest.json'));
     }
     if (manifestFile.size > kMaxManifestBytes) {
-      throw BackupException('备份头大得不像这个 App 的数据');
+      throw BackupException(_s('备份头大得不像这个 App 的数据', 'The backup header is far too large for data from this app'));
     }
 
     Map<String, dynamic> manifest;
     try {
       final Object? decoded = jsonDecode(utf8.decode(manifestFile.content as List<int>));
       if (decoded is! Map<String, dynamic>) {
-        throw const FormatException('manifest 不是对象');
+        throw FormatException(_s('manifest 不是对象', 'The manifest is not an object'));
       }
       manifest = decoded;
     } catch (_) {
-      throw BackupException('备份头读不出来');
+      throw BackupException(_s('备份头读不出来', 'The backup header cannot be read'));
     }
     if (manifest['schema'] != kBackupSchema) {
-      throw BackupException('这不是寻烬的全量备份');
+      throw BackupException(_s('这不是寻烬的全量备份', 'This is not an Xunji full backup'));
     }
     final NormalizedBackupManifest normalized = BackupManifestMigrator.normalize(manifest);
     manifest = normalized.data;
@@ -231,7 +236,7 @@ class BackupSnapshot {
 
   static List<BackupArchiveImage> _readImages(Archive archive, Object? rawList, String folder) {
     if (rawList == null) return <BackupArchiveImage>[];
-    if (rawList is! List) throw BackupException('备份里的图片清单格式不对');
+    if (rawList is! List) throw BackupException(_s('备份里的图片清单格式不对', 'The image list inside the backup has the wrong format'));
     final Map<String, ArchiveFile> byName = <String, ArchiveFile>{
       for (final ArchiveFile file in archive.files)
         if (file.isFile) file.name: file,
@@ -241,7 +246,7 @@ class BackupSnapshot {
       if (raw is! Map) continue;
       final String name = (raw['name'] as String?) ?? '';
       if (!_isSafeBaseName(name)) {
-        throw BackupException('备份里的图片名不安全：$name');
+        throw BackupException(_s('备份里的图片名不安全：$name', 'Unsafe image file name inside the backup: $name'));
       }
       final ArchiveFile? file = byName['$folder/$name'];
       if (file == null || !file.isFile) continue;
@@ -351,7 +356,7 @@ Map<String, dynamic> _encodePref(Object value) {
 }
 
 Map<String, dynamic> _readPrefs(Object? raw) {
-  if (raw is! Map) throw BackupException('备份里没有可恢复的数据');
+  if (raw is! Map) throw BackupException(_s('备份里没有可恢复的数据', 'The backup holds no data to restore'));
   final Map<String, dynamic> result = <String, dynamic>{};
   for (final String key in kBackupPrefKeys) {
     final Object? item = raw[key];
@@ -376,7 +381,7 @@ Map<String, dynamic> _readPrefs(Object? raw) {
       };
     }
   }
-  if (result.isEmpty) throw BackupException('备份里没有可恢复的数据');
+  if (result.isEmpty) throw BackupException(_s('备份里没有可恢复的数据', 'The backup holds no data to restore'));
   return result;
 }
 

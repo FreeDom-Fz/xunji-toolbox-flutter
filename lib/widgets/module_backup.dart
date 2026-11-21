@@ -2,10 +2,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
 import '../services/transfer_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
 import 'simple_sheet.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 新模块（工时 / 专注 / 健身）共用的备份与恢复入口
 ///
@@ -40,23 +45,24 @@ class ModuleBackup {
   }) {
     final Object? decoded = jsonDecode(raw);
     if (decoded is! Map) {
-      throw const FormatException('不是一个 JSON 对象');
+      throw FormatException(_s('不是一个 JSON 对象', 'The file is not a JSON object'));
     }
     final Object? k = decoded['kind'];
     if (k == '$kind-backup') {
       final Object? data = decoded['data'];
       if (data is! Map) {
-        throw const FormatException('备份文件里没有数据段');
+        throw FormatException(_s('备份文件里没有数据段', 'The backup file has no data section'));
       }
       return jsonEncode(data);
     }
     if (k == null) {
       // 兼容：有人直接把 store 的 JSON 存成了文件
       if (_looksLike(kind, decoded)) return raw;
-      throw FormatException('这个文件里没有「$label」的数据');
+      throw FormatException(_s('这个文件里没有「$label」的数据', 'This file holds no data for “$label”'));
     }
     final String owner = (decoded['module'] as String?) ?? '$k';
-    throw FormatException('这个备份属于「$owner」，不是「$label」的');
+    throw FormatException(_s('这个备份属于「$owner」，不是「$label」的',
+        'This backup belongs to “$owner”, not “$label”'));
   }
 
   static bool _looksLike(String kind, Map<dynamic, dynamic> json) {
@@ -80,7 +86,8 @@ class ModuleBackup {
     required String label,
     required String moduleJson,
   }) {
-    final String name = '寻烬-$label备份-${_stamp()}.json';
+    final String name =
+        _en ? 'Xunji-$label-Backup-${_stamp()}.json' : '寻烬-$label备份-${_stamp()}.json';
     return TransferService.shareTreeJson(
       json: encode(kind: kind, label: label, moduleJson: moduleJson),
       fileName: name,
@@ -108,28 +115,33 @@ Future<void> showModuleBackupSheet({
 }) async {
   final String? action = await showAppSheet<String>(
     context,
-    title: '$label · 数据备份',
+    title: _s('$label · 数据备份', '$label · Data backup'),
     children: <Widget>[
-      SheetSection('备份文件'),
+      SheetSection(_s('备份文件', 'Backup file')),
       Builder(
         builder: (BuildContext ctx) => SheetRow(
-          title: '导出 JSON 备份',
-          subtitle: '生成到手机存储，再由系统分享面板保存或发送',
+          title: _s('导出 JSON 备份', 'Export a JSON backup'),
+          subtitle: _s('生成到手机存储，再由系统分享面板保存或发送',
+              'Save it to phone storage, then use the system share sheet to keep or send it'),
           onTap: () => Navigator.of(ctx).pop('export'),
         ),
       ),
       const SheetGap(),
       Builder(
         builder: (BuildContext ctx) => SheetRow(
-          title: '从文件恢复',
-          subtitle: '选一个「$label」的备份文件，整体替换当前数据',
+          title: _s('从文件恢复', 'Restore from a file'),
+          subtitle: _s('选一个「$label」的备份文件，整体替换当前数据',
+              'Pick a “$label” backup file to replace the current data as a whole'),
           onTap: () => Navigator.of(ctx).pop('restore'),
         ),
       ),
       _BackupHint(
-        text:
+        text: _s(
             '数据只存在本机，卸载即清空。导出的 JSON 里是明文，'
             '含备注这类私人内容，收好别外发；换手机时用它搬过去。',
+            'Data lives on this device only and is wiped on uninstall. '
+            'The exported JSON is plain text and includes private content such as remarks, '
+            'so keep it to yourself; use it to move data to a new phone.'),
       ),
     ],
   );
@@ -142,7 +154,12 @@ Future<void> showModuleBackupSheet({
       moduleJson: backupJson(),
     );
     if (!context.mounted) return;
-    _toast(context, path == null ? '备份失败，看看系统分享面板是否被拦' : '备份文件已生成，选个应用保存');
+    _toast(
+      context,
+      path == null
+          ? _s('备份失败，看看系统分享面板是否被拦', 'The backup failed; check whether the system share sheet was blocked')
+          : _s('备份文件已生成，选个应用保存', 'The backup file is ready; choose an app to keep it'),
+    );
     return;
   }
   if (action != 'restore') return;
@@ -152,7 +169,7 @@ Future<void> showModuleBackupSheet({
   if (picked == null) return;
   final String raw = picked['content'] ?? '';
   if (raw.isEmpty) {
-    _toast(context, '这个文件读不出内容');
+    _toast(context, _s('这个文件读不出内容', 'Nothing can be read from this file'));
     return;
   }
   final String moduleJson;
@@ -162,26 +179,29 @@ Future<void> showModuleBackupSheet({
     _toast(context, e.message);
     return;
   } catch (_) {
-    _toast(context, '不是「$label」的备份：文件结构读不懂');
+    _toast(context, _s('不是「$label」的备份：文件结构读不懂',
+        'Not a “$label” backup: the file structure cannot be read'));
     return;
   }
 
   final bool? ok = await showDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: Text('用这份备份替换「$label」的数据？'),
-      content: Text(
-        '当前数据是「${summary()}」，会被备份文件里的内容整体替换，恢复后不能撤销。\n'
-        '建议先把当前数据导出一份再恢复。',
-      ),
+      title: Text(_s('用这份备份替换「$label」的数据？', 'Replace “$label” data with this backup?')),
+      content: Text(_s(
+          '当前数据是「${summary()}」，会被备份文件里的内容整体替换，恢复后不能撤销。\n'
+          '建议先把当前数据导出一份再恢复。',
+          'Current data: “${summary()}”. It will be replaced as a whole by the file contents, '
+          'and a restore cannot be undone.\n'
+          'Export the current data first as a precaution.')),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('先不动'),
+          child: Text(_s('先不动', 'Keep as is')),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('替换'),
+          child: Text(_s('替换', 'Replace')),
         ),
       ],
     ),
@@ -190,10 +210,10 @@ Future<void> showModuleBackupSheet({
   try {
     await restore(moduleJson);
     if (!context.mounted) return;
-    _toast(context, '已恢复：$label');
+    _toast(context, _s('已恢复：$label', 'Restored: $label'));
   } catch (e) {
     if (!context.mounted) return;
-    _toast(context, '恢复失败：$e');
+    _toast(context, _s('恢复失败：$e', 'Restore failed: $e'));
   }
 }
 

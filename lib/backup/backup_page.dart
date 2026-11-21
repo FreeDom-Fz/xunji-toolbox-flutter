@@ -10,6 +10,7 @@ import '../focus/data/focus_store.dart';
 import '../ledger/data/ledger_store.dart';
 import '../memo/data/memo_store.dart';
 import '../mistake/data/mistake_store.dart';
+import '../i18n/app_language.dart';
 import '../services/transfer_service.dart';
 import '../tax/data/tax_store.dart';
 import '../theme/seed_store.dart';
@@ -40,6 +41,10 @@ enum _ExportAction { save, share, none }
 enum _StoredAction { restore, save, share, lock, delete }
 
 class _BackupPageState extends State<BackupPage> {
+  bool get _en => LanguageStore.instance.isEnglish;
+
+  String _s(String zh, String en) => _en ? en : zh;
+
   bool _busy = false;
   String _busyLabel = '';
   String _busyStage = '';
@@ -70,9 +75,9 @@ class _BackupPageState extends State<BackupPage> {
       appBar: AppBar(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        title: const Text(
-          '备份与迁移',
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+        title: Text(
+          _s('备份与迁移', 'Backup & migration'),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
         ),
       ),
       body: Stack(
@@ -82,32 +87,50 @@ class _BackupPageState extends State<BackupPage> {
             children: <Widget>[
               _hero(scheme),
               const SizedBox(height: 14),
-              _section('备份范围', '全部模块的数据与图片，外加外观设置'),
+              _section(
+                _s('备份范围', 'What is included'),
+                _s('全部模块的数据与图片，外加外观设置', 'Every module’s data and images, plus appearance settings'),
+              ),
               const SizedBox(height: 8),
               _coverage(scheme),
               const SizedBox(height: 16),
-              _section('操作', '导出与恢复都要先输入口令'),
+              _section(
+                _s('操作', 'Actions'),
+                _s('导出与恢复都要先输入口令', 'Both export and restore ask for a password first'),
+              ),
               const SizedBox(height: 8),
               _actionCard(scheme),
               const SizedBox(height: 16),
-              _section('单模块明文导出', '只要一个模块的 JSON，可单独查看或搬到别的设备'),
+              _section(
+                _s('单模块明文导出', 'Single-module plain export'),
+                _s('只要一个模块的 JSON，可单独查看或搬到别的设备', 'A JSON file for one module only, to inspect or move to another device'),
+              ),
               const SizedBox(height: 8),
               _moduleExportCard(scheme),
               const SizedBox(height: 16),
               _section(
-                '本机备份',
-                '手动备份留最近 ${_retention.manualKeep} 份，恢复前快照留最近 ${_retention.autoKeep} 份',
+                _s('本机备份', 'Backups on this device'),
+                _s(
+                  '手动备份留最近 ${_retention.manualKeep} 份，恢复前快照留最近 ${_retention.autoKeep} 份',
+                  'Keeps the last ${_retention.manualKeep} manual backups and the last ${_retention.autoKeep} pre-restore snapshots',
+                ),
               ),
               const SizedBox(height: 8),
               _localBackupsCard(scheme),
               const SizedBox(height: 16),
-              _section('三条必须知道的规则', '这不是一句免责声明，是格式本身的约束'),
+              _section(
+                _s('三条必须知道的规则', 'Three rules worth knowing'),
+                _s('这不是一句免责声明，是格式本身的约束', 'Not a disclaimer: these are constraints of the format itself'),
+              ),
               const SizedBox(height: 8),
               _rulesCard(scheme),
               const SizedBox(height: 16),
               Center(
                 child: Text(
-                  '备份文件后缀 .xbk，只在你自己选的位置保存；App 不上传。',
+                  _s(
+                    '备份文件后缀 .xbk，只在你自己选的位置保存；App 不上传。',
+                    'Backup files end in .xbk and only go where you save them; the app never uploads them.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 11,
@@ -159,8 +182,10 @@ class _BackupPageState extends State<BackupPage> {
                               const SizedBox(width: 12),
                               Text(
                                 _busyLabel.isEmpty
-                                    ? '正在处理，先别离开这一页'
-                                    : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
+                                    ? _s('正在处理，先别离开这一页', 'Working — do not leave this page')
+                                    : _en
+                                        ? '$_busyLabel — do not leave this page${_busySeconds > 0 ? ' · $_busySeconds s elapsed' : ''}'
+                                        : '$_busyLabel中，先别离开这一页${_busySeconds > 0 ? ' · 已等待 $_busySeconds 秒' : ''}',
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: scheme.onSurface,
@@ -248,7 +273,7 @@ class _BackupPageState extends State<BackupPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '一份文件装下全部模块',
+                  _s('一份文件装下全部模块', 'One file holds every module'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -257,7 +282,10 @@ class _BackupPageState extends State<BackupPage> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '加密、离线、可校验；备份不会上传到任何服务器，口令也不会写进文件。',
+                  _s(
+                    '加密、离线、可校验；备份不会上传到任何服务器，口令也不会写进文件。',
+                    'Encrypted, offline and verifiable; the backup never goes to a server, and the password is never written into the file.',
+                  ),
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
@@ -293,17 +321,17 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Widget _coverage(ColorScheme scheme) {
-    const List<(IconData, String)> modules = <(IconData, String)>[
-      (Icons.menu_book_outlined, '错题本'),
-      (Icons.account_balance_wallet_outlined, '账本'),
-      (Icons.schedule_outlined, '工时'),
-      (Icons.timer_outlined, '专注'),
-      (Icons.fitness_center_outlined, '体重训练'),
-      (Icons.sticky_note_2_outlined, '便签'),
-      (Icons.account_tree_outlined, '认知树'),
-      (Icons.hourglass_bottom_outlined, '倒计时'),
-      (Icons.calculate_outlined, '计算器'),
-      (Icons.password_outlined, '密码保险箱'),
+    final List<(IconData, String)> modules = <(IconData, String)>[
+      (Icons.menu_book_outlined, _s('错题本', 'Mistakes')),
+      (Icons.account_balance_wallet_outlined, _s('账本', 'Ledger')),
+      (Icons.schedule_outlined, _s('工时', 'Timesheet')),
+      (Icons.timer_outlined, _s('专注', 'Focus')),
+      (Icons.fitness_center_outlined, _s('体重训练', 'Fitness')),
+      (Icons.sticky_note_2_outlined, _s('便签', 'Notes')),
+      (Icons.account_tree_outlined, _s('认知树', 'Tree')),
+      (Icons.hourglass_bottom_outlined, _s('倒计时', 'Countdown')),
+      (Icons.calculate_outlined, _s('计算器', 'Calculators')),
+      (Icons.password_outlined, _s('密码保险箱', 'Vault')),
     ];
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
@@ -367,7 +395,7 @@ class _BackupPageState extends State<BackupPage> {
             child: FilledButton.icon(
               onPressed: _busy ? null : _startExport,
               icon: const Icon(Icons.lock_outline_rounded, size: 18),
-              label: const Text('导出加密备份'),
+              label: Text(_s('导出加密备份', 'Export encrypted backup')),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
               ),
@@ -379,7 +407,7 @@ class _BackupPageState extends State<BackupPage> {
             child: OutlinedButton.icon(
               onPressed: _busy ? null : _pickAndRestore,
               icon: const Icon(Icons.restore_rounded, size: 18),
-              label: const Text('从备份恢复'),
+              label: Text(_s('从备份恢复', 'Restore from a backup')),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
               ),
@@ -387,7 +415,10 @@ class _BackupPageState extends State<BackupPage> {
           ),
           const SizedBox(height: 8),
           Text(
-            '恢复按勾选覆盖，不是合并；未勾选的模块保持本机现状，覆盖前会自动留一份当前数据的快照。',
+            _s(
+              '恢复按勾选覆盖，不是合并；未勾选的模块保持本机现状，覆盖前会自动留一份当前数据的快照。',
+              'Restoring overwrites what you tick, it does not merge; unticked modules stay as they are, and a snapshot of the current data is saved first.',
+            ),
             style: TextStyle(
               fontSize: 10.5,
               height: 1.45,
@@ -406,17 +437,32 @@ class _BackupPageState extends State<BackupPage> {
   /// 模块页顶栏只留高频动作。组件仍是 [showModuleBackupSheet]，导出与
   /// 单模块恢复都保留，能力不减。
   Widget _moduleExportCard(ColorScheme scheme) {
-    const List<(IconData, String, String, String)> rows =
+    final List<(IconData, String, String, String)> rows =
         <(IconData, String, String, String)>[
           (
             Icons.check_circle_outline_rounded,
-            '打卡',
+            _s('打卡', 'Check-in'),
             'checkin',
-            '习惯、连续天数与本月的打点',
+            _s('习惯、连续天数与本月的打点', 'Habits, streaks and this month’s marks'),
           ),
-          (Icons.schedule_outlined, '工时与工资', 'work', '班次、时薪与发薪日设置'),
-          (Icons.timer_outlined, '学习专注', 'focus', '每轮时长、科目与完成记录'),
-          (Icons.fitness_center_outlined, '体重与训练', 'fit', '称重记录与训练组数'),
+          (
+            Icons.schedule_outlined,
+            _s('工时与工资', 'Timesheet & pay'),
+            'work',
+            _s('班次、时薪与发薪日设置', 'Shifts, hourly rate and payday settings'),
+          ),
+          (
+            Icons.timer_outlined,
+            _s('学习专注', 'Study focus'),
+            'focus',
+            _s('每轮时长、科目与完成记录', 'Session length, subjects and completed runs'),
+          ),
+          (
+            Icons.fitness_center_outlined,
+            _s('体重与训练', 'Weight & workouts'),
+            'fit',
+            _s('称重记录与训练组数', 'Weigh-ins and workout sets'),
+          ),
         ];
     return Container(
       decoration: BoxDecoration(
@@ -492,7 +538,7 @@ class _BackupPageState extends State<BackupPage> {
         await showModuleBackupSheet(
           context: context,
           kind: 'checkin',
-          label: '打卡',
+          label: _s('打卡', 'Check-in'),
           backupJson: CheckInStore.instance.backupJson,
           summary: () => CheckInStore.instance.summary,
           restore: CheckInStore.instance.restoreFromJson,
@@ -501,11 +547,15 @@ class _BackupPageState extends State<BackupPage> {
         await showModuleBackupSheet(
           context: context,
           kind: 'work',
-          label: '工时与工资',
+          label: _s('工时与工资', 'Timesheet & pay'),
           backupJson: WorkStore.instance.backupJson,
           summary: () {
             final int total = WorkStore.instance.shifts.length;
-            return total == 0 ? '还没有班次' : '$total 个班次';
+            return total == 0
+                ? _s('还没有班次', 'No shifts yet')
+                : _en
+                    ? '$total shift${total == 1 ? '' : 's'}'
+                    : '$total 个班次';
           },
           restore: WorkStore.instance.restoreFromJson,
         );
@@ -513,11 +563,15 @@ class _BackupPageState extends State<BackupPage> {
         await showModuleBackupSheet(
           context: context,
           kind: 'focus',
-          label: '学习专注',
+          label: _s('学习专注', 'Study focus'),
           backupJson: FocusStore.instance.backupJson,
           summary: () {
             final int total = FocusStore.instance.sessions.length;
-            return total == 0 ? '还没有专注记录' : '$total 条专注记录';
+            return total == 0
+                ? _s('还没有专注记录', 'No focus sessions yet')
+                : _en
+                    ? '$total focus session${total == 1 ? '' : 's'}'
+                    : '$total 条专注记录';
           },
           restore: FocusStore.instance.restoreFromJson,
         );
@@ -525,13 +579,17 @@ class _BackupPageState extends State<BackupPage> {
         await showModuleBackupSheet(
           context: context,
           kind: 'fit',
-          label: '体重与训练',
+          label: _s('体重与训练', 'Weight & workouts'),
           backupJson: FitStore.instance.backupJson,
           summary: () {
             final int weights = FitStore.instance.weights.length;
             final int workouts = FitStore.instance.workouts.length;
-            if (weights == 0 && workouts == 0) return '还没有记录';
-            return '$weights 条称重 · $workouts 条训练';
+            if (weights == 0 && workouts == 0) {
+              return _s('还没有记录', 'No records yet');
+            }
+            return _en
+                ? '$weights weigh-in${weights == 1 ? '' : 's'} · $workouts workout${workouts == 1 ? '' : 's'}'
+                : '$weights 条称重 · $workouts 条训练';
           },
           restore: FitStore.instance.restoreFromJson,
         );
@@ -551,7 +609,7 @@ class _BackupPageState extends State<BackupPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              '还没有本机备份',
+              _s('还没有本机备份', 'No backups on this device yet'),
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -560,7 +618,10 @@ class _BackupPageState extends State<BackupPage> {
             ),
             const SizedBox(height: 4),
             Text(
-              '每次导出成功后会自动留一份加密包；覆盖恢复前也会自动留一份当前数据的快照。',
+              _s(
+                '每次导出成功后会自动留一份加密包；覆盖恢复前也会自动留一份当前数据的快照。',
+                'A copy of the encrypted file is kept after every export, and a snapshot of the current data is kept before any overwriting restore.',
+              ),
               style: TextStyle(
                 fontSize: 11,
                 height: 1.5,
@@ -577,7 +638,10 @@ class _BackupPageState extends State<BackupPage> {
                 visualDensity: VisualDensity.compact,
               ),
               icon: const Icon(Icons.tune_rounded, size: 16),
-              label: const Text('保留设置', style: TextStyle(fontSize: 11.5)),
+              label: Text(
+                _s('保留设置', 'Retention settings'),
+                style: const TextStyle(fontSize: 11.5),
+              ),
             ),
           ],
         ),
@@ -607,7 +671,9 @@ class _BackupPageState extends State<BackupPage> {
                   children: <Widget>[
                     Expanded(
                       child: Text(
-                        '共 ${_stored.length} 份 · ${_sizeText(totalBytes)} / 上限 ${_retention.totalLimitMb} MB',
+                        _en
+                            ? '${_stored.length} file${_stored.length == 1 ? '' : 's'} · ${_sizeText(totalBytes)} / limit ${_retention.totalLimitMb} MB'
+                            : '共 ${_stored.length} 份 · ${_sizeText(totalBytes)} / 上限 ${_retention.totalLimitMb} MB',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: overLimit
@@ -617,7 +683,9 @@ class _BackupPageState extends State<BackupPage> {
                       ),
                     ),
                     Text(
-                      overLimit ? '已超过上限' : '点一行管理',
+                      overLimit
+                          ? _s('已超过上限', 'Over the limit')
+                          : _s('点一行管理', 'Tap a row to manage'),
                       style: TextStyle(
                         fontSize: 10.5,
                         color: overLimit
@@ -632,7 +700,10 @@ class _BackupPageState extends State<BackupPage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    '总容量已超过上限；锁定项不会被自动清理。要腾空间，先删一份或调高上限。',
+                    _s(
+                      '总容量已超过上限；锁定项不会被自动清理。要腾空间，先删一份或调高上限。',
+                      'The total size is over the limit; locked files are not cleaned up automatically. Free space by deleting one or raising the limit.',
+                    ),
                     style: TextStyle(
                       fontSize: 10.5,
                       height: 1.45,
@@ -664,7 +735,10 @@ class _BackupPageState extends State<BackupPage> {
                   visualDensity: VisualDensity.compact,
                 ),
                 icon: const Icon(Icons.tune_rounded, size: 15),
-                label: const Text('保留设置', style: TextStyle(fontSize: 11)),
+                label: Text(
+                  _s('保留设置', 'Retention settings'),
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
               const Spacer(),
               TextButton.icon(
@@ -677,14 +751,20 @@ class _BackupPageState extends State<BackupPage> {
                   foregroundColor: scheme.error,
                 ),
                 icon: const Icon(Icons.delete_sweep_outlined, size: 15),
-                label: const Text('清空全部', style: TextStyle(fontSize: 11)),
+                label: Text(
+                  _s('清空全部', 'Clear all'),
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
             ],
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          '本机备份随卸载清掉；重要备份仍要另存到手机下载目录。',
+          _s(
+            '本机备份随卸载清掉；重要备份仍要另存到手机下载目录。',
+            'Backups on this device are lost when the app is uninstalled; keep important ones in your Downloads folder.',
+          ),
           style: TextStyle(fontSize: 10.5, color: scheme.onSurfaceVariant),
         ),
       ],
@@ -733,7 +813,7 @@ class _BackupPageState extends State<BackupPage> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '自动',
+                              _s('自动', 'Auto'),
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: scheme.primary,
@@ -753,7 +833,7 @@ class _BackupPageState extends State<BackupPage> {
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
-                              '已锁定',
+                              _s('已锁定', 'Locked'),
                               style: TextStyle(
                                 fontSize: 9.5,
                                 color: scheme.tertiary,
@@ -787,21 +867,30 @@ class _BackupPageState extends State<BackupPage> {
   }
 
   Widget _rulesCard(ColorScheme scheme) {
-    const List<(IconData, String, String)> rules = <(IconData, String, String)>[
+    final List<(IconData, String, String)> rules = <(IconData, String, String)>[
       (
         Icons.visibility_off_outlined,
-        '没有口令就没有数据',
-        '口令只用来派生密钥，不写进备份，也不上传；忘记后没有找回入口。',
+        _s('没有口令就没有数据', 'No password, no data'),
+        _s(
+          '口令只用来派生密钥，不写进备份，也不上传；忘记后没有找回入口。',
+          'The password only derives the key: it is not written into the backup and never uploaded. There is no recovery if you forget it.',
+        ),
       ),
       (
         Icons.warning_amber_rounded,
-        '只替换勾选的模块',
-        '勾选的模块整体换成备份里的那一份，未勾选的保持本机现状；覆盖前会自动留一份当前数据的快照。',
+        _s('只替换勾选的模块', 'Only ticked modules are replaced'),
+        _s(
+          '勾选的模块整体换成备份里的那一份，未勾选的保持本机现状；覆盖前会自动留一份当前数据的快照。',
+          'A ticked module is replaced wholesale by the backup version, unticked ones stay as they are, and a snapshot of the current data is saved first.',
+        ),
       ),
       (
         Icons.photo_library_outlined,
-        '图片跟着走',
-        '便签插图与错题图都在包里；恢复到新手机后路径会自动改到当前目录。',
+        _s('图片跟着走', 'Images come along'),
+        _s(
+          '便签插图与错题图都在包里；恢复到新手机后路径会自动改到当前目录。',
+          'Note images and mistake photos are in the file; after restoring on a new phone the paths follow the current folders automatically.',
+        ),
       ),
     ];
     return Container(
@@ -895,7 +984,12 @@ class _BackupPageState extends State<BackupPage> {
       await task();
       return true;
     } catch (error) {
-      if (mounted) await _showError('$label没完成', _errorText(error));
+      if (mounted) {
+        await _showError(
+          _en ? '$label did not finish' : '$label没完成',
+          _errorText(error),
+        );
+      }
       return false;
     } finally {
       _busyTicker?.cancel();
@@ -913,8 +1007,10 @@ class _BackupPageState extends State<BackupPage> {
     }
   }
 
-  void _onSnapshotProgress(BackupProgress progress) =>
-      _onBackupProgress(progress, prefix: '保存恢复前快照');
+  void _onSnapshotProgress(BackupProgress progress) => _onBackupProgress(
+    progress,
+    prefix: _s('保存恢复前快照', 'Saving pre-restore snapshot'),
+  );
 
   void _onBackupProgress(BackupProgress progress, {String? prefix}) {
     if (!mounted || !_busy) return;
@@ -929,25 +1025,25 @@ class _BackupPageState extends State<BackupPage> {
   String _backupStageLabel(String stage) {
     switch (stage) {
       case 'reading':
-        return '读取图片与设置';
+        return _s('读取图片与设置', 'Reading images and settings');
       case 'packing':
-        return '压缩打包';
+        return _s('压缩打包', 'Packing');
       case 'encrypting':
-        return '派生密钥并加密';
+        return _s('派生密钥并加密', 'Deriving the key and encrypting');
       case 'writing':
-        return '写入备份文件';
+        return _s('写入备份文件', 'Writing the backup file');
       case 'storing':
-        return '保存本机留档';
+        return _s('保存本机留档', 'Keeping a copy on this device');
       case 'decrypting':
-        return '解密备份';
+        return _s('解密备份', 'Decrypting the backup');
       case 'unpacking':
-        return '解包校验';
+        return _s('解包校验', 'Unpacking and checking');
       case 'restoringImages':
-        return '写回图片';
+        return _s('写回图片', 'Writing images back');
       case 'restoringSettings':
-        return '写入模块设置';
+        return _s('写入模块设置', 'Writing module settings');
       case 'done':
-        return '收尾';
+        return _s('收尾', 'Finishing up');
       default:
         return stage;
     }
@@ -962,7 +1058,7 @@ class _BackupPageState extends State<BackupPage> {
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('知道了'),
+            child: Text(_s('知道了', 'Got it')),
           ),
         ],
       ),
@@ -1004,18 +1100,25 @@ class _BackupPageState extends State<BackupPage> {
             void submit(_ExportAction action) {
               final String password = firstText;
               if (password.length < 8) {
-                setSheetState(() => error = '太短的口令：至少 8 个字符');
+                setSheetState(
+                  () => error = _s(
+                    '太短的口令：至少 8 个字符',
+                    'Password too short: at least 8 characters',
+                  ),
+                );
                 return;
               }
               if (secondText != password) {
-                setSheetState(() => error = '两次输入不一致');
+                setSheetState(
+                  () => error = _s('两次输入不一致', 'The two entries do not match'),
+                );
                 return;
               }
               Navigator.pop(sheetContext, (password, action));
             }
 
             return _SheetShell(
-              title: '设置备份口令',
+              title: _s('设置备份口令', 'Set a backup password'),
               child: Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -1025,7 +1128,10 @@ class _BackupPageState extends State<BackupPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '这个口令只用来加密这份备份。忘记口令，任何人也解不开，App 里没有找回入口。',
+                      _s(
+                        '这个口令只用来加密这份备份。忘记口令，任何人也解不开，App 里没有找回入口。',
+                        'This password only encrypts this backup. If you forget it, nobody can open the file, and the app has no way to recover it.',
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         height: 1.55,
@@ -1042,10 +1148,10 @@ class _BackupPageState extends State<BackupPage> {
                         firstText = value;
                         if (error != null) setSheetState(() => error = null);
                       },
-                      decoration: const InputDecoration(
-                        labelText: '备份口令',
-                        hintText: '至少 8 个字符',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: _s('备份口令', 'Backup password'),
+                        hintText: _s('至少 8 个字符', 'At least 8 characters'),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1059,9 +1165,9 @@ class _BackupPageState extends State<BackupPage> {
                         secondText = value;
                         if (error != null) setSheetState(() => error = null);
                       },
-                      decoration: const InputDecoration(
-                        labelText: '再输一次',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: _s('再输一次', 'Type it again'),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1081,14 +1187,14 @@ class _BackupPageState extends State<BackupPage> {
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => submit(_ExportAction.save),
-                            child: const Text('只保存到本机'),
+                            child: Text(_s('只保存到本机', 'Save locally')),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton(
                             onPressed: () => submit(_ExportAction.share),
-                            child: const Text('生成并分享'),
+                            child: Text(_s('生成并分享', 'Create and share')),
                           ),
                         ),
                       ],
@@ -1108,7 +1214,7 @@ class _BackupPageState extends State<BackupPage> {
   Future<void> _export(String password, _ExportAction action) async {
     BackupExportResult? result;
     bool shared = false;
-    final bool ok = await _runBusy('导出', () async {
+    final bool ok = await _runBusy(_s('导出', 'Export'), () async {
       result = await BackupService.export(
         password: password,
         onProgress: _onBackupProgress,
@@ -1135,14 +1241,16 @@ class _BackupPageState extends State<BackupPage> {
       builder: (BuildContext context) {
         final ColorScheme scheme = Theme.of(context).colorScheme;
         return AlertDialog(
-          title: const Text('备份已生成'),
+          title: Text(_s('备份已生成', 'Backup created')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${_stamp(result.createdAt)} · ${_sizeText(result.bytes)} · ${result.imageCount} 张图片',
+                  _en
+                      ? '${_stamp(result.createdAt)} · ${_sizeText(result.bytes)} · ${result.imageCount} image${result.imageCount == 1 ? '' : 's'}'
+                      : '${_stamp(result.createdAt)} · ${_sizeText(result.bytes)} · ${result.imageCount} 张图片',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: scheme.onSurfaceVariant,
@@ -1153,7 +1261,9 @@ class _BackupPageState extends State<BackupPage> {
                 const SizedBox(height: 10),
                 if (result.stored != null)
                   Text(
-                    '本机已留一份：${result.stored!.name}',
+                    _en
+                        ? 'A copy is kept on this device: ${_fileNameText(result.stored!.name)}'
+                        : '本机已留一份：${result.stored!.name}',
                     style: TextStyle(
                       fontSize: 11,
                       height: 1.5,
@@ -1162,7 +1272,10 @@ class _BackupPageState extends State<BackupPage> {
                   )
                 else
                   Text(
-                    '本机留档没成功。这个文件只在缓存里，系统清缓存后可能消失。',
+                    _s(
+                      '本机留档没成功。这个文件只在缓存里，系统清缓存后可能消失。',
+                      'The copy on this device could not be kept. This file only lives in the cache and may disappear when the system clears it.',
+                    ),
                     style: TextStyle(
                       fontSize: 11,
                       height: 1.5,
@@ -1172,8 +1285,14 @@ class _BackupPageState extends State<BackupPage> {
                 const SizedBox(height: 8),
                 Text(
                   shared
-                      ? '已经拉起分享面板；也可以再保存一份到下载目录。'
-                      : '缓存里的文件会被系统清掉；要长期保存，另存到下载目录。',
+                      ? _s(
+                          '已经拉起分享面板；也可以再保存一份到下载目录。',
+                          'The share sheet is open; you can also save another copy to Downloads.',
+                        )
+                      : _s(
+                          '缓存里的文件会被系统清掉；要长期保存，另存到下载目录。',
+                          'Files in the cache get cleared by the system; for long-term storage, save a copy to Downloads.',
+                        ),
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
@@ -1186,15 +1305,15 @@ class _BackupPageState extends State<BackupPage> {
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.pop(context, _ExportAction.none),
-              child: const Text('关闭'),
+              child: Text(_s('关闭', 'Close')),
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, _ExportAction.save),
-              child: const Text('保存到下载目录'),
+              child: Text(_s('保存到下载目录', 'Save to Downloads')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, _ExportAction.share),
-              child: const Text('分享'),
+              child: Text(_s('分享', 'Share')),
             ),
           ],
         );
@@ -1207,26 +1326,32 @@ class _BackupPageState extends State<BackupPage> {
       await _sharePath(
         result.path,
         result.stored?.name ?? _fileNameOf(result.path),
-        '备份',
+        _s('备份', 'Backup'),
       );
     }
   }
 
   Future<void> _saveExportToDownloads(BackupExportResult result) async {
     String? saved;
-    await _runBusy('保存', () async {
+    await _runBusy(_s('保存', 'Save'), () async {
       saved = await TransferService.saveToDownloads(
         path: result.path,
-        name: result.stored?.name ?? _fileNameOf(result.path),
+        name: _fileNameText(result.stored?.name ?? _fileNameOf(result.path)),
         mime: 'application/octet-stream',
       );
     });
     if (!mounted) return;
     if (saved == null || saved!.isEmpty) {
-      await _showError('保存没完成', '系统没有把文件写进下载目录。可以改用分享面板，或稍后再试。');
+      await _showError(
+        _s('保存没完成', 'Save did not finish'),
+        _s(
+          '系统没有把文件写进下载目录。可以改用分享面板，或稍后再试。',
+          'The system did not write the file into Downloads. Try the share sheet instead, or try again later.',
+        ),
+      );
       return;
     }
-    _snack('已保存到 $saved');
+    _snack(_s('已保存到 $saved', 'Saved to $saved'));
   }
 
   Future<void> _pickAndRestore() async {
@@ -1236,7 +1361,10 @@ class _BackupPageState extends State<BackupPage> {
     if (!mounted || picked == null) return;
     final String path = picked['path'] ?? '';
     if (path.isEmpty) {
-      await _showError('没有选到文件', '系统选择器返回的路径是空的。');
+      await _showError(
+        _s('没有选到文件', 'No file was picked'),
+        _s('系统选择器返回的路径是空的。', 'The system picker returned an empty path.'),
+      );
       return;
     }
     await _restoreFromPath(path, label: picked['name'] ?? _fileNameOf(path));
@@ -1247,7 +1375,7 @@ class _BackupPageState extends State<BackupPage> {
     if (!mounted || password == null) return;
 
     BackupSnapshot? snapshot;
-    final bool opened = await _runBusy('解锁备份', () async {
+    final bool opened = await _runBusy(_s('解锁备份', 'Unlock backup'), () async {
       snapshot = await BackupService.open(
         path: path,
         password: password,
@@ -1264,7 +1392,7 @@ class _BackupPageState extends State<BackupPage> {
 
     BackupRestoreResult? restored;
     StoredBackup? saved;
-    final bool done = await _runBusy('恢复备份', () async {
+    final bool done = await _runBusy(_s('恢复备份', 'Restore backup'), () async {
       // 先留全量快照再写回；快照写失败就中止，避免恢复后没有退路。
       saved = await BackupService.snapshotBeforeRestore(
         password: password,
@@ -1299,14 +1427,16 @@ class _BackupPageState extends State<BackupPage> {
             void submit() {
               final String password = passwordText;
               if (password.isEmpty) {
-                setSheetState(() => error = '口令不能为空');
+                setSheetState(
+                  () => error = _s('口令不能为空', 'The password cannot be empty'),
+                );
                 return;
               }
               Navigator.pop(sheetContext, password);
             }
 
             return _SheetShell(
-              title: '输入备份口令',
+              title: _s('输入备份口令', 'Enter the backup password'),
               child: Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewInsetsOf(context).bottom,
@@ -1317,7 +1447,7 @@ class _BackupPageState extends State<BackupPage> {
                   children: <Widget>[
                     if (label != null && label.isNotEmpty) ...<Widget>[
                       Text(
-                        '文件：$label',
+                        _s('文件：$label', 'File: ${_fileNameText(label)}'),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1328,7 +1458,10 @@ class _BackupPageState extends State<BackupPage> {
                       const SizedBox(height: 8),
                     ],
                     Text(
-                      '先解密并预览，确认以后才会覆盖当前数据。',
+                      _s(
+                        '先解密并预览，确认以后才会覆盖当前数据。',
+                        'The file is decrypted and previewed first; nothing is overwritten until you confirm.',
+                      ),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1345,9 +1478,9 @@ class _BackupPageState extends State<BackupPage> {
                         if (error != null) setSheetState(() => error = null);
                       },
                       onSubmitted: (_) => submit(),
-                      decoration: const InputDecoration(
-                        labelText: '备份口令',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: _s('备份口令', 'Backup password'),
+                        border: const OutlineInputBorder(),
                         isDense: true,
                       ),
                     ),
@@ -1367,14 +1500,14 @@ class _BackupPageState extends State<BackupPage> {
                         Expanded(
                           child: TextButton(
                             onPressed: () => Navigator.pop(sheetContext),
-                            child: const Text('取消'),
+                            child: Text(_s('取消', 'Cancel')),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton(
                             onPressed: submit,
-                            child: const Text('解锁并预览'),
+                            child: Text(_s('解锁并预览', 'Unlock')),
                           ),
                         ),
                       ],
@@ -1399,9 +1532,10 @@ class _BackupPageState extends State<BackupPage> {
       context: context,
       snapshot: snapshot,
       label: label,
-      metaText:
-          '备份创建于 ${_stamp(snapshot.createdAt)} · 格式 ${snapshot.versionLabel} · '
-          '${_sizeText(snapshot.compressedBytes)} · ${snapshot.imageCount} 张图片',
+      metaText: _en
+          ? 'Created ${_stamp(snapshot.createdAt)} · format ${snapshot.versionLabel} · ${_sizeText(snapshot.compressedBytes)} · ${snapshot.imageCount} image${snapshot.imageCount == 1 ? '' : 's'}'
+          : '备份创建于 ${_stamp(snapshot.createdAt)} · 格式 ${snapshot.versionLabel} · '
+                '${_sizeText(snapshot.compressedBytes)} · ${snapshot.imageCount} 张图片',
     );
   }
 
@@ -1413,14 +1547,16 @@ class _BackupPageState extends State<BackupPage> {
     return showDialog<void>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('恢复完成'),
+        title: Text(_s('恢复完成', 'Restore finished')),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                '已按勾选恢复 ${result.modules.length} 项内容、${result.imageCount} 张图片；未勾选的模块保持原样。',
+                _en
+                    ? 'Restored ${result.modules.length} module${result.modules.length == 1 ? '' : 's'} and ${result.imageCount} image${result.imageCount == 1 ? '' : 's'}; unticked modules were left alone.'
+                    : '已按勾选恢复 ${result.modules.length} 项内容、${result.imageCount} 张图片；未勾选的模块保持原样。',
                 style: TextStyle(
                   fontSize: 11.5,
                   color: scheme.onSurfaceVariant,
@@ -1433,7 +1569,9 @@ class _BackupPageState extends State<BackupPage> {
               const SizedBox(height: 10),
               if (saved != null)
                 Text(
-                  '恢复前快照已保存：${saved.name}',
+                  _en
+                      ? 'Pre-restore snapshot saved: ${_fileNameText(saved.name)}'
+                      : '恢复前快照已保存：${saved.name}',
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
@@ -1442,7 +1580,10 @@ class _BackupPageState extends State<BackupPage> {
                 )
               else
                 Text(
-                  '恢复前快照没保存成功，但恢复已经完成。',
+                  _s(
+                    '恢复前快照没保存成功，但恢复已经完成。',
+                    'The pre-restore snapshot could not be saved, but the restore was completed.',
+                  ),
                   style: TextStyle(
                     fontSize: 11,
                     height: 1.5,
@@ -1455,7 +1596,7 @@ class _BackupPageState extends State<BackupPage> {
         actions: <Widget>[
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('完成'),
+            child: Text(_s('完成', 'Done')),
           ),
         ],
       ),
@@ -1505,7 +1646,7 @@ class _BackupPageState extends State<BackupPage> {
               ),
               const SizedBox(height: 4),
               Text(
-                item.name,
+                _fileNameText(item.name),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1516,8 +1657,14 @@ class _BackupPageState extends State<BackupPage> {
               const SizedBox(height: 8),
               Text(
                 item.locked
-                    ? '已锁定：不参与份数与容量清理，但仍可手动删除。'
-                    : '未锁定：份数或容量超限时，最旧的一份会先被清理。',
+                    ? _s(
+                        '已锁定：不参与份数与容量清理，但仍可手动删除。',
+                        'Locked: skipped by count and size clean-up, but it can still be deleted by hand.',
+                      )
+                    : _s(
+                        '未锁定：份数或容量超限时，最旧的一份会先被清理。',
+                        'Not locked: when the count or size limit is exceeded, the oldest file is cleaned up first.',
+                      ),
                 style: TextStyle(
                   fontSize: 11,
                   height: 1.45,
@@ -1530,19 +1677,19 @@ class _BackupPageState extends State<BackupPage> {
               _storedActionButton(
                 scheme,
                 icon: Icons.restore_rounded,
-                label: '从这份恢复',
+                label: _s('从这份恢复', 'Restore from this file'),
                 onTap: () => Navigator.pop(sheetContext, _StoredAction.restore),
               ),
               _storedActionButton(
                 scheme,
                 icon: Icons.download_outlined,
-                label: '保存到下载目录',
+                label: _s('保存到下载目录', 'Save to Downloads'),
                 onTap: () => Navigator.pop(sheetContext, _StoredAction.save),
               ),
               _storedActionButton(
                 scheme,
                 icon: Icons.ios_share_outlined,
-                label: '分享',
+                label: _s('分享', 'Share'),
                 onTap: () => Navigator.pop(sheetContext, _StoredAction.share),
               ),
               const SizedBox(height: 4),
@@ -1558,7 +1705,11 @@ class _BackupPageState extends State<BackupPage> {
                             : Icons.lock_outline_rounded,
                         size: 17,
                       ),
-                      label: Text(item.locked ? '解锁这份' : '锁定这份'),
+                      label: Text(
+                        item.locked
+                            ? _s('解锁这份', 'Unlock')
+                            : _s('锁定这份', 'Lock'),
+                      ),
                     ),
                   ),
                   Expanded(
@@ -1569,7 +1720,7 @@ class _BackupPageState extends State<BackupPage> {
                       style: TextButton.styleFrom(
                         foregroundColor: scheme.error,
                       ),
-                      label: const Text('删除这份'),
+                      label: Text(_s('删除这份', 'Delete')),
                     ),
                   ),
                 ],
@@ -1578,7 +1729,7 @@ class _BackupPageState extends State<BackupPage> {
                 width: double.infinity,
                 child: TextButton(
                   onPressed: () => Navigator.pop(sheetContext),
-                  child: const Text('关闭'),
+                  child: Text(_s('关闭', 'Close')),
                 ),
               ),
               const SizedBox(height: 2),
@@ -1590,13 +1741,13 @@ class _BackupPageState extends State<BackupPage> {
     if (!mounted || action == null) return;
     switch (action) {
       case _StoredAction.restore:
-        await _restoreFromPath(item.path, label: item.name);
+        await _restoreFromPath(item.path, label: _fileNameText(item.name));
         break;
       case _StoredAction.save:
         await _saveStoredToDownloads(item);
         break;
       case _StoredAction.share:
-        await _sharePath(item.path, item.name, '本机备份');
+        await _sharePath(item.path, _fileNameText(item.name), _s('本机备份', 'Backup'));
         break;
       case _StoredAction.lock:
         await _toggleLock(item);
@@ -1630,24 +1781,30 @@ class _BackupPageState extends State<BackupPage> {
 
   Future<void> _saveStoredToDownloads(StoredBackup item) async {
     String? saved;
-    await _runBusy('保存', () async {
+    await _runBusy(_s('保存', 'Save'), () async {
       saved = await TransferService.saveToDownloads(
         path: item.path,
-        name: item.name,
+        name: _fileNameText(item.name),
         mime: 'application/octet-stream',
       );
     });
     if (!mounted) return;
     if (saved == null || saved!.isEmpty) {
-      await _showError('保存没完成', '系统没有把文件写进下载目录。可以改用分享面板，或稍后再试。');
+      await _showError(
+        _s('保存没完成', 'Save did not finish'),
+        _s(
+          '系统没有把文件写进下载目录。可以改用分享面板，或稍后再试。',
+          'The system did not write the file into Downloads. Try the share sheet instead, or try again later.',
+        ),
+      );
       return;
     }
-    _snack('已保存到 $saved');
+    _snack(_s('已保存到 $saved', 'Saved to $saved'));
   }
 
   Future<void> _sharePath(String path, String name, String label) async {
     bool ok = false;
-    await _runBusy('分享', () async {
+    await _runBusy(_s('分享', 'Share'), () async {
       ok = await TransferService.shareFile(
         path: path,
         mime: 'application/octet-stream',
@@ -1656,20 +1813,35 @@ class _BackupPageState extends State<BackupPage> {
     });
     if (!mounted) return;
     if (!ok) {
-      await _showError('分享没打开', '系统没有返回可用的分享目标。可以改用“保存到下载目录”。');
+      await _showError(
+        _s('分享没打开', 'The share sheet did not open'),
+        _s(
+          '系统没有返回可用的分享目标。可以改用“保存到下载目录”。',
+          'The system returned no share target. Try "Save to Downloads" instead.',
+        ),
+      );
       return;
     }
-    _snack('$label已交给系统分享面板');
+    _snack(
+      _en ? '$label handed to the share sheet' : '$label已交给系统分享面板',
+    );
   }
 
   Future<void> _toggleLock(StoredBackup item) async {
     final bool target = !item.locked;
-    final bool ok = await _runBusy('更新锁定状态', () async {
-      await BackupStore.setLocked(item, target);
-      await _loadStored();
-    });
+    final bool ok = await _runBusy(
+      _s('更新锁定状态', 'Update lock state'),
+      () async {
+        await BackupStore.setLocked(item, target);
+        await _loadStored();
+      },
+    );
     if (!mounted || !ok) return;
-    _snack(target ? '已锁定；这份不会被自动清理' : '已解锁；这份会重新参与自动清理');
+    _snack(
+      target
+          ? _s('已锁定；这份不会被自动清理', 'Locked; this file is no longer cleaned up automatically')
+          : _s('已解锁；这份会重新参与自动清理', 'Unlocked; this file is cleaned up automatically again'),
+    );
   }
 
   Future<void> _confirmDeleteStored(StoredBackup item) async {
@@ -1677,32 +1849,38 @@ class _BackupPageState extends State<BackupPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('删除这份本机备份？'),
+        title: Text(_s('删除这份本机备份？', 'Delete this backup?')),
         content: Text(
           item.locked
-              ? '将删除「${item.name}」。\n\n这份已锁定；锁定只挡自动清理，不挡手动删除。\n\n下载目录里另存的文件不受影响。'
-              : '将删除「${item.name}」。\n\n只删本机留档；下载目录里另存的文件不受影响。',
+              ? (_en
+                    ? 'This deletes "${_fileNameText(item.name)}".\n\nIt is locked; locking only stops automatic clean-up, not a manual delete.\n\nCopies saved in Downloads are not affected.'
+                    : '将删除「${item.name}」。\n\n这份已锁定；锁定只挡自动清理，不挡手动删除。\n\n下载目录里另存的文件不受影响。')
+              : (_en
+                    ? 'This deletes "${_fileNameText(item.name)}".\n\nOnly the copy kept in the app is deleted; files saved in Downloads are not affected.'
+                    : '将删除「${item.name}」。\n\n只删本机留档；下载目录里另存的文件不受影响。'),
           style: const TextStyle(height: 1.55),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: scheme.error),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
     );
     if (!mounted || ok != true) return;
-    final bool done = await _runBusy('删除', () async {
+    final bool done = await _runBusy(_s('删除', 'Delete'), () async {
       await BackupStore.delete(item);
       await _loadStored();
     });
-    if (mounted && done) _snack('已删除一份本机备份');
+    if (mounted && done) {
+      _snack(_s('已删除一份本机备份', 'One backup was deleted'));
+    }
   }
 
   Future<void> _clearAllStored() async {
@@ -1715,33 +1893,39 @@ class _BackupPageState extends State<BackupPage> {
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
-        title: const Text('清空全部本机备份？'),
+        title: Text(_s('清空全部本机备份？', 'Delete every backup on this device?')),
         content: Text(
-          '将删除本机留档里的 ${_stored.length} 份备份，共 ${_sizeText(totalBytes)}，包括已锁定的。\n\n'
-          '下载目录里另存的文件不受影响。\n\n这个操作不能撤销。',
+          _en
+              ? 'This deletes all ${_stored.length} backups kept in the app, ${_sizeText(totalBytes)} in total, including locked ones.\n\nFiles saved in Downloads are not affected.\n\nThis cannot be undone.'
+              : '将删除本机留档里的 ${_stored.length} 份备份，共 ${_sizeText(totalBytes)}，包括已锁定的。\n\n'
+                    '下载目录里另存的文件不受影响。\n\n这个操作不能撤销。',
           style: const TextStyle(height: 1.55),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(_s('取消', 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: scheme.error),
-            child: const Text('清空全部'),
+            child: Text(_s('清空全部', 'Clear all')),
           ),
         ],
       ),
     );
     if (!mounted || ok != true) return;
     int deleted = 0;
-    final bool done = await _runBusy('清空', () async {
+    final bool done = await _runBusy(_s('清空', 'Clear'), () async {
       deleted = await BackupStore.clearAll();
       await _loadStored();
     });
     if (!mounted || !done) return;
-    _snack('已清空 $deleted 份本机备份');
+    _snack(
+      _en
+          ? '$deleted backup${deleted == 1 ? '' : 's'} cleared'
+          : '已清空 $deleted 份本机备份',
+    );
   }
 
   Future<void> _openRetentionSettings() async {
@@ -1809,13 +1993,13 @@ class _BackupPageState extends State<BackupPage> {
             }
 
             return _SheetShell(
-              title: '保留设置',
+              title: _s('保留设置', 'Retention settings'),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    '手动备份保留份数',
+                    _s('手动备份保留份数', 'Manual backups to keep'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1826,12 +2010,12 @@ class _BackupPageState extends State<BackupPage> {
                   optionChips(
                     values: <int>[3, 5, 8, 10],
                     selected: selectedManual,
-                    suffix: ' 份',
+                    suffix: _s(' 份', ''),
                     onSelected: (int value) => selectedManual = value,
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '恢复前快照保留份数',
+                    _s('恢复前快照保留份数', 'Pre-restore snapshots to keep'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1842,12 +2026,12 @@ class _BackupPageState extends State<BackupPage> {
                   optionChips(
                     values: <int>[2, 3, 5],
                     selected: selectedAuto,
-                    suffix: ' 份',
+                    suffix: _s(' 份', ''),
                     onSelected: (int value) => selectedAuto = value,
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    '本机备份总容量上限',
+                    _s('本机备份总容量上限', 'Total size limit for backups here'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -1863,7 +2047,10 @@ class _BackupPageState extends State<BackupPage> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    '锁定项不参与自动清理，但仍计入份数与容量。全部锁定时可能超过上限，页面会提示。',
+                    _s(
+                      '锁定项不参与自动清理，但仍计入份数与容量。全部锁定时可能超过上限，页面会提示。',
+                      'Locked files are skipped by automatic clean-up but still count towards the limits. If every file is locked the total may exceed the limit, and the page will say so.',
+                    ),
                     style: TextStyle(
                       fontSize: 10.5,
                       height: 1.5,
@@ -1876,7 +2063,7 @@ class _BackupPageState extends State<BackupPage> {
                       Expanded(
                         child: TextButton(
                           onPressed: () => Navigator.pop(sheetContext),
-                          child: const Text('取消'),
+                          child: Text(_s('取消', 'Cancel')),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -1887,7 +2074,7 @@ class _BackupPageState extends State<BackupPage> {
                             selectedAuto,
                             selectedTotal,
                           )),
-                          child: const Text('保存设置'),
+                          child: Text(_s('保存设置', 'Save settings')),
                         ),
                       ),
                     ],
@@ -1901,16 +2088,24 @@ class _BackupPageState extends State<BackupPage> {
       },
     );
     if (!mounted || choice == null) return;
-    final bool ok = await _runBusy('保存保留设置', () async {
-      await BackupStore.writePolicy(
-        manualKeep: choice.$1,
-        autoKeep: choice.$2,
-        totalLimitBytes: choice.$3 * 1024 * 1024,
-      );
-      await _loadStored();
-    });
+    final bool ok = await _runBusy(
+      _s('保存保留设置', 'Save retention settings'),
+      () async {
+        await BackupStore.writePolicy(
+          manualKeep: choice.$1,
+          autoKeep: choice.$2,
+          totalLimitBytes: choice.$3 * 1024 * 1024,
+        );
+        await _loadStored();
+      },
+    );
     if (!mounted || !ok) return;
-    _snack('保留设置已保存，并按新规则清理了一次');
+    _snack(
+      _s(
+        '保留设置已保存，并按新规则清理了一次',
+        'Retention settings saved, and the new rules were applied once',
+      ),
+    );
   }
 
   int _nearest(List<int> values, int target) {
@@ -1949,12 +2144,46 @@ class _BackupPageState extends State<BackupPage> {
                 ),
               ),
               child: Text(
-                '$key ${counts[key] ?? 0}',
+                '${_countLabel(key)} ${counts[key] ?? 0}',
                 style: TextStyle(fontSize: 10.5, color: scheme.onSurface),
               ),
             ),
       ],
     );
+  }
+
+  /// 本机备份的文件名前缀是解析依据，落盘保持中文；英文界面只换显示。
+  String _fileNameText(String name) {
+    if (!_en) return name;
+    return name
+        .replaceFirst('寻烬全量备份-', 'Xunji full backup-')
+        .replaceFirst('恢复前快照-', 'Pre-restore snapshot-');
+  }
+
+  /// 计数键是备份格式里的中文标签，英文界面只换显示名，键本身不动。
+  String _countLabel(String key) {    if (!_en) return key;
+    switch (key) {
+      case '错题本':
+        return 'Mistakes';
+      case '账本':
+        return 'Ledger';
+      case '工时':
+        return 'Timesheet';
+      case '专注':
+        return 'Focus';
+      case '体重训练':
+        return 'Fitness';
+      case '便签':
+        return 'Notes';
+      case '认知树':
+        return 'Tree';
+      case '倒计时':
+        return 'Countdowns';
+      case '计算器':
+        return 'Calculators';
+      default:
+        return key;
+    }
   }
 
   String _fileNameOf(String path) => path.split(RegExp(r'[\\/]')).last;
