@@ -498,69 +498,58 @@ class _RecordHeader extends StatelessWidget {
     final AppPalette palette = paletteOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
-      // 顶栏按标题的文字高度定高，不再写死 46：写死会在标题下方留一截空白，
-      // 日周月切换条就贴不到顶栏底边。日历按钮 40 的点击区比标题高，若直接
-      // 参与测量同样会把顶栏撑到 40——这里给它一个 28 的槽、让它居中溢出，
-      // 于是顶栏底边＝标题底边，和切换条之间只隔下面那个 2。
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  key: const ValueKey<String>('today_title'),
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: palette.textPrimary,
-                  ),
-                ),
-                if (dateLabel != null) ...<Widget>[
-                  const SizedBox(height: 1),
+      // 顶栏高度就取日历按钮那 40：按钮是这一条里最高的元素，按它定高，
+      // 顶栏底边才不会落到按钮下沿之上（否则切换条会顶进按钮的点击区）。
+      // 标题在 40 里垂直居中，切换条再距顶栏底边 2。
+      child: SizedBox(
+        height: 40,
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
                   Text(
-                    dateLabel!,
-                    key: const ValueKey<String>('today_date_label'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    title,
+                    key: const ValueKey<String>('today_title'),
                     style: TextStyle(
-                      fontSize: 12,
-                      color: palette.textSecondary,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: palette.textPrimary,
                     ),
                   ),
+                  if (dateLabel != null) ...<Widget>[
+                    const SizedBox(height: 1),
+                    Text(
+                      dateLabel!,
+                      key: const ValueKey<String>('today_date_label'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-          SizedBox(
-            width: 40,
-            height: 28,
-            child: OverflowBox(
-              minWidth: 40,
-              maxWidth: 40,
-              minHeight: 40,
-              maxHeight: 40,
-              child: IconButton(
-                key: const ValueKey<String>('today_calendar'),
-                onPressed: onPickDate,
-                tooltip: tr(context, '选择日期'),
-                icon: Icon(
-                  Icons.calendar_today_rounded,
-                  size: 19,
-                  color: palette.textSecondary,
-                ),
-                constraints: const BoxConstraints.tightFor(
-                  width: 40,
-                  height: 40,
-                ),
-                padding: EdgeInsets.zero,
               ),
             ),
-          ),
-        ],
+            IconButton(
+              key: const ValueKey<String>('today_calendar'),
+              onPressed: onPickDate,
+              tooltip: tr(context, '选择日期'),
+              icon: Icon(
+                Icons.calendar_today_rounded,
+                size: 19,
+                color: palette.textSecondary,
+              ),
+              constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+              padding: EdgeInsets.zero,
+            ),
+          ],
+        ),
       ),
     );
   }
