@@ -101,12 +101,37 @@ class _GlassSurfaceState extends State<GlassSurface> {
   /// 玻璃的物理像素尺寸
   Size _boxPx = Size.zero;
 
-  /// 当前设备的像素比
+  /// 当前设备像素比
   double _dpr = 1;
+
+  /// 所在路由的次级动画：有页面压到上面时它会开始动
+  Animation<double>? _routeSecondary;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(_measure);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 换肤页是 push 上来的：Cupertino 转场会把当前页整体左推三分之一屏，
+    // 而那时候「我的」页正好在重建（主题变了），这一帧量到的全局坐标是
+    // 转场途中的临时值。转场结束后没有别的重建，滤镜就一直用那个临时
+    // 坐标画 —— 玻璃只画在左三分之二，右边原样还回背景，底栏看着像断了。
+    // 所以挂到路由的次级动画上：转场期间逐帧补量，落定那一帧正好量到真位置。
+    final Animation<double>? secondary =
+        ModalRoute.of(context)?.secondaryAnimation;
+    if (secondary != _routeSecondary) {
+      _routeSecondary?.removeListener(_remeasure);
+      _routeSecondary = secondary;
+      _routeSecondary?.addListener(_remeasure);
+    }
+  }
+
+  /// 转场期间补一次测量：位置没变的话 `_measure` 自己会跳过
+  void _remeasure() {
     WidgetsBinding.instance.addPostFrameCallback(_measure);
   }
 
@@ -181,6 +206,7 @@ class _GlassSurfaceState extends State<GlassSurface> {
 
   @override
   void dispose() {
+    _routeSecondary?.removeListener(_remeasure);
     _shader?.dispose();
     _shader = null;
     _filter = null;
