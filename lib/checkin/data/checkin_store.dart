@@ -7,6 +7,10 @@ import '../../i18n/app_language.dart';
 import '../engine/checkin_engine.dart';
 import '../models/checkin_models.dart';
 
+/// 备份口令/格式类的异常文案，随界面语言切换。
+FormatException _fmt(String zh, String en) =>
+    FormatException(LanguageStore.instance.isEnglish ? en : zh);
+
 /// 打卡项的唯一存储入口。
 ///
 /// 单键 JSON（`checkin_data_v1`），整体读、整体写。数据量是“打卡项数 + 天数”，
@@ -106,7 +110,7 @@ class CheckInStore extends ChangeNotifier {
   }
 
   Future<void> restoreFromJson(String raw) async {
-    if (raw.trim().isEmpty) throw const FormatException('备份里没有打卡数据');
+    if (raw.trim().isEmpty) throw _fmt('备份里没有打卡数据', 'This backup has no check-in data');
     final List<CheckInHabit> parsed = _decode(raw, strict: true);
     _habits
       ..clear()
@@ -151,16 +155,16 @@ class CheckInStore extends ChangeNotifier {
     try {
       decoded = jsonDecode(raw);
     } catch (_) {
-      if (strict) throw const FormatException('打卡数据读不出来');
+      if (strict) throw _fmt('打卡数据读不出来', 'Cannot read the check-in data');
       return <CheckInHabit>[];
     }
     if (decoded is! Map) {
-      if (strict) throw const FormatException('打卡数据不是一个对象');
+      if (strict) throw _fmt('打卡数据不是一个对象', 'The check-in data is not an object');
       return <CheckInHabit>[];
     }
     final Object? rawHabits = decoded['habits'];
     if (rawHabits is! List) {
-      if (strict) throw const FormatException('打卡数据里没有 habits');
+      if (strict) throw _fmt('打卡数据里没有 habits', 'The check-in data has no habits list');
       return <CheckInHabit>[];
     }
     final List<CheckInHabit> result = <CheckInHabit>[];
