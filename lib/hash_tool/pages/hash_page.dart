@@ -4,11 +4,16 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../services/transfer_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../engine/hash_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 哈希计算与校验：文本 / 文件两种输入，结果只在本页显示，不落盘、不进备份。
 class HashPage extends StatefulWidget {
@@ -78,12 +83,12 @@ class _HashPageState extends State<HashPage> {
     if (picked == null || !mounted) return;
     final String path = picked['path'] ?? '';
     if (path.isEmpty) {
-      setState(() => _error = '没拿到文件路径');
+      setState(() => _error = _s('没拿到文件路径', 'No file path was returned'));
       return;
     }
     final File file = File(path);
     if (!file.existsSync()) {
-      setState(() => _error = '文件已经不可读了');
+      setState(() => _error = _s('文件已经不可读了', 'The file can no longer be read'));
       return;
     }
     setState(() {
@@ -104,12 +109,12 @@ class _HashPageState extends State<HashPage> {
       return;
     }
     if (_filePath.isEmpty) {
-      setState(() => _error = '先选一个文件');
+      setState(() => _error = _s('先选一个文件', 'Pick a file first'));
       return;
     }
     final File file = File(_filePath);
     if (!file.existsSync()) {
-      setState(() => _error = '文件已经不可读了，重新选一次');
+      setState(() => _error = _s('文件已经不可读了，重新选一次', 'The file can no longer be read; pick it again'));
       return;
     }
     setState(() {
@@ -148,13 +153,13 @@ class _HashPageState extends State<HashPage> {
       setState(() {
         _hashing = false;
         _hash = '';
-        _error = '已取消';
+        _error = _s('已取消', 'Cancelled');
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _hashing = false;
-        _error = '计算失败：$error';
+        _error = _s('计算失败：$error', 'Failed: $error');
       });
     }
   }
@@ -162,7 +167,7 @@ class _HashPageState extends State<HashPage> {
   Future<void> _copyHash() async {
     if (_hash.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _hash));
-    if (mounted) _toast('哈希已复制');
+    if (mounted) _toast(_s('哈希已复制', 'Hash copied'));
   }
 
   @override
@@ -176,12 +181,12 @@ class _HashPageState extends State<HashPage> {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '哈希计算',
+              title: _s('哈希计算', 'Hash calculator'),
               actions: <Widget>[
                 if (_hash.isNotEmpty)
                   IconButton(
                     onPressed: _copyHash,
-                    tooltip: '复制哈希',
+                    tooltip: _s('复制哈希', 'Copy hash'),
                     icon: Icon(Icons.content_copy_rounded, size: 18, color: palette.textSecondary),
                     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                     padding: EdgeInsets.zero,
@@ -194,9 +199,9 @@ class _HashPageState extends State<HashPage> {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      ModuleChip(label: '文本', selected: !_fileMode, onTap: () => _switchMode(false)),
+                      ModuleChip(label: _s('文本', 'Text'), selected: !_fileMode, onTap: () => _switchMode(false)),
                       const SizedBox(width: 8),
-                      ModuleChip(label: '文件', selected: _fileMode, onTap: () => _switchMode(true)),
+                      ModuleChip(label: _s('文件', 'File'), selected: _fileMode, onTap: () => _switchMode(true)),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -208,7 +213,7 @@ class _HashPageState extends State<HashPage> {
                         controller: _text,
                         minLines: 3,
                         maxLines: 6,
-                        decoration: const InputDecoration(isDense: true, hintText: '输入文本', border: InputBorder.none),
+                        decoration: InputDecoration(isDense: true, hintText: _s('输入文本', 'Enter text'), border: InputBorder.none),
                       ),
                     )
                   else
@@ -223,7 +228,7 @@ class _HashPageState extends State<HashPage> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  _fileName.isEmpty ? '未选择文件' : _fileName,
+                                  _fileName.isEmpty ? _s('未选择文件', 'No file selected') : _fileName,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontSize: 13.5, color: palette.textPrimary),
@@ -241,7 +246,7 @@ class _HashPageState extends State<HashPage> {
                           TextButton(
                             key: const ValueKey<String>('hash_pick'),
                             onPressed: _hashing ? null : _pickFile,
-                            child: const Text('选择'),
+                            child: Text(_s('选择', 'Pick')),
                           ),
                         ],
                       ),
@@ -274,13 +279,13 @@ class _HashPageState extends State<HashPage> {
                             key: const ValueKey<String>('hash_action'),
                             onPressed: _calculateFile,
                             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                            child: const Text('取消'),
+                            child: Text(_s('取消', 'Cancel')),
                           )
                         : FilledButton(
                             key: const ValueKey<String>('hash_action'),
                             onPressed: _fileMode ? _calculateFile : _calculateText,
                             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-                            child: Text(_fileMode ? '计算文件哈希' : '计算'),
+                            child: Text(_fileMode ? _s('计算文件哈希', 'Hash file') : _s('计算', 'Calculate')),
                           ),
                   ),
                   if (_hashing) ...<Widget>[
@@ -294,7 +299,7 @@ class _HashPageState extends State<HashPage> {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      _total > 0 ? '${formatBytes(_read)} / ${formatBytes(_total)}' : '读取中',
+                      _total > 0 ? '${formatBytes(_read)} / ${formatBytes(_total)}' : _s('读取中', 'Reading'),
                       style: TextStyle(fontSize: 11, color: palette.textTertiary),
                     ),
                   ],
@@ -319,7 +324,7 @@ class _HashPageState extends State<HashPage> {
                               ),
                               IconButton(
                                 onPressed: _copyHash,
-                                tooltip: '复制',
+                                tooltip: _s('复制', 'Copy'),
                                 icon: Icon(Icons.content_copy_rounded, size: 18, color: palette.textTertiary),
                                 constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                                 padding: EdgeInsets.zero,
@@ -337,7 +342,7 @@ class _HashPageState extends State<HashPage> {
                             key: const ValueKey<String>('hash_expected'),
                             controller: _expected,
                             onChanged: (_) => setState(() {}),
-                            decoration: const InputDecoration(isDense: true, hintText: '粘贴期望值校验'),
+                            decoration: InputDecoration(isDense: true, hintText: _s('粘贴期望值校验', 'Paste an expected value to verify')),
                           ),
                           if (match != null) ...<Widget>[
                             const SizedBox(height: 8),
@@ -350,7 +355,7 @@ class _HashPageState extends State<HashPage> {
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  match ? '一致' : '不一致',
+                                  match ? _s('一致', 'Match') : _s('不一致', 'No match'),
                                   key: const ValueKey<String>('hash_match'),
                                   style: TextStyle(
                                     fontSize: 13,

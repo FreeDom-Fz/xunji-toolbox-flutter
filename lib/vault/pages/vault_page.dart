@@ -4,11 +4,16 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
 import '../data/vault_store.dart';
 import '../models/vault_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 密码保险箱：独立主密码，解锁后才显示条目。
 ///
@@ -84,11 +89,11 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
     if (_busy) return;
     final String password = _master.text;
     if (password.length < VaultStore.minPasswordLength) {
-      setState(() => _error = '主密码至少 ${VaultStore.minPasswordLength} 位');
+      setState(() => _error = _s('主密码至少 ${VaultStore.minPasswordLength} 位', 'Master password needs at least ${VaultStore.minPasswordLength} characters'));
       return;
     }
     if (password != _confirm.text) {
-      setState(() => _error = '两次输入不一致');
+      setState(() => _error = _s('两次输入不一致', "The two entries don't match"));
       return;
     }
     setState(() {
@@ -125,7 +130,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
     if (_busy) return;
     final String password = _master.text;
     if (password.isEmpty) {
-      setState(() => _error = '先输入主密码');
+      setState(() => _error = _s('先输入主密码', 'Enter the master password first'));
       return;
     }
     setState(() {
@@ -142,7 +147,9 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
         return;
       }
       if (!mounted) return;
-      if (_store.corruptCount > 0) _toast('有 ${_store.corruptCount} 条记录解不开');
+      if (_store.corruptCount > 0) {
+        _toast(_s('有 ${_store.corruptCount} 条记录解不开', '${_store.corruptCount} records could not be decrypted'));
+      }
       setState(() => _busy = false);
     } on VaultWrongPasswordException {
       if (_backgrounded) {
@@ -153,7 +160,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = '主密码不对';
+          _error = _s('主密码不对', 'Wrong master password');
         });
       }
     } catch (error) {
@@ -187,17 +194,17 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
       builder: (_) => _VaultEditorSheet(store: _store, initial: entry),
     );
     if (saved == true && mounted && _store.unlocked) {
-      _toast(entry == null ? '已存进保险箱' : '已更新');
+      _toast(entry == null ? _s('已存进保险箱', 'Saved to the vault') : _s('已更新', 'Updated'));
     }
   }
 
   Future<void> _copyPassword(VaultEntry entry) async {
     if (entry.password.isEmpty) {
-      _toast('这条没有密码');
+      _toast(_s('这条没有密码', 'This entry has no password'));
       return;
     }
     await Clipboard.setData(ClipboardData(text: entry.password));
-    if (mounted) _toast('密码已复制');
+    if (mounted) _toast(_s('密码已复制', 'Password copied'));
   }
 
   @override
@@ -209,13 +216,13 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
         child: Column(
           children: <Widget>[
             ModuleTopBar(
-              title: '密码保险箱',
+              title: _s('密码保险箱', 'Password vault'),
               actions: <Widget>[
                 if (_store.unlocked)
                   IconButton(
                     key: const ValueKey<String>('vault_lock'),
                     onPressed: _lock,
-                    tooltip: '上锁',
+                    tooltip: _s('上锁', 'Lock'),
                     icon: Icon(Icons.lock_outline_rounded, size: 20, color: palette.textSecondary),
                     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                     padding: EdgeInsets.zero,
@@ -224,7 +231,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
                   IconButton(
                     key: const ValueKey<String>('vault_add'),
                     onPressed: () => _openEditor(),
-                    tooltip: '新增密码',
+                    tooltip: _s('新增密码', 'Add password'),
                     icon: Icon(Icons.add_rounded, size: 24, color: palette.brandBlueDark),
                     constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                     padding: EdgeInsets.zero,
@@ -251,8 +258,11 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
   Widget _buildSetup(AppPalette palette) {
     return _GateBody(
       icon: Icons.lock_outline_rounded,
-      title: '设置主密码',
-      caption: '至少 ${VaultStore.minPasswordLength} 位；忘记后无法找回',
+      title: _s('设置主密码', 'Set a master password'),
+      caption: _s(
+        '至少 ${VaultStore.minPasswordLength} 位；忘记后无法找回',
+        'At least ${VaultStore.minPasswordLength} characters; there is no way to recover it once forgotten',
+      ),
       children: <Widget>[
         TextField(
           key: const ValueKey<String>('vault_master'),
@@ -262,7 +272,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
           autocorrect: false,
           textInputAction: TextInputAction.next,
           onChanged: (_) => setState(() => _error = ''),
-          decoration: const InputDecoration(isDense: true, labelText: '主密码'),
+          decoration: InputDecoration(isDense: true, labelText: _s('主密码', 'Master password')),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -274,7 +284,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _create(),
           onChanged: (_) => setState(() => _error = ''),
-          decoration: const InputDecoration(isDense: true, labelText: '再输一次'),
+          decoration: InputDecoration(isDense: true, labelText: _s('再输一次', 'Enter it again')),
         ),
         if (_error.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
@@ -289,7 +299,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             child: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('创建'),
+                : Text(_s('创建', 'Create')),
           ),
         ),
       ],
@@ -299,8 +309,11 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
   Widget _buildUnlock(AppPalette palette) {
     return _GateBody(
       icon: Icons.lock_rounded,
-      title: '已上锁',
-      caption: '已有 ${_store.count} 条记录',
+      title: _s('已上锁', 'Locked'),
+      caption: _s(
+        '已有 ${_store.count} 条记录',
+        _store.count == 1 ? '1 record saved' : '${_store.count} records saved',
+      ),
       children: <Widget>[
         TextField(
           key: const ValueKey<String>('vault_master'),
@@ -311,7 +324,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _unlock(),
           onChanged: (_) => setState(() => _error = ''),
-          decoration: const InputDecoration(isDense: true, labelText: '主密码'),
+          decoration: InputDecoration(isDense: true, labelText: _s('主密码', 'Master password')),
         ),
         if (_error.isNotEmpty) ...<Widget>[
           const SizedBox(height: 10),
@@ -330,7 +343,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(46)),
             child: _busy
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Text('解锁'),
+                : Text(_s('解锁', 'Unlock')),
           ),
         ),
       ],
@@ -350,7 +363,7 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               isDense: true,
-              hintText: '搜标题、用户名或标签',
+              hintText: _s('搜标题、用户名或标签', 'Search titles, usernames or tags'),
               prefixIcon: Icon(Icons.search_rounded, size: 20, color: palette.textTertiary),
               filled: true,
               fillColor: palette.searchBarBg,
@@ -362,8 +375,8 @@ class _VaultPageState extends State<VaultPage> with WidgetsBindingObserver {
           child: entries.isEmpty
               ? ModuleEmpty(
                   icon: Icons.key_rounded,
-                  title: _search.text.trim().isEmpty ? '还没有密码' : '没找到',
-                  hint: _search.text.trim().isEmpty ? '点右上角「+」新增一条' : '',
+                  title: _search.text.trim().isEmpty ? _s('还没有密码', 'No passwords yet') : _s('没找到', 'Nothing found'),
+                  hint: _search.text.trim().isEmpty ? _s('点右上角「+」新增一条', 'Tap + in the top right to add one') : '',
                 )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 2, 16, 24),
@@ -454,7 +467,7 @@ class _VaultRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  entry.title.isEmpty ? '未命名' : entry.title,
+                  entry.title.isEmpty ? _s('未命名', 'Untitled') : entry.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: palette.textPrimary),
@@ -474,7 +487,7 @@ class _VaultRow extends StatelessWidget {
           IconButton(
             key: ValueKey<String>('vault_copy_${entry.id}'),
             onPressed: onCopy,
-            tooltip: '复制密码',
+            tooltip: _s('复制密码', 'Copy password'),
             icon: Icon(Icons.content_copy_rounded, size: 18, color: palette.textTertiary),
             constraints: const BoxConstraints.tightFor(width: 38, height: 38),
             padding: EdgeInsets.zero,
@@ -517,7 +530,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
     _title = TextEditingController(text: entry?.title ?? '');
     _username = TextEditingController(text: entry?.username ?? '');
     _password = TextEditingController(text: entry?.password ?? '');
-    _tags = TextEditingController(text: entry?.tags.join('，') ?? '');
+    _tags = TextEditingController(text: entry?.tags.join(_en ? ', ' : '，') ?? '');
     _notes = TextEditingController(text: entry?.notes ?? '');
   }
 
@@ -588,7 +601,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
     if (_password.text.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: _password.text));
     if (mounted) {
-      AppToast.show(context, const SnackBar(content: Text('密码已复制'), duration: Duration(milliseconds: 1500)));
+      AppToast.show(context, SnackBar(content: Text(_s('密码已复制', 'Password copied')), duration: const Duration(milliseconds: 1500)));
     }
   }
 
@@ -596,7 +609,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
     if (_busy) return;
     final String title = _title.text.trim();
     if (title.isEmpty) {
-      setState(() => _error = '标题不能为空');
+      setState(() => _error = _s('标题不能为空', 'Title cannot be empty'));
       return;
     }
     setState(() {
@@ -641,14 +654,14 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
     final bool? ok = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('删除这条密码？'),
-        content: const Text('删除后只能从备份里恢复。'),
+        title: Text(_s('删除这条密码？', 'Delete this password?')),
+        content: Text(_s('删除后只能从备份里恢复。', 'Once deleted it can only be restored from a backup.')),
         actions: <Widget>[
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('取消')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(_s('取消', 'Cancel'))),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
             style: TextButton.styleFrom(foregroundColor: paletteOf(ctx).danger),
-            child: const Text('删除'),
+            child: Text(_s('删除', 'Delete')),
           ),
         ],
       ),
@@ -695,7 +708,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        widget.initial == null ? '新增密码' : '编辑密码',
+                        widget.initial == null ? _s('新增密码', 'Add password') : _s('编辑密码', 'Edit password'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: palette.textPrimary),
                       ),
                     ),
@@ -712,7 +725,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
                           onChanged: (_) => setState(() => _error = ''),
-                          decoration: const InputDecoration(isDense: true, labelText: '标题'),
+                          decoration: InputDecoration(isDense: true, labelText: _s('标题', 'Title')),
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -722,7 +735,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                           enableSuggestions: false,
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(isDense: true, labelText: '用户名'),
+                          decoration: InputDecoration(isDense: true, labelText: _s('用户名', 'Username')),
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -735,7 +748,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                           textInputAction: TextInputAction.next,
                           decoration: InputDecoration(
                             isDense: true,
-                            labelText: '密码',
+                            labelText: _s('密码', 'Password'),
                             suffixIcon: IconButton(
                               key: const ValueKey<String>('vault_toggle_password'),
                               onPressed: () => setState(() => _obscure = !_obscure),
@@ -754,12 +767,12 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                                 key: const ValueKey<String>('vault_generate'),
                                 onPressed: _generate,
                                 icon: const Icon(Icons.autorenew_rounded, size: 16),
-                                label: const Text('生成密码'),
+                                label: Text(_s('生成密码', 'Generate')),
                               ),
                               TextButton.icon(
                                 onPressed: _copy,
                                 icon: const Icon(Icons.content_copy_rounded, size: 16),
-                                label: const Text('复制'),
+                                label: Text(_s('复制', 'Copy')),
                               ),
                             ],
                           ),
@@ -771,7 +784,11 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                           enableSuggestions: false,
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(isDense: true, labelText: '标签', hintText: '用逗号分隔'),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            labelText: _s('标签', 'Tags'),
+                            hintText: _s('用逗号分隔', 'Separate with commas'),
+                          ),
                         ),
                         const SizedBox(height: 10),
                         TextField(
@@ -783,7 +800,7 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                           autocorrect: false,
                           minLines: 2,
                           maxLines: 4,
-                          decoration: const InputDecoration(isDense: true, labelText: '备注'),
+                          decoration: InputDecoration(isDense: true, labelText: _s('备注', 'Notes')),
                         ),
                         if (_error.isNotEmpty)
                           Padding(
@@ -805,17 +822,17 @@ class _VaultEditorSheetState extends State<_VaultEditorSheet> with WidgetsBindin
                             key: const ValueKey<String>('vault_delete'),
                             onPressed: _busy ? null : _delete,
                             style: TextButton.styleFrom(foregroundColor: palette.danger),
-                            child: const Text('删除'),
+                            child: Text(_s('删除', 'Delete')),
                           ),
                         const Spacer(),
-                        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('取消')),
+                        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(_s('取消', 'Cancel'))),
                         const SizedBox(width: 8),
                         FilledButton(
                           key: const ValueKey<String>('vault_save'),
                           onPressed: _busy ? null : _save,
                           child: _busy
                               ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text('保存'),
+                              : Text(_s('保存', 'Save')),
                         ),
                       ],
                     ),

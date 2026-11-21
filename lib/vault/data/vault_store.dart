@@ -5,8 +5,13 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../i18n/app_language.dart';
 import '../models/vault_models.dart';
 import 'vault_crypto.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 低于这个迭代次数时派生开销很小，留在当前 isolate；正常入口 100000 次走后台。
 const int _isolateThreshold = 5000;
@@ -81,13 +86,13 @@ class VaultStore extends ChangeNotifier {
   /// [iterations] 仅供测试压低耗时，正常入口用默认值。
   Future<void> createVault(String password, {int iterations = VaultCrypto.defaultIterations}) async {
     if (password.length < minPasswordLength) {
-      throw VaultException('主密码至少 $minPasswordLength 位');
+      throw VaultException(_s('主密码至少 $minPasswordLength 位', 'Master password needs at least $minPasswordLength characters'));
     }
     if (initialized) {
-      throw VaultException('保险箱已经创建过了');
+      throw VaultException(_s('保险箱已经创建过了', 'The vault has already been set up'));
     }
     if (iterations < 1000 || iterations > 1000000) {
-      throw VaultException('迭代次数不合理');
+      throw VaultException(_s('迭代次数不合理', 'Unsupported iteration count'));
     }
     final String salt = VaultCrypto.newSalt();
     final Uint8List key = await _deriveKeyInBackground(password, salt, iterations);
@@ -105,7 +110,7 @@ class VaultStore extends ChangeNotifier {
 
   /// 主密码不对抛 [VaultWrongPasswordException]；记录全坏抛 [VaultException]。
   Future<void> unlock(String password) async {
-    if (!initialized) throw VaultException('还没有设置主密码');
+    if (!initialized) throw VaultException(_s('还没有设置主密码', 'No master password has been set yet'));
     final Map<String, Object?> request = <String, Object?>{
       'password': password,
       'salt': _salt,
@@ -141,7 +146,7 @@ class VaultStore extends ChangeNotifier {
         ),
     ];
     if (_records.isNotEmpty && decrypted.isEmpty) {
-      throw VaultException('保险箱里的记录都解不开，可能被改坏了');
+      throw VaultException(_s('保险箱里的记录都解不开，可能被改坏了', 'None of the records could be decrypted; they may have been corrupted'));
     }
     _key = key;
     _entries = decrypted;
@@ -189,7 +194,7 @@ class VaultStore extends ChangeNotifier {
     _requireKey();
     final VaultEntry updated = entry.copyWith(updatedAt: DateTime.now(), tags: _cleanTags(entry.tags));
     final int index = _records.indexWhere((VaultRecord e) => e.id == updated.id);
-    if (index < 0) throw VaultException('这条记录已经不在了');
+    if (index < 0) throw VaultException(_s('这条记录已经不在了', 'This entry no longer exists'));
     _records[index] = _toRecord(updated);
     final int entryIndex = _entries.indexWhere((VaultEntry e) => e.id == updated.id);
     if (entryIndex >= 0) {
@@ -256,7 +261,7 @@ class VaultStore extends ChangeNotifier {
 
   void _requireKey() {
     if (!_unlocked || _key == null) {
-      throw VaultException('保险箱已上锁，先解锁');
+      throw VaultException(_s('保险箱已上锁，先解锁', 'The vault is locked; unlock it first'));
     }
   }
 
@@ -292,12 +297,16 @@ class VaultStore extends ChangeNotifier {
 
   void _readJson(String raw) {
     final Object? decoded = jsonDecode(raw);
-    if (decoded is! Map) throw const FormatException('保险箱不是对象');
+    if (decoded is! Map) throw FormatException(_en ? 'Vault data is not an object' : '保险箱不是对象');
     final String salt = (decoded['salt'] as String?) ?? '';
     final String verifier = (decoded['verifier'] as String?) ?? '';
     final int iterations = (decoded['iterations'] as num?)?.toInt() ?? VaultCrypto.defaultIterations;
-    if (salt.isEmpty || verifier.isEmpty) throw const FormatException('保险箱缺主密码信息');
-    if (iterations < 1000 || iterations > 1000000) throw const FormatException('迭代次数不合理');
+    if (salt.isEmpty || verifier.isEmpty) {
+      throw FormatException(_en ? 'Vault is missing its master password data' : '保险箱缺主密码信息');
+    }
+    if (iterations < 1000 || iterations > 1000000) {
+      throw FormatException(_en ? 'Unsupported iteration count' : '迭代次数不合理');
+    }
     final List<VaultRecord> records = <VaultRecord>[];
     final Object? items = decoded['items'];
     if (items is List) {
@@ -401,4 +410,7 @@ class VaultException implements Exception {
 
 class VaultWrongPasswordException extends VaultException {
   const VaultWrongPasswordException() : super('主密码不对');
+
+  @override
+  String toString() => _en ? 'Wrong master password' : message;
 }

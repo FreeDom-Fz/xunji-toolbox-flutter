@@ -5,6 +5,10 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
 /// 哈希工具的计算层。文本直接算，文件按 64 KB 分块流式喂给摘要器，
 /// 不把整份文件读进内存；取消时抛 [HashCancelledException]，页面按取消处理。
 enum HashAlgorithm { md5, sha1, sha256, sha512 }
@@ -27,7 +31,7 @@ extension HashAlgorithmX on HashAlgorithm {
     switch (this) {
       case HashAlgorithm.md5:
       case HashAlgorithm.sha1:
-        return '仅用于完整性校验';
+        return _en ? 'Integrity check only' : '仅用于完整性校验';
       case HashAlgorithm.sha256:
       case HashAlgorithm.sha512:
         return '';
@@ -94,7 +98,7 @@ class HashEngine {
       rethrow;
     }
     final Digest? result = digest;
-    if (result == null) throw const HashException('摘要计算没有结果');
+    if (result == null) throw HashException(_en ? 'No digest was produced' : '摘要计算没有结果');
     return result.bytes.map((int byte) => byte.toRadixString(16).padLeft(2, '0')).join();
   }
 
@@ -127,7 +131,7 @@ class HashCancelledException implements Exception {
   const HashCancelledException();
 
   @override
-  String toString() => '已取消';
+  String toString() => _en ? 'Cancelled' : '已取消';
 }
 
 /// Uint8List 在 isolate / 平台通道里偶尔以只读视图出现，这里只做类型收口。

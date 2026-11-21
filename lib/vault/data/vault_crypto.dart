@@ -4,6 +4,12 @@ import 'dart:typed_data';
 
 import 'package:pointycastle/export.dart';
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
+
 /// 保险箱的逐条加密：PBKDF2-HMAC-SHA256 派生一把解锁密钥，
 /// 每条记录用独立的 96 位 nonce 走 AES-256-GCM。
 ///
@@ -26,10 +32,10 @@ class VaultCrypto {
 
   static Uint8List deriveKey(String password, String salt, {int iterations = defaultIterations}) {
     if (password.isEmpty) {
-      throw const VaultCryptoException(VaultCryptoError.emptyPassword, '主密码不能为空');
+      throw VaultCryptoException(VaultCryptoError.emptyPassword, _s('主密码不能为空', 'Master password cannot be empty'));
     }
     if (iterations < 1000 || iterations > 1000000) {
-      throw const VaultCryptoException(VaultCryptoError.malformed, '迭代次数不合理');
+      throw VaultCryptoException(VaultCryptoError.malformed, _s('迭代次数不合理', 'Unsupported iteration count'));
     }
     final Uint8List saltBytes = _decodeSalt(salt);
     final PBKDF2KeyDerivator derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
@@ -54,10 +60,10 @@ class VaultCrypto {
     try {
       packed = base64Decode(payload);
     } catch (_) {
-      throw const VaultCryptoException(VaultCryptoError.malformed, '记录格式坏了');
+      throw VaultCryptoException(VaultCryptoError.malformed, _s('记录格式坏了', 'The record format is broken'));
     }
     if (packed.length < nonceLength + tagBits ~/ 8) {
-      throw const VaultCryptoException(VaultCryptoError.malformed, '记录不完整');
+      throw VaultCryptoException(VaultCryptoError.malformed, _s('记录不完整', 'The record is incomplete'));
     }
     final Uint8List nonce = Uint8List.sublistView(packed, 0, nonceLength);
     final Uint8List cipherText = Uint8List.sublistView(packed, nonceLength);
@@ -67,9 +73,15 @@ class VaultCrypto {
       final Uint8List plain = cipher.process(cipherText);
       return utf8.decode(plain);
     } on InvalidCipherTextException {
-      throw const VaultCryptoException(VaultCryptoError.wrongKeyOrCorrupt, '主密码不对，或者记录被改坏了');
+      throw VaultCryptoException(
+        VaultCryptoError.wrongKeyOrCorrupt,
+        _s('主密码不对，或者记录被改坏了', 'Wrong master password, or the record has been corrupted'),
+      );
     } catch (_) {
-      throw const VaultCryptoException(VaultCryptoError.wrongKeyOrCorrupt, '主密码不对，或者记录被改坏了');
+      throw VaultCryptoException(
+        VaultCryptoError.wrongKeyOrCorrupt,
+        _s('主密码不对，或者记录被改坏了', 'Wrong master password, or the record has been corrupted'),
+      );
     }
   }
 
@@ -88,13 +100,13 @@ class VaultCrypto {
     try {
       final Uint8List bytes = base64Decode(salt);
       if (bytes.length != saltLength) {
-        throw const VaultCryptoException(VaultCryptoError.malformed, 'salt 长度不对');
+        throw VaultCryptoException(VaultCryptoError.malformed, _s('salt 长度不对', 'The salt has the wrong length'));
       }
       return bytes;
     } on VaultCryptoException {
       rethrow;
     } catch (_) {
-      throw const VaultCryptoException(VaultCryptoError.malformed, 'salt 读不出来');
+      throw VaultCryptoException(VaultCryptoError.malformed, _s('salt 读不出来', 'The salt cannot be read'));
     }
   }
 
