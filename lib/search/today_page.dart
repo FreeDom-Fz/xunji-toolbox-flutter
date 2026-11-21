@@ -252,6 +252,7 @@ class _TodayPageState extends State<TodayPage> {
 
   @override
   Widget build(BuildContext context) {
+    final AppPalette palette = paletteOf(context);
     final DateTime start = _rangeStart;
     final DateTime end = _rangeEnd;
     final TodaySnapshot snap = SearchService.today(day: start, end: end);
@@ -291,29 +292,44 @@ class _TodayPageState extends State<TodayPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          if (widget.showHeader) ...<Widget>[
-            _RecordHeader(
-              title: tr(context, '记录'),
-              dateLabel: _contextLabel,
-              onPickDate: _pickDate,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-              child: _RangeTabs(
-                value: _range,
-                // 换区间不动筛选：账目、专注、待办这些档位在周/月里同样存在，
-                // 用户点完「账单」再看本月不该被踢回「全部」（实机反馈过）。
-                onChanged: (value) => setState(() => _range = value),
+          if (widget.showHeader)
+            // 顶栏做成一整条实底：标题行和切换条都在里面，底色就是页面底色。
+            // 切换条离这条底边留 12（大于它自己的 11 圆角半径），圆角的每一段
+            // 弧都落在实底上；下面滚动列表的裁切线和这条底边重合，内容滚上去
+            // 是一条横平竖直的直边，不会再在两端留出楔形的亮块。
+            Container(
+              color: palette.surface,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  _RecordHeader(
+                    title: tr(context, '记录'),
+                    dateLabel: _contextLabel,
+                    onPickDate: _pickDate,
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+                    child: _RangeTabs(
+                      value: _range,
+                      // 换区间不动筛选：账目、专注、待办这些档位在周/月里同样存在，
+                      // 用户点完「账单」再看本月不该被踢回「全部」（实机反馈过）。
+                      onChanged: (value) => setState(() => _range = value),
+                    ),
+                  ),
+                  // 收口线：内容从这条线下面消失，给滚动一个明确边界。
+                  Container(
+                    height: 1,
+                    color: palette.cardStroke.withValues(alpha: 0.5),
+                  ),
+                ],
               ),
             ),
-          ],
           Expanded(
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 16,
-                // 切换条就是顶栏的最后一行：它下沿到内容区只留 2，
-                // 于是「切换条底边距顶栏底边 2」正好落在内容起点上。
-                widget.showHeader ? 2 : 0,
+                // 顶栏已经是实底条带，内容从它的底边开始裁，这里不再留缝。
+                0,
                 16,
                 widget.bottomPadding,
               ),
