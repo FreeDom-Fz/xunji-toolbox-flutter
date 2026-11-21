@@ -4,9 +4,17 @@ library;
 
 import 'dart:math' as math;
 
-const List<String> _weekdays = <String>['一', '二', '三', '四', '五', '六', '日'];
+import '../../i18n/app_language.dart';
 
-String weekdayLabel(DateTime d) => '周${_weekdays[d.weekday - 1]}';
+bool get _en => LanguageStore.instance.isEnglish;
+
+const List<String> _weekdays = <String>['一', '二', '三', '四', '五', '六', '日'];
+const List<String> _weekdaysEn = <String>['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const List<String> _weekdaysShortEn = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+String weekdayLabel(DateTime d) => _en ? _weekdaysEn[d.weekday - 1] : '周${_weekdays[d.weekday - 1]}';
+
+String weekdayShort(DateTime d) => _en ? _weekdaysShortEn[d.weekday - 1] : '周${_weekdays[d.weekday - 1]}';
 
 /// 解析 2026-11-13 / 2026/11/13 / 2026.11.13 / 20261113；非法返回 null
 DateTime? parseDate(String text) {

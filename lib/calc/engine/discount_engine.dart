@@ -4,6 +4,10 @@
 /// 不算平台补贴；结果保留到分由界面负责。
 library;
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
 /// 优惠方式
 enum PromoMode {
   /// 直接折扣：原价 × 折扣率
@@ -97,7 +101,11 @@ PromoResult computePromo({
         saved: 0,
         qty: 1,
         effectiveRate: list <= 0 ? 0 : 1,
-        warning: gate <= 0 ? '先填满减门槛' : '还差 ¥${(gate - list).toStringAsFixed(2)} 才满 ${gate.toStringAsFixed(2)}，本次不减免',
+        warning: gate <= 0
+            ? (_en ? 'Enter the spend threshold first' : '先填满减门槛')
+            : (_en
+                ? 'Need ¥${(gate - list).toStringAsFixed(2)} more to reach ${gate.toStringAsFixed(2)}; nothing is deducted this time'
+                : '还差 ¥${(gate - list).toStringAsFixed(2)} 才满 ${gate.toStringAsFixed(2)}，本次不减免'),
       );
 
     case PromoMode.secondHalf:
@@ -161,17 +169,17 @@ UnitCompareResult computeUnitCompare({
     return UnitCompareResult(
       unitPriceA: 0,
       unitPriceB: 0,
-      cheaper: '无法比较',
+      cheaper: _en ? 'Cannot compare' : '无法比较',
       diffPercent: 0,
       unit: unit,
-      warning: '两边的价格和规格都要填大于 0 的数',
+      warning: _en ? 'Both sides need a price and a size greater than 0' : '两边的价格和规格都要填大于 0 的数',
     );
   }
   final double a = priceA / sizeA;
   final double b = priceB / sizeB;
   final double low = a < b ? a : b;
   final double high = a < b ? b : a;
-  final String cheaper = (a - b).abs() < 1e-9 ? '相同' : (a < b ? 'A' : 'B');
+  final String cheaper = (a - b).abs() < 1e-9 ? (_en ? 'Same' : '相同') : (a < b ? 'A' : 'B');
   return UnitCompareResult(
     unitPriceA: a,
     unitPriceB: b,

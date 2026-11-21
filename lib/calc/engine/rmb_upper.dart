@@ -10,6 +10,44 @@ const List<String> _groupUnits = <String>['', '万', '亿', '万亿'];
 
 const double _maxAmount = 999999999999999.0;
 
+const List<String> _onesEn = <String>[
+  'zero',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
+];
+
+const List<String> _tensEn = <String>[
+  '',
+  '',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+];
+
+const List<String> _scalesEn = <String>['', ' thousand', ' million', ' billion', ' trillion'];
+
 String _digitOf(int d) => _digits[d];
 
 /// 4 位一组的转换，组内零按中文习惯压缩（如 1005 → 壹仟零伍）
@@ -103,6 +141,167 @@ String toRmbUpper(num amount) {
     buf.write('${_digitOf(fen)}分');
   }
   return buf.toString();
+}
+
+/// 英文金额读法：1~999 转英文单词
+String _belowThousandEn(int n) {
+  final List<String> parts = <String>[];
+  final int hundreds = n ~/ 100;
+  final int rest = n % 100;
+  if (hundreds > 0) {
+    parts.add('${_onesEn[hundreds]} hundred');
+  }
+  if (rest > 0) {
+    if (rest < 20) {
+      parts.add(_onesEn[rest]);
+    } else {
+      final int tens = rest ~/ 10;
+      final int unit = rest % 10;
+      parts.add(unit == 0 ? _tensEn[tens] : '${_tensEn[tens]}-${_onesEn[unit]}');
+    }
+  }
+  return parts.join(' ');
+}
+
+/// 整数部分 → 英文读法（不含 yuan）
+String _intWordsEn(int value) {
+  if (value == 0) return 'zero';
+  final List<String> parts = <String>[];
+  int rest = value;
+  int scale = 0;
+  while (rest > 0) {
+    final int group = rest % 1000;
+    if (group > 0) {
+      parts.insert(0, '${_belowThousandEn(group)}${_scalesEn[scale]}');
+    }
+    rest ~/= 1000;
+    scale++;
+    if (scale >= _scalesEn.length) break;
+  }
+  return parts.join(' ');
+}
+
+/// 数字 → 英文金额读法（大写首词，四舍五入到分）
+String toRmbWords(num amount) {
+  final double raw = amount.toDouble();
+  if (!raw.isFinite) {
+    throw ArgumentError('金额不是有效数字');
+  }
+  final double abs = raw.abs();
+  if (abs > _maxAmount) {
+    throw ArgumentError('金额超出可转换范围');
+  }
+  final int cents = (abs * 100).round();
+  final int yuan = cents ~/ 100;
+  final int cent = cents % 100;
+  final String yuanWords = _intWordsEn(yuan);
+  final String tail;
+  if (cent == 0) {
+    tail = '$yuanWords yuan only';
+  } else if (yuan == 0) {
+    tail = '${_belowThousandEn(cent)} ${cent == 1 ? 'cent' : 'cents'}';
+  } else {
+    tail = '$yuanWords yuan and ${_belowThousandEn(cent)} ${cent == 1 ? 'cent' : 'cents'}';
+  }
+  final String sentence = raw < 0 ? 'minus $tail' : tail;
+  return '${sentence[0].toUpperCase()}${sentence.substring(1)}';
+}
+
+/// 单词串 → 整数；逐词累加的算法能处理 one hundred twenty-three 与 fifty-six
+int? _wordsToInt(List<String> tokens) {
+  int total = 0;
+  int current = 0;
+  bool saw = false;
+  for (final String token in tokens) {
+    if (token.isEmpty) continue;
+    final int ones = _onesEn.indexOf(token);
+    if (ones >= 0) {
+      current += ones;
+      saw = true;
+      continue;
+    }
+    final int tens = _tensEn.indexOf(token);
+    if (tens >= 2) {
+      current += tens * 10;
+      saw = true;
+      continue;
+    }
+    if (token == 'hundred') {
+      if (current == 0) return null;
+      current *= 100;
+      saw = true;
+      continue;
+    }
+    final int scaleIndex = _scalesEn.indexOf(' $token');
+    if (scaleIndex > 0) {
+      total += (current == 0 ? 1 : current) * _pow1000(scaleIndex);
+      current = 0;
+      saw = true;
+      continue;
+    }
+    return null;
+  }
+  return saw ? total + current : null;
+}
+
+/// 英文金额读法反向解析：识别 one thousand two hundred thirty-four yuan and … cents，失败返回 null
+double? parseRmbWordsEn(String input) {
+  String text = input.toLowerCase().trim();
+  if (text.isEmpty) return null;
+  text = text.replaceAll(',', '').replaceAll('rmb', '').replaceAll('¥', '').replaceAll('￥', '');
+  final bool negative = text.startsWith('minus ') || text.startsWith('-');
+  if (negative) text = text.replaceFirst(RegExp(r'^(minus\s+|-)'), '');
+  // 纯数字也认
+  final double? plain = double.tryParse(text.trim());
+  if (plain != null) return negative ? -plain : plain;
+
+  final List<String> tokens = text
+      .replaceAll('-', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim()
+      .split(' ');
+  if (tokens.isEmpty) return null;
+
+  final int yuanAt = tokens.indexOf('yuan');
+  final int centAt = tokens.contains('cent') ? tokens.indexOf('cent') : tokens.indexOf('cents');
+
+  int yuan = 0;
+  int cents = 0;
+  if (yuanAt >= 0) {
+    final int? parsedYuan = _wordsToInt(tokens.sublist(0, yuanAt));
+    if (parsedYuan == null) return null;
+    yuan = parsedYuan;
+    final List<String> rest = tokens.sublist(yuanAt + 1).where((String t) => t != 'and' && t != 'only').toList();
+    if (rest.isNotEmpty) {
+      final int cut = rest.contains('cent') ? rest.indexOf('cent') : rest.indexOf('cents');
+      final List<String> centTokens = cut > 0 ? rest.sublist(0, cut) : rest;
+      final int? parsedCent = _wordsToInt(centTokens);
+      if (parsedCent == null || parsedCent > 99) return null;
+      cents = parsedCent;
+    }
+  } else if (centAt >= 0) {
+    final int? parsedCent = _wordsToInt(tokens.sublist(0, centAt));
+    if (parsedCent == null || parsedCent > 99) return null;
+    cents = parsedCent;
+  } else {
+    final int? parsedYuan = _wordsToInt(tokens);
+    if (parsedYuan == null) return null;
+    yuan = parsedYuan;
+  }
+  return _amountOrNull(yuan, cents, negative);
+}
+
+double? _amountOrNull(int yuan, int cents, bool negative) {
+  final double value = yuan + cents / 100;
+  return negative ? -value : value;
+}
+
+int _pow1000(int times) {
+  int v = 1;
+  for (int i = 0; i < times; i++) {
+    v *= 1000;
+  }
+  return v;
 }
 
 /// 大写 → 数字的解析结果：要么有值，要么带一句错在哪

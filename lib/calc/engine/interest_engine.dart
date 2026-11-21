@@ -4,14 +4,18 @@ library;
 
 import 'dart:math' as math;
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
 enum InterestMode { simple, yearly, monthly, daily }
 
 extension InterestModeLabel on InterestMode {
   String get label => switch (this) {
-    InterestMode.simple => '单利',
-    InterestMode.yearly => '按年复利',
-    InterestMode.monthly => '按月复利',
-    InterestMode.daily => '按日复利',
+    InterestMode.simple => _en ? 'Simple interest' : '单利',
+    InterestMode.yearly => _en ? 'Yearly compound' : '按年复利',
+    InterestMode.monthly => _en ? 'Monthly compound' : '按月复利',
+    InterestMode.daily => _en ? 'Daily compound' : '按日复利',
   };
 }
 

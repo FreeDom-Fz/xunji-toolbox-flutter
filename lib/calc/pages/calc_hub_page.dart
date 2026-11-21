@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../tax/pages/tax_page.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
@@ -10,6 +11,10 @@ import 'loan_page.dart';
 import 'rmb_upper_page.dart';
 import 'salary_page.dart';
 import 'unit_page.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 计算器首页：分组入口。财税计算沿用原有那一套页面，贷款单独一页
 class CalcHubPage extends StatelessWidget {
@@ -36,9 +41,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_tax'),
                       icon: Icons.calculate_rounded,
-                      name: '财税计算',
-                      subtitle: '增值税 · 所得税 · 利润 · 个税 · 反推测算',
-                      note: '14 个计算器 · 场景模板 · 历史记录',
+                      name: _s('财税计算', 'Tax & finance'),
+                      subtitle: _s(
+                        '增值税 · 所得税 · 利润 · 个税 · 反推测算',
+                        'VAT · income tax · profit · personal tax · reverse check',
+                      ),
+                      note: _s(
+                        '14 个计算器 · 场景模板 · 历史记录',
+                        '14 calculators · scenario presets · history',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/tax'),
@@ -51,9 +62,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_loan'),
                       icon: Icons.account_balance_rounded,
-                      name: '贷款计算',
-                      subtitle: '房贷 / 车贷 · 等额本息·本金 · 提前还款',
-                      note: '逐月还款明细 · 省多少利息',
+                      name: _s('贷款计算', 'Loans'),
+                      subtitle: _s(
+                        '房贷 / 车贷 · 等额本息·本金 · 提前还款',
+                        'Mortgage / car loan · equal payment or equal principal · early payoff',
+                      ),
+                      note: _s(
+                        '逐月还款明细 · 省多少利息',
+                        'Monthly schedule · interest saved',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/loan'),
@@ -66,9 +83,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_salary'),
                       icon: Icons.payments_rounded,
-                      name: '工资到手',
-                      subtitle: '五险一金拆分 · 个税 · 年终奖两种计税',
-                      note: '按第几个月算累计预扣',
+                      name: _s('工资到手', 'Take-home pay'),
+                      subtitle: _s(
+                        '五险一金拆分 · 个税 · 年终奖两种计税',
+                        'Insurance and fund breakdown · income tax · two bonus methods',
+                      ),
+                      note: _s(
+                        '按第几个月算累计预扣',
+                        'Cumulative withholding by month',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/salary'),
@@ -81,9 +104,12 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_rmb'),
                       icon: Icons.text_fields_rounded,
-                      name: '人民币大写',
-                      subtitle: '数字 ⇄ 中文大写金额，一键复制',
-                      note: '正转 / 反转都支持',
+                      name: _s('人民币大写', 'RMB in words'),
+                      subtitle: _s(
+                        '数字 ⇄ 中文大写金额，一键复制',
+                        'Digits ⇄ formal Chinese amount, one tap to copy',
+                      ),
+                      note: _s('正转 / 反转都支持', 'Both directions supported'),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/rmb'),
@@ -96,9 +122,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_discount'),
                       icon: Icons.local_offer_rounded,
-                      name: '折扣比价',
-                      subtitle: '折扣 · 满减 · 第二件半价 · 单位价',
-                      note: '算实付、比每克单价',
+                      name: _s('折扣比价', 'Discounts'),
+                      subtitle: _s(
+                        '折扣 · 满减 · 第二件半价 · 单位价',
+                        'Discount · spend-and-save · half-price second item · unit price',
+                      ),
+                      note: _s(
+                        '算实付、比每克单价',
+                        'Final price and price per gram',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/discount'),
@@ -111,9 +143,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       key: const ValueKey<String>('calc_entry_interest'),
                       icon: Icons.savings_rounded,
-                      name: '存款 / 理财利息',
-                      subtitle: '单利 · 复利 · 到期本息',
-                      note: '按年/月/日复利都算',
+                      name: _s('存款 / 理财利息', 'Savings interest'),
+                      subtitle: _s(
+                        '单利 · 复利 · 到期本息',
+                        'Simple · compound · value at maturity',
+                      ),
+                      note: _s(
+                        '按年/月/日复利都算',
+                        'Yearly, monthly and daily compounding',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/interest'),
@@ -126,9 +164,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       icon: Icons.square_foot_rounded,
                       key: const ValueKey<String>('calc_entry_unit'),
-                      name: '单位换算',
-                      subtitle: '七类单位互转，带全单位对照',
-                      note: '长度 面积 重量 体积 温度 速度 存储',
+                      name: _s('单位换算', 'Unit converter'),
+                      subtitle: _s(
+                        '七类单位互转，带全单位对照',
+                        'Seven categories, with a full unit table',
+                      ),
+                      note: _s(
+                        '长度 面积 重量 体积 温度 速度 存储',
+                        'Length area weight volume temperature speed storage',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/unit'),
@@ -141,9 +185,15 @@ class CalcHubPage extends StatelessWidget {
                       palette: palette,
                       icon: Icons.event_rounded,
                       key: const ValueKey<String>('calc_entry_date'),
-                      name: '日期计算',
-                      subtitle: '相差几天 · 加减天月年 · 工作日',
-                      note: '跳过周末，不含节假日',
+                      name: _s('日期计算', 'Date calculator'),
+                      subtitle: _s(
+                        '相差几天 · 加减天月年 · 工作日',
+                        'Days between · add or subtract · workdays',
+                      ),
+                      note: _s(
+                        '跳过周末，不含节假日',
+                        'Skips weekends, no public holidays',
+                      ),
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
                           settings: const RouteSettings(name: '/calc/date'),
@@ -169,7 +219,7 @@ class CalcHubPage extends StatelessWidget {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -180,7 +230,7 @@ class CalcHubPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '计算器',
+                  _s('计算器', 'Calculators'),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
               ],

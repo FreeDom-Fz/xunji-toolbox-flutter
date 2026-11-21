@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../engine/unit_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 单位换算：长度 / 面积 / 重量 / 体积 / 温度 / 速度 / 存储
 class UnitPage extends StatefulWidget {
@@ -65,30 +70,40 @@ class _UnitPageState extends State<UnitPage> {
   CalcResult get _calcResult {
     final List<MapEntry<String, double>> all = convertAll(category: _category, value: _value, from: _from);
     return CalcResult(
-      headline: '换算结果',
+      headline: _s('换算结果', 'Converted'),
       headlineValue: _converted,
-      headlineTextOverride: '${_fmtNum(_converted)} $_to',
+      headlineTextOverride: '${_fmtNum(_converted)} ${unitLabel(_to)}',
       lines: <CalcLine>[
         for (final MapEntry<String, double> e in all)
           CalcLine(
-            e.key,
+            unitLabel(e.key),
             e.value,
             textOverride: _fmtNum(e.value),
             emphasis: e.key == _to,
-            note: e.key == _from ? '输入单位' : null,
+            note: e.key == _from ? _s('输入单位', 'Input unit') : null,
           ),
       ],
       steps: <String>[
         if (!_category.temperature)
-          '1 $_from = ${_fmtNum(_category.unitNamed(_from).factor)} ${_category.baseLabel}，'
-              '1 $_to = ${_fmtNum(_category.unitNamed(_to).factor)} ${_category.baseLabel}',
-        '${_fmtNum(_value)} $_from = ${_fmtNum(_converted)} $_to',
+          _s(
+            '1 $_from = ${_fmtNum(_category.unitNamed(_from).factor)} ${_category.baseLabel}，'
+                '1 $_to = ${_fmtNum(_category.unitNamed(_to).factor)} ${_category.baseLabel}',
+            '1 ${unitLabel(_from)} = ${_fmtNum(_category.unitNamed(_from).factor)} ${unitLabel(_category.baseLabel)}; '
+                '1 ${unitLabel(_to)} = ${_fmtNum(_category.unitNamed(_to).factor)} ${unitLabel(_category.baseLabel)}',
+          ),
+        '${_fmtNum(_value)} ${unitLabel(_from)} = ${_fmtNum(_converted)} ${unitLabel(_to)}',
       ],
       notes: <String>[
-        '换算倍率按国际通用定义，1 斤 = 500 克、1 亩 = 666.67 平方米、1 英里 = 1.609344 千米。',
-        '存储按 1024 进制（1 GB = 1024 MB），硬盘厂商常按 1000 进制标容量，会显示得小一些。',
+        _s(
+          '换算倍率按国际通用定义，1 斤 = 500 克、1 亩 = 666.67 平方米、1 英里 = 1.609344 千米。',
+          'Factors follow standard definitions: 1 jin = 500 g, 1 mu = 666.67 m², 1 mile = 1.609344 km.',
+        ),
+        _s(
+          '存储按 1024 进制（1 GB = 1024 MB），硬盘厂商常按 1000 进制标容量，会显示得小一些。',
+          'Storage uses powers of 1024 (1 GB = 1024 MB); drive makers usually quote 1000-based sizes, so the value looks smaller.',
+        ),
       ],
-      summary: '${_fmtNum(_value)} $_from = ${_fmtNum(_converted)} $_to',
+      summary: '${_fmtNum(_value)} ${unitLabel(_from)} = ${_fmtNum(_converted)} ${unitLabel(_to)}',
     );
   }
 
@@ -107,7 +122,7 @@ class _UnitPageState extends State<UnitPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const TaxSectionHeader(title: '换算种类'),
+                    TaxSectionHeader(title: _s('换算种类', 'Category')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -116,25 +131,25 @@ class _UnitPageState extends State<UnitPage> {
                           _chip(
                             palette,
                             key: ValueKey<String>('unit_category_${kUnitCategories[i].name}'),
-                            label: kUnitCategories[i].name,
+                            label: unitLabel(kUnitCategories[i].name),
                             selected: _categoryIndex == i,
                             onTap: () => _switchCategory(i),
                           ),
                       ],
                     ),
-                    const TaxSectionHeader(title: '数值与单位'),
+                    TaxSectionHeader(title: _s('数值与单位', 'Value and units')),
                     TaxCard(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          _row(palette, 'unit_field_value', '数值', '要换算的数字', _valueCtrl),
+                          _row(palette, 'unit_field_value', _s('数值', 'Value'), _s('要换算的数字', 'The number to convert'), _valueCtrl),
                           _divider(palette),
-                          _unitRow(palette, 'unit_from', '从', _from, (String v) {
+                          _unitRow(palette, 'unit_from', _s('从', 'From'), _from, (String v) {
                             setState(() => _from = v);
                           }),
                           _divider(palette),
-                          _unitRow(palette, 'unit_to', '换成', _to, (String v) {
+                          _unitRow(palette, 'unit_to', _s('换成', 'To'), _to, (String v) {
                             setState(() => _to = v);
                           }),
                         ],
@@ -158,16 +173,16 @@ class _UnitPageState extends State<UnitPage> {
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           ),
                           icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                          label: const Text('交换单位', style: TextStyle(fontSize: 13)),
+                          label: Text(_s('交换单位', 'Swap units'), style: const TextStyle(fontSize: 13)),
                         ),
                       ),
                     ),
-                    const TaxSectionHeader(title: '换算结果'),
+                    TaxSectionHeader(title: _s('换算结果', 'Result')),
                     TaxResultCard(
                       key: const ValueKey<String>('unit_result'),
                       result: _calcResult,
                       onCopy: () {
-                        _copy('${_fmtNum(_value)} $_from = ${_fmtNum(_converted)} $_to');
+                        _copy('${_fmtNum(_value)} ${unitLabel(_from)} = ${_fmtNum(_converted)} ${unitLabel(_to)}');
                       },
                     ),
                   ],
@@ -187,7 +202,7 @@ class _UnitPageState extends State<UnitPage> {
         children: <Widget>[
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -198,10 +213,13 @@ class _UnitPageState extends State<UnitPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '单位换算',
+                  _s('单位换算', 'Unit converter'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
-                Text('长度 · 面积 · 重量 · 体积 · 温度 · 速度 · 存储', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  _s('长度 · 面积 · 重量 · 体积 · 温度 · 速度 · 存储', 'Length · area · weight · volume · temperature · speed · storage'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               ],
             ),
           ),
@@ -276,7 +294,7 @@ class _UnitPageState extends State<UnitPage> {
                       DropdownMenuItem<String>(
                         value: u.label,
                         child: Text(
-                          u.label,
+                          unitLabel(u.label),
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 14, color: palette.textPrimary),
                         ),

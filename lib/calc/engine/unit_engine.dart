@@ -2,6 +2,58 @@
 /// 温度用换算公式（不是比例），其余用「倍率到基准单位」。
 library;
 
+import '../../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+/// 单位与种类存中文，显示时按语言取别名
+const Map<String, String> _labelsEn = <String, String>{
+  '长度': 'Length',
+  '面积': 'Area',
+  '重量': 'Weight',
+  '体积': 'Volume',
+  '温度': 'Temperature',
+  '速度': 'Speed',
+  '存储': 'Storage',
+  '毫米': 'mm',
+  '厘米': 'cm',
+  '分米': 'dm',
+  '米': 'm',
+  '千米': 'km',
+  '英寸': 'in',
+  '英尺': 'ft',
+  '英里': 'mi',
+  '平方厘米': 'cm²',
+  '平方米': 'm²',
+  '亩': 'mu',
+  '公顷': 'ha',
+  '平方千米': 'km²',
+  '平方英尺': 'ft²',
+  '毫克': 'mg',
+  '克': 'g',
+  '千克': 'kg',
+  '吨': 't',
+  '斤': 'jin',
+  '两': 'liang',
+  '磅': 'lb',
+  '盎司': 'oz',
+  '毫升': 'ml',
+  '升': 'L',
+  '立方米': 'm³',
+  '加仑（美）': 'gal (US)',
+  '品脱（美）': 'pt (US)',
+  '摄氏度': '°C',
+  '华氏度': '°F',
+  '开尔文': 'K',
+  '米/秒': 'm/s',
+  '千米/小时': 'km/h',
+  '英里/小时': 'mph',
+  '节': 'kn',
+  '字节': 'B',
+};
+
+String unitLabel(String label) => _en ? (_labelsEn[label] ?? label) : label;
+
 class UnitDef {
   const UnitDef(this.label, this.factor);
 

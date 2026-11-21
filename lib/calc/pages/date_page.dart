@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../engine/date_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
+
+String _daysText(int n) => _en ? '$n ${n == 1 || n == -1 ? 'day' : 'days'}' : '$n 天';
+
+String _workdaysText(int n) => _en ? '$n ${n == 1 || n == -1 ? 'workday' : 'workdays'}' : '$n 个工作日';
 
 enum _DateMode { diff, shift, business }
 
@@ -64,7 +73,10 @@ class _DatePageState extends State<DatePage> {
     final DateTime? a = _start;
     final DateTime? b = _end;
     if (a == null || b == null) {
-      return _badResult('相差天数', '日期格式写成 2026-11-13 这样的 8 位数，或直接点「今天」。');
+      return _badResult(
+        _s('相差天数', 'Days between'),
+        _s('日期格式写成 2026-11-13 这样的 8 位数，或直接点「今天」。', 'Enter a date like 2026-11-13, or tap Today.'),
+      );
     }
     final int raw = daysBetween(a, b);
     final int inc = daysBetween(a, b, inclusive: true);
@@ -72,34 +84,60 @@ class _DatePageState extends State<DatePage> {
     final int nature = inc;
     final int shown = _inclusive ? inc.abs() : raw.abs();
     return CalcResult(
-      headline: _inclusive ? '相差天数（含首尾）' : '相差天数',
+      headline: _inclusive ? _s('相差天数（含首尾）', 'Days between (inclusive)') : _s('相差天数', 'Days between'),
       headlineValue: shown.toDouble(),
-      headlineTextOverride: '$shown 天',
+      headlineTextOverride: _daysText(shown),
       lines: <CalcLine>[
-        CalcLine('起始日期', 0, textOverride: '${formatDate(a)} ${weekdayLabel(a)}'),
-        CalcLine('结束日期', 0, textOverride: '${formatDate(b)} ${weekdayLabel(b)}'),
-        CalcLine('不含首尾', raw.abs().toDouble(), textOverride: '${raw.abs()} 天', emphasis: !_inclusive),
-        CalcLine('含首尾', inc.abs().toDouble(), textOverride: '${inc.abs()} 天', emphasis: _inclusive),
-        CalcLine('其中工作日', work.toDouble(), textOverride: '$work 天'),
-        CalcLine('其中周末', (nature - work).toDouble(), textOverride: '${nature - work} 天'),
+        CalcLine(_s('起始日期', 'Start date'), 0, textOverride: '${formatDate(a)} ${weekdayLabel(a)}'),
+        CalcLine(_s('结束日期', 'End date'), 0, textOverride: '${formatDate(b)} ${weekdayLabel(b)}'),
+        CalcLine(
+          _s('不含首尾', 'Exclusive'),
+          raw.abs().toDouble(),
+          textOverride: _daysText(raw.abs()),
+          emphasis: !_inclusive,
+        ),
+        CalcLine(
+          _s('含首尾', 'Inclusive'),
+          inc.abs().toDouble(),
+          textOverride: _daysText(inc.abs()),
+          emphasis: _inclusive,
+        ),
+        CalcLine(_s('其中工作日', 'Of which workdays'), work.toDouble(), textOverride: _daysText(work)),
+        CalcLine(
+          _s('其中周末', 'Of which weekends'),
+          (nature - work).toDouble(),
+          textOverride: _daysText(nature - work),
+        ),
       ],
       steps: <String>[
-        '相隔天数 = 结束日 - 起始日 = ${raw.abs()} 天（${raw < 0 ? '结束早于起始，取绝对值' : '结束晚于起始'}）',
-        '含首尾 = ${raw.abs()} + 1 = ${inc.abs()} 天',
-        '工作日只跳过周六周日，不认法定节假日与调休',
+        _s(
+          '相隔天数 = 结束日 - 起始日 = ${raw.abs()} 天（${raw < 0 ? '结束早于起始，取绝对值' : '结束晚于起始'}）',
+          'Days between = end − start = ${raw.abs()} days (${raw < 0 ? 'the end is earlier, so the absolute value is used' : 'the end is later'})',
+        ),
+        _s('含首尾 = ${raw.abs()} + 1 = ${inc.abs()} 天', 'Inclusive = ${raw.abs()} + 1 = ${inc.abs()} days'),
+        _s('工作日只跳过周六周日，不认法定节假日与调休', 'Workdays skip only Saturday and Sunday; public holidays and make-up workdays are ignored'),
       ],
       notes: <String>[
-        '「不含首尾」是纯间隔，1 号到 3 号算 2 天；「含首尾」头尾都算，1 号到 3 号算 3 天。',
-        '工作日统计不含春节、国庆等法定节假日，也不算调休上班的周末，签合同、算工期请以官方日历为准。',
+        _s(
+          '「不含首尾」是纯间隔，1 号到 3 号算 2 天；「含首尾」头尾都算，1 号到 3 号算 3 天。',
+          'Exclusive is the plain gap: the 1st to the 3rd counts as 2 days. Inclusive counts both ends, so it is 3 days.',
+        ),
+        _s(
+          '工作日统计不含春节、国庆等法定节假日，也不算调休上班的周末，签合同、算工期请以官方日历为准。',
+          'The workday count ignores public holidays and weekend make-up workdays; for contracts and schedules, rely on the official calendar.',
+        ),
       ],
-      summary: '$shown 天 · 工作日 $work 天',
+      summary: _en ? '${_daysText(shown)} · ${_workdaysText(work)}' : '$shown 天 · 工作日 $work 天',
     );
   }
 
   CalcResult _shiftResult() {
     final DateTime? a = _start;
     if (a == null) {
-      return _badResult('推算日期', '起始日期格式写成 2026-11-13 这样的 8 位数，或直接点「今天」。');
+      return _badResult(
+        _s('推算日期', 'Date shift'),
+        _s('起始日期格式写成 2026-11-13 这样的 8 位数，或直接点「今天」。', 'Enter the start date like 2026-11-13, or tap Today.'),
+      );
     }
     final DateTime target = switch (_span) {
       _Span.day => a.add(Duration(days: _days)),
@@ -107,26 +145,37 @@ class _DatePageState extends State<DatePage> {
       _Span.year => addYears(a, _days),
     };
     final String spanName = switch (_span) {
-      _Span.day => '天',
-      _Span.month => '个月',
-      _Span.year => '年',
+      _Span.day => _s('天', 'day'),
+      _Span.month => _s('个月', 'months'),
+      _Span.year => _s('年', 'years'),
     };
     return CalcResult(
-      headline: '推算结果',
+      headline: _s('推算结果', 'Shifted date'),
       headlineValue: 0,
-      headlineTextOverride: '${formatDate(target)} ${weekdayLabel(target)}',
+      headlineTextOverride: '${formatDate(target)} ${weekdayShort(target)}',
       lines: <CalcLine>[
-        CalcLine('起始日期', 0, textOverride: '${formatDate(a)} ${weekdayLabel(a)}'),
-        CalcLine('跨度', 0, textOverride: '${_days >= 0 ? '+' : '-'}${_days.abs()} $spanName'),
-        CalcLine('结果日期', 0, textOverride: formatDate(target), emphasis: true),
-        CalcLine('星期', 0, textOverride: weekdayLabel(target)),
-        CalcLine('相隔天数', daysBetween(a, target).abs().toDouble(), textOverride: '${daysBetween(a, target).abs()} 天'),
+        CalcLine(_s('起始日期', 'Start date'), 0, textOverride: '${formatDate(a)} ${weekdayLabel(a)}'),
+        CalcLine(_s('跨度', 'Span'), 0, textOverride: '${_days >= 0 ? '+' : '-'}${_days.abs()} $spanName'),
+        CalcLine(_s('结果日期', 'Result date'), 0, textOverride: formatDate(target), emphasis: true),
+        CalcLine(_s('星期', 'Weekday'), 0, textOverride: weekdayLabel(target)),
+        CalcLine(
+          _s('相隔天数', 'Days between'),
+          daysBetween(a, target).abs().toDouble(),
+          textOverride: _daysText(daysBetween(a, target).abs()),
+        ),
       ],
       steps: <String>[
         '${formatDate(a)} ${_days >= 0 ? '+' : '-'} ${_days.abs()} $spanName = ${formatDate(target)} ${weekdayLabel(target)}',
-        if (_span != _Span.day) '按月/年推进时遇到月底自动取当月最后一天（如 1 月 31 日 + 1 月 = 2 月 28/29 日）',
+        if (_span != _Span.day)
+          _s(
+            '按月/年推进时遇到月底自动取当月最后一天（如 1 月 31 日 + 1 月 = 2 月 28/29 日）',
+            'Month and year shifts clamp to the last day of the month (31 January + 1 month = 28 or 29 February)',
+          ),
       ],
-      notes: <String>['按天推进是自然日加减，按月/年推进只做日期钳制，不会补齐到月末。', '结果日期不含起算当天：起始日 +1 个月即下个月同一天。'],
+      notes: <String>[
+        _s('按天推进是自然日加减，按月/年推进只做日期钳制，不会补齐到月末。', 'Day shifts add calendar days; month and year shifts clamp the date and do not pad to month end.'),
+        _s('结果日期不含起算当天：起始日 +1 个月即下个月同一天。', 'The start day is excluded: start + 1 month lands on the same day next month.'),
+      ],
       summary: '${formatDate(target)} ${weekdayLabel(target)}',
     );
   }
@@ -135,35 +184,51 @@ class _DatePageState extends State<DatePage> {
     final DateTime? a = _start;
     final DateTime? b = _end;
     if (a == null || b == null) {
-      return _badResult('工作日', '起止日期格式写成 2026-11-13 这样的 8 位数。');
+      return _badResult(
+        _s('工作日', 'Workdays'),
+        _s('起止日期格式写成 2026-11-13 这样的 8 位数。', 'Enter the start and end dates like 2026-11-13.'),
+      );
     }
     final int work = businessDaysBetween(a, b);
     final DateTime after = addBusinessDays(a, _days);
     return CalcResult(
-      headline: '区间工作日',
+      headline: _s('区间工作日', 'Workdays in range'),
       headlineValue: work.toDouble(),
-      headlineTextOverride: '$work 个工作日',
+      headlineTextOverride: _workdaysText(work),
       lines: <CalcLine>[
-        CalcLine('区间', 0, textOverride: '${formatDate(a)} → ${formatDate(b)}'),
+        CalcLine(_s('区间', 'Range'), 0, textOverride: '${formatDate(a)} → ${formatDate(b)}'),
         CalcLine(
-          '自然日数',
+          _s('自然日数', 'Calendar days'),
           daysBetween(a, b, inclusive: true).abs().toDouble(),
-          textOverride: '${daysBetween(a, b, inclusive: true).abs()} 天',
+          textOverride: _daysText(daysBetween(a, b, inclusive: true).abs()),
         ),
-        CalcLine('工作日数', work.toDouble(), textOverride: '$work 天', emphasis: true),
+        CalcLine(_s('工作日数', 'Workdays'), work.toDouble(), textOverride: _daysText(work), emphasis: true),
         CalcLine(
-          '周末天数',
+          _s('周末天数', 'Weekend days'),
           (daysBetween(a, b, inclusive: true).abs() - work).toDouble(),
-          textOverride: '${daysBetween(a, b, inclusive: true).abs() - work} 天',
+          textOverride: _daysText(daysBetween(a, b, inclusive: true).abs() - work),
         ),
-        CalcLine('从起始日数 $_days 个工作日', 0, textOverride: '${formatDate(after)} ${weekdayLabel(after)}'),
+        CalcLine(
+          _s('从起始日数 ${_workdaysText(_days)}', '${_workdaysText(_days)} after the start'),
+          0,
+          textOverride: '${formatDate(after)} ${weekdayLabel(after)}',
+        ),
       ],
       steps: <String>[
-        '区间内逐日判断，周六周日不计入，得到 $work 个工作日',
-        '${formatDate(a)} 起算 $_days 个工作日 → ${formatDate(after)} ${weekdayLabel(after)}',
+        _s('区间内逐日判断，周六周日不计入，得到 $work 个工作日', 'Each day in the range is checked; Saturday and Sunday are skipped, giving ${_workdaysText(work)}'),
+        _s(
+          '${formatDate(a)} 起算 ${_workdaysText(_days)} → ${formatDate(after)} ${weekdayLabel(after)}',
+          'Starting ${formatDate(a)}, ${_workdaysText(_days)} later → ${formatDate(after)} ${weekdayLabel(after)}',
+        ),
       ],
-      notes: <String>['只跳过周六周日，不认法定节假日与调休；跨春节、国庆的实际工作日会少一截。', '「数 N 个工作日」从起始日之后的第一个工作日起算。'],
-      summary: '$work 个工作日',
+      notes: <String>[
+        _s(
+          '只跳过周六周日，不认法定节假日与调休；跨春节、国庆的实际工作日会少一截。',
+          'Only Saturday and Sunday are skipped; public holidays and make-up workdays are ignored, so real workdays across long holidays are fewer.',
+        ),
+        _s('「数 N 个工作日」从起始日之后的第一个工作日起算。', 'Counting N workdays starts from the first workday after the start date.'),
+      ],
+      summary: _workdaysText(work),
     );
   }
 
@@ -174,7 +239,7 @@ class _DatePageState extends State<DatePage> {
     lines: const <CalcLine>[],
     steps: const <String>[],
     notes: <String>[message],
-    summary: '日期没填对',
+    summary: _s('日期没填对', 'Check the dates'),
     warning: message,
   );
 
@@ -199,18 +264,18 @@ class _DatePageState extends State<DatePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const TaxSectionHeader(title: '要算什么'),
+                    TaxSectionHeader(title: _s('要算什么', 'What to calculate')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: <Widget>[
-                        _chip(palette, 'date_mode_diff', '相差几天', _mode == _DateMode.diff, () {
+                        _chip(palette, 'date_mode_diff', _s('相差几天', 'Days between'), _mode == _DateMode.diff, () {
                           setState(() => _mode = _DateMode.diff);
                         }),
-                        _chip(palette, 'date_mode_shift', '推算日期', _mode == _DateMode.shift, () {
+                        _chip(palette, 'date_mode_shift', _s('推算日期', 'Shift a date'), _mode == _DateMode.shift, () {
                           setState(() => _mode = _DateMode.shift);
                         }),
-                        _chip(palette, 'date_mode_business', '工作日', _mode == _DateMode.business, () {
+                        _chip(palette, 'date_mode_business', _s('工作日', 'Workdays'), _mode == _DateMode.business, () {
                           setState(() => _mode = _DateMode.business);
                         }),
                       ],
@@ -221,28 +286,28 @@ class _DatePageState extends State<DatePage> {
                         spacing: 8,
                         runSpacing: 8,
                         children: <Widget>[
-                          _chip(palette, 'date_span_day', '按天', _span == _Span.day, () {
+                          _chip(palette, 'date_span_day', _s('按天', 'Days'), _span == _Span.day, () {
                             setState(() => _span = _Span.day);
                           }),
-                          _chip(palette, 'date_span_month', '按月', _span == _Span.month, () {
+                          _chip(palette, 'date_span_month', _s('按月', 'Months'), _span == _Span.month, () {
                             setState(() => _span = _Span.month);
                           }),
-                          _chip(palette, 'date_span_year', '按年', _span == _Span.year, () {
+                          _chip(palette, 'date_span_year', _s('按年', 'Years'), _span == _Span.year, () {
                             setState(() => _span = _Span.year);
                           }),
                         ],
                       ),
                     ],
-                    const TaxSectionHeader(title: '填日期'),
+                    TaxSectionHeader(title: _s('填日期', 'Dates')),
                     TaxCard(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          _dateRow(palette, 'date_field_start', '起始日期', _startCtrl),
+                          _dateRow(palette, 'date_field_start', _s('起始日期', 'Start date'), _startCtrl),
                           if (_mode != _DateMode.shift) ...<Widget>[
                             _divider(palette),
-                            _dateRow(palette, 'date_field_end', '结束日期', _endCtrl),
+                            _dateRow(palette, 'date_field_end', _s('结束日期', 'End date'), _endCtrl),
                           ],
                           if (_mode != _DateMode.diff) ...<Widget>[_divider(palette), _daysRow(palette)],
                         ],
@@ -255,7 +320,7 @@ class _DatePageState extends State<DatePage> {
                           children: <Widget>[
                             Expanded(
                               child: Text(
-                                '首尾都算（1 号到 3 号记 3 天）',
+                                _s('首尾都算（1 号到 3 号记 3 天）', 'Count both ends (the 1st to the 3rd is 3 days)'),
                                 style: TextStyle(fontSize: 13, color: palette.textSecondary),
                               ),
                             ),
@@ -267,7 +332,7 @@ class _DatePageState extends State<DatePage> {
                           ],
                         ),
                       ),
-                    const TaxSectionHeader(title: '算下来'),
+                    TaxSectionHeader(title: _s('算下来', 'Result')),
                     TaxResultCard(
                       key: const ValueKey<String>('date_result'),
                       result: _result,
@@ -293,7 +358,7 @@ class _DatePageState extends State<DatePage> {
         children: <Widget>[
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -304,10 +369,13 @@ class _DatePageState extends State<DatePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '日期计算',
+                  _s('日期计算', 'Date calculator'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
-                Text('相差几天 · 推算日期 · 工作日', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  _s('相差几天 · 推算日期 · 工作日', 'Days between · shift a date · workdays'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               ],
             ),
           ),
@@ -351,7 +419,7 @@ class _DatePageState extends State<DatePage> {
               minimumSize: const Size(0, 32),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text('今天', style: TextStyle(fontSize: 12.5)),
+            child: Text(_s('今天', 'Today'), style: const TextStyle(fontSize: 12.5)),
           ),
         ],
       ),
@@ -369,13 +437,19 @@ class _DatePageState extends State<DatePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  _mode == _DateMode.diff ? '天数（仅推算 / 工作日用）' : (_mode == _DateMode.shift ? '加减数量' : '数几个工作日'),
+                  _mode == _DateMode.diff
+                      ? _s('天数（仅推算 / 工作日用）', 'Number (shift and workdays only)')
+                      : (_mode == _DateMode.shift
+                          ? _s('加减数量', 'Amount to add or subtract')
+                          : _s('数几个工作日', 'How many workdays')),
                   style: TextStyle(fontSize: 14, color: palette.textPrimary),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
                   child: Text(
-                    _mode == _DateMode.shift ? '正数往后，负数往前' : '正数往后数',
+                    _mode == _DateMode.shift
+                        ? _s('正数往后，负数往前', 'Positive moves forward, negative moves back')
+                        : _s('正数往后数', 'Counts forward'),
                     style: TextStyle(fontSize: 11, color: palette.textTertiary),
                   ),
                 ),
@@ -390,11 +464,11 @@ class _DatePageState extends State<DatePage> {
               controller: _daysCtrl,
               suffix: _mode == _DateMode.shift
                   ? switch (_span) {
-                      _Span.day => '天',
-                      _Span.month => '月',
-                      _Span.year => '年',
+                      _Span.day => _s('天', 'day'),
+                      _Span.month => _s('月', 'mo'),
+                      _Span.year => _s('年', 'yr'),
                     }
-                  : '天',
+                  : _s('天', 'day'),
               onChanged: (_) => setState(() {}),
             ),
           ),

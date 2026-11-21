@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../engine/rmb_upper.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 人民币大写：数字 ⇄ 大写，填单、开票、写收据时互相核对
 class RmbUpperPage extends StatefulWidget {
@@ -53,32 +58,40 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
     if (value == null) {
       setState(() {
         _upper = '';
-        _upperError = '只能输入数字，可带小数点';
+        _upperError = _s('只能输入数字，可带小数点', 'Numbers only; a decimal point is allowed');
       });
       return;
     }
     try {
       setState(() {
-        _upper = toRmbUpper(value);
+        _upper = _en ? toRmbWords(value) : toRmbUpper(value);
         _upperError = null;
       });
     } on ArgumentError catch (e) {
       setState(() {
         _upper = '';
-        _upperError = e.message.toString();
+        _upperError = _en
+            ? (e.message.toString().contains('不是有效') ? 'Not a valid number' : 'Amount is out of range')
+            : e.message.toString();
       });
     }
   }
 
   void _convertText() {
     final RmbParseResult result = parseRmbUpper(_textCtrl.text);
+    double? value = result.value;
+    if (value == null && _en) {
+      value = parseRmbWordsEn(_textCtrl.text);
+    }
     setState(() {
-      if (result.ok) {
-        _parsed = result.value;
+      if (value != null) {
+        _parsed = value;
         _parseError = null;
       } else {
         _parsed = null;
-        _parseError = result.error;
+        _parseError = _en
+            ? _s('这串金额读不出来，可填数字、英文读法或中文大写', 'Cannot read this amount; enter a number, English words or Chinese uppercase')
+            : result.error;
       }
     });
   }
@@ -125,7 +138,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
         children: [
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -136,10 +149,13 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '人民币大写',
+                  _s('人民币大写', 'RMB in words'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
-                Text('数字 ⇄ 大写 · 填单、开票、写收据', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  _s('数字 ⇄ 大写 · 填单、开票、写收据', 'Number ⇄ words · forms, invoices, receipts'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               ],
             ),
           ),
@@ -157,7 +173,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           _modeChip(
             palette,
             key: const ValueKey<String>('rmb_mode_upper'),
-            label: '数字 → 大写',
+            label: _s('数字 → 大写', 'Number → words'),
             selected: _toUpper,
             onTap: () => setState(() => _toUpper = true),
           ),
@@ -165,7 +181,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           _modeChip(
             palette,
             key: const ValueKey<String>('rmb_mode_number'),
-            label: '大写 → 数字',
+            label: _s('大写 → 数字', 'Words → number'),
             selected: !_toUpper,
             onTap: () => setState(() => _toUpper = false),
           ),
@@ -176,7 +192,10 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
 
   List<Widget> _buildForward(AppPalette palette) {
     return <Widget>[
-      const TaxSectionHeader(title: '金额', subtitle: '输入数字，自动转成标准大写'),
+      TaxSectionHeader(
+        title: _s('金额', 'Amount'),
+        subtitle: _s('输入数字，自动转成标准大写', 'Enter a number to get the standard wording'),
+      ),
       TaxCard(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
@@ -214,7 +233,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
                   _numberCtrl.text = '';
                   _convertNumber();
                 },
-                tooltip: '清空',
+                tooltip: _s('清空', 'Clear'),
                 icon: Icon(Icons.close_rounded, size: 18, color: palette.textTertiary),
                 constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                 padding: EdgeInsets.zero,
@@ -252,14 +271,16 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           ],
         ),
       ),
-      const TaxSectionHeader(title: '大写金额'),
+      TaxSectionHeader(title: _s('大写金额', 'Amount in words')),
       _resultCard(palette),
       if (_upperError == null && _upper.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            '小写 ¥${Fmt.number(_parsedAmount(), decimals: 2)}'
-            '${_hasMoreThanTwoDecimals() ? ' · 已按分四舍五入' : ''}',
+            _en
+                ? 'Digits ¥${Fmt.number(_parsedAmount(), decimals: 2)}${_hasMoreThanTwoDecimals() ? ' · rounded to cents' : ''}'
+                : '小写 ¥${Fmt.number(_parsedAmount(), decimals: 2)}'
+                    '${_hasMoreThanTwoDecimals() ? ' · 已按分四舍五入' : ''}',
             style: TextStyle(fontSize: 11.5, color: palette.textTertiary),
           ),
         ),
@@ -279,7 +300,10 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
 
   List<Widget> _buildReverse(AppPalette palette) {
     return <Widget>[
-      const TaxSectionHeader(title: '大写金额', subtitle: '粘进来或照着敲，自动读回数字'),
+      TaxSectionHeader(
+        title: _s('大写金额', 'Amount in words'),
+        subtitle: _s('粘进来或照着敲，自动读回数字', 'Paste or type it, and the number is read back'),
+      ),
       TaxCard(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: TextField(
@@ -291,19 +315,19 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           decoration: InputDecoration(
             isDense: true,
             border: InputBorder.none,
-            hintText: '如 壹佰贰拾叁元肆角伍分',
+            hintText: _s('如 壹佰贰拾叁元肆角伍分', 'e.g. 壹佰贰拾叁元肆角伍分 or 1234.56'),
             hintStyle: TextStyle(fontSize: 16, color: palette.textTertiary),
           ),
           onChanged: (_) => _convertText(),
         ),
       ),
-      const TaxSectionHeader(title: '数字金额'),
+      TaxSectionHeader(title: _s('数字金额', 'Amount in digits')),
       _parseResultCard(palette),
     ];
   }
 
   Widget _resultCard(AppPalette palette) {
-    final String text = _upperError ?? (_upper.isEmpty ? '输入金额后这里显示大写' : _upper);
+    final String text = _upperError ?? (_upper.isEmpty ? _s('输入金额后这里显示大写', 'The wording appears here once you enter an amount') : _upper);
     final bool isError = _upperError != null;
     return TaxCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
@@ -314,7 +338,10 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(isError ? '无法转换' : '大写', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  isError ? _s('无法转换', 'Cannot convert') : _s('大写', 'In words'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   text,
@@ -332,8 +359,8 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           ),
           if (!isError && _upper.isNotEmpty)
             IconButton(
-              onPressed: () => _copy(_upper, '大写已复制'),
-              tooltip: '复制大写',
+              onPressed: () => _copy(_upper, _s('大写已复制', 'Wording copied')),
+              tooltip: _s('复制大写', 'Copy wording'),
               icon: Icon(Icons.copy_rounded, size: 18, color: palette.textSecondary),
               constraints: const BoxConstraints.tightFor(width: 38, height: 38),
               padding: EdgeInsets.zero,
@@ -346,7 +373,7 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
   Widget _parseResultCard(AppPalette palette) {
     final String? error = _parseError;
     final double? value = _parsed;
-    final String display = error ?? (value == null ? '输入大写后这里显示数字' : Fmt.money(value));
+    final String display = error ?? (value == null ? _s('输入大写后这里显示数字', 'The number appears here once you enter the wording') : Fmt.money(value));
     return TaxCard(
       padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
       child: Row(
@@ -356,7 +383,10 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(error != null ? '无法识别' : '小写', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  error != null ? _s('无法识别', 'Not recognised') : _s('小写', 'In digits'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
                 const SizedBox(height: 3),
                 Text(
                   display,
@@ -374,8 +404,8 @@ class _RmbUpperPageState extends State<RmbUpperPage> {
           ),
           if (error == null && value != null)
             IconButton(
-              onPressed: () => _copy(value.toStringAsFixed(2), '数字已复制'),
-              tooltip: '复制数字',
+              onPressed: () => _copy(value.toStringAsFixed(2), _s('数字已复制', 'Number copied')),
+              tooltip: _s('复制数字', 'Copy number'),
               icon: Icon(Icons.copy_rounded, size: 18, color: palette.textSecondary),
               constraints: const BoxConstraints.tightFor(width: 38, height: 38),
               padding: EdgeInsets.zero,

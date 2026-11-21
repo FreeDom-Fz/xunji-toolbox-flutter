@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../models/tax_models.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 结果卡：大号数字 + 明细 + 可展开的算式 + 政策提示 + 警示
 class TaxResultCard extends StatefulWidget {
@@ -70,7 +75,7 @@ class _TaxResultCardState extends State<TaxResultCard> {
               if (widget.onCopy != null)
                 IconButton(
                   onPressed: widget.onCopy,
-                  tooltip: '复制结果',
+                  tooltip: _s('复制结果', 'Copy result'),
                   icon: Icon(Icons.copy_rounded, size: 18, color: palette.textSecondary),
                   constraints: const BoxConstraints.tightFor(width: 36, height: 36),
                   padding: EdgeInsets.zero,
@@ -140,7 +145,7 @@ class _TaxResultCardState extends State<TaxResultCard> {
                   foregroundColor: palette.brandBlueDark,
                 ),
                 child: Text(
-                  _showAll ? '收起明细' : '展开全部 ${r.lines.length} 项明细',
+                  _showAll ? _s('收起明细', 'Hide details') : _s('展开全部 ${r.lines.length} 项明细', 'Show all ${r.lines.length} lines'),
                   style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -157,7 +162,7 @@ class _TaxResultCardState extends State<TaxResultCard> {
                     Icon(Icons.functions_rounded, size: 15, color: palette.textTertiary),
                     const SizedBox(width: 6),
                     Text(
-                      _showSteps ? '收起计算过程' : '查看计算过程',
+                      _showSteps ? _s('收起计算过程', 'Hide the working') : _s('查看计算过程', 'Show the working'),
                       style: TextStyle(fontSize: 12.5, color: palette.textTertiary),
                     ),
                     const Spacer(),
@@ -220,7 +225,7 @@ class _TaxResultCardState extends State<TaxResultCard> {
                   color: widget.saved ? palette.textTertiary : palette.brandBlueDark,
                 ),
                 label: Text(
-                  widget.saved ? '已存入历史' : '存入历史',
+                  widget.saved ? _s('已存入历史', 'Saved to history') : _s('存入历史', 'Save to history'),
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,

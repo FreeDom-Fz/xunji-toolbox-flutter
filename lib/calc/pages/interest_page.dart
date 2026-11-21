@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../i18n/app_language.dart';
 import '../../tax/models/tax_models.dart';
 import '../../tax/widgets/tax_result_card.dart';
 import '../../tax/widgets/tax_widgets.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../engine/interest_engine.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+
+String _s(String zh, String en) => _en ? en : zh;
 
 /// 存款 / 理财利息：一次性存入，单利或按年/月/日复利，算到期本息
 class InterestPage extends StatefulWidget {
@@ -69,34 +74,62 @@ class _InterestPageState extends State<InterestPage> {
   CalcResult get _calcResult {
     final InterestResult r = _result;
     return CalcResult(
-      headline: '到期本息合计',
+      headline: _s('到期本息合计', 'Value at maturity'),
       headlineValue: r.maturity,
       lines: <CalcLine>[
-        CalcLine('本金', r.principal),
-        CalcLine('利息', r.interest, emphasis: true),
-        CalcLine('平均每年利息', r.interestPerYear),
-        CalcLine('计息方式', 0, textOverride: r.mode.label),
-        CalcLine('期限（年）', r.years, textOverride: '${Fmt.number(r.years)} 年'),
-        CalcLine('名义年利率', r.rate, kind: CalcFieldKind.percent),
-        CalcLine('等效年化（复利折算）', r.effectiveRate, kind: CalcFieldKind.percent),
+        CalcLine(_s('本金', 'Principal'), r.principal),
+        CalcLine(_s('利息', 'Interest'), r.interest, emphasis: true),
+        CalcLine(_s('平均每年利息', 'Average interest per year'), r.interestPerYear),
+        CalcLine(_s('计息方式', 'Interest method'), 0, textOverride: r.mode.label),
+        CalcLine(
+          _s('期限（年）', 'Term (years)'),
+          r.years,
+          textOverride: _s('${Fmt.number(r.years)} 年', '${Fmt.number(r.years)} years'),
+        ),
+        CalcLine(_s('名义年利率', 'Nominal annual rate'), r.rate, kind: CalcFieldKind.percent),
+        CalcLine(_s('等效年化（复利折算）', 'Effective annual rate'), r.effectiveRate, kind: CalcFieldKind.percent),
       ],
       steps: <String>[
         if (r.mode == InterestMode.simple)
-          '单利：${Fmt.money(r.principal)} × ${Fmt.percent(r.rate)} × ${Fmt.number(r.years)} 年 = ${Fmt.money(r.interest)}'
+          _s(
+            '单利：${Fmt.money(r.principal)} × ${Fmt.percent(r.rate)} × ${Fmt.number(r.years)} 年 = ${Fmt.money(r.interest)}',
+            'Simple: ${Fmt.money(r.principal)} × ${Fmt.percent(r.rate)} × ${Fmt.number(r.years)} years = ${Fmt.money(r.interest)}',
+          )
         else if (r.mode == InterestMode.yearly)
-          '按年复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate)})^${Fmt.number(r.years)} = ${Fmt.money(r.maturity)}'
+          _s(
+            '按年复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate)})^${Fmt.number(r.years)} = ${Fmt.money(r.maturity)}',
+            'Yearly compound: ${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate)})^${Fmt.number(r.years)} = ${Fmt.money(r.maturity)}',
+          )
         else if (r.mode == InterestMode.monthly)
-          '按月复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 12)})^${(r.years * 12).round()} 期 = ${Fmt.money(r.maturity)}'
+          _s(
+            '按月复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 12)})^${(r.years * 12).round()} 期 = ${Fmt.money(r.maturity)}',
+            'Monthly compound: ${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 12)})^${(r.years * 12).round()} periods = ${Fmt.money(r.maturity)}',
+          )
         else
-          '按日复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 365)})^${(r.years * 365).round()} 天 = ${Fmt.money(r.maturity)}',
-        '利息 = 本息 ${Fmt.money(r.maturity)} - 本金 ${Fmt.money(r.principal)} = ${Fmt.money(r.interest)}',
+          _s(
+            '按日复利：${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 365)})^${(r.years * 365).round()} 天 = ${Fmt.money(r.maturity)}',
+            'Daily compound: ${Fmt.money(r.principal)} × (1 + ${Fmt.percent(r.rate / 365)})^${(r.years * 365).round()} days = ${Fmt.money(r.maturity)}',
+          ),
+        _s(
+          '利息 = 本息 ${Fmt.money(r.maturity)} - 本金 ${Fmt.money(r.principal)} = ${Fmt.money(r.interest)}',
+          'Interest = value ${Fmt.money(r.maturity)} − principal ${Fmt.money(r.principal)} = ${Fmt.money(r.interest)}',
+        ),
       ],
       notes: <String>[
-        '银行整存整取一般是单利；货币基金、理财的「七日年化 / 成立以来年化」更接近按日复利，但收益不保证。',
-        '这里不含利息税、申购赎回费、管理费，也不含定投（每月追加）；实际到手以产品合同为准。',
-        '期限不满一年直接填小数，例如 8 个月填 0.67。',
+        _s(
+          '银行整存整取一般是单利；货币基金、理财的「七日年化 / 成立以来年化」更接近按日复利，但收益不保证。',
+          'Bank term deposits are usually simple interest; the seven-day or since-inception yield quoted by funds is closer to daily compounding, but returns are not guaranteed.',
+        ),
+        _s(
+          '这里不含利息税、申购赎回费、管理费，也不含定投（每月追加）；实际到手以产品合同为准。',
+          'Interest tax, subscription and redemption fees, management fees and regular top-ups are not included; the product contract decides the actual payout.',
+        ),
+        _s('期限不满一年直接填小数，例如 8 个月填 0.67。', 'For terms under a year, enter a decimal: 8 months is 0.67.'),
       ],
-      summary: '到期 ${Fmt.money(r.maturity)} · 利息 ${Fmt.money(r.interest)}',
+      summary: _s(
+        '到期 ${Fmt.money(r.maturity)} · 利息 ${Fmt.money(r.interest)}',
+        'Maturity ${Fmt.money(r.maturity)} · interest ${Fmt.money(r.interest)}',
+      ),
     );
   }
 
@@ -115,7 +148,10 @@ class _InterestPageState extends State<InterestPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const TaxSectionHeader(title: '计息方式', subtitle: '定期存款多为单利，理财年化更接近复利'),
+                    TaxSectionHeader(
+                      title: _s('计息方式', 'Interest method'),
+                      subtitle: _s('定期存款多为单利，理财年化更接近复利', 'Term deposits usually use simple interest; fund yields are closer to compounding'),
+                    ),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -133,21 +169,28 @@ class _InterestPageState extends State<InterestPage> {
                           ),
                       ],
                     ),
-                    const TaxSectionHeader(title: '本金与利率'),
+                    TaxSectionHeader(title: _s('本金与利率', 'Principal and rate')),
                     TaxCard(
                       padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          _row(palette, 'interest_field_principal', '本金', '存入金额', _principalCtrl, '元'),
+                          _row(palette, 'interest_field_principal', _s('本金', 'Principal'), _s('存入金额', 'Amount deposited'), _principalCtrl, _s('元', 'CNY')),
                           _divider(palette),
-                          _row(palette, 'interest_field_rate', '年利率', '如 2.5 表示 2.5%', _rateCtrl, '%'),
+                          _row(palette, 'interest_field_rate', _s('年利率', 'Annual rate'), _s('如 2.5 表示 2.5%', '2.5 means 2.5%'), _rateCtrl, '%'),
                           _divider(palette),
-                          _row(palette, 'interest_field_years', '期限', '不满一年填小数，0.67 约等于 8 个月', _yearsCtrl, '年'),
+                          _row(
+                            palette,
+                            'interest_field_years',
+                            _s('期限', 'Term'),
+                            _s('不满一年填小数，0.67 约等于 8 个月', 'Under a year, use a decimal: 0.67 is about 8 months'),
+                            _yearsCtrl,
+                            _s('年', 'yr'),
+                          ),
                         ],
                       ),
                     ),
-                    const TaxSectionHeader(title: '常见期限'),
+                    TaxSectionHeader(title: _s('常见期限', 'Common terms')),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -156,21 +199,25 @@ class _InterestPageState extends State<InterestPage> {
                           _chip(
                             palette,
                             key: ValueKey<String>('interest_years_${y.toInt()}'),
-                            label: '${y.toInt()} 年',
+                            label: _s('${y.toInt()} 年', '${y.toInt()} yr'),
                             selected: false,
                             onTap: () => _applyYears(y),
                           ),
                       ],
                     ),
-                    const TaxSectionHeader(title: '算下来'),
+                    TaxSectionHeader(title: _s('算下来', 'Results')),
                     TaxResultCard(
                       key: const ValueKey<String>('interest_result'),
                       result: _calcResult,
                       onCopy: () {
                         final InterestResult r = _result;
                         _copy(
-                          '本金 ${Fmt.money(r.principal)}，${r.mode.label}，${Fmt.number(r.years)} 年，'
-                          '到期本息 ${Fmt.money(r.maturity)}，利息 ${Fmt.money(r.interest)}',
+                          _s(
+                            '本金 ${Fmt.money(r.principal)}，${r.mode.label}，${Fmt.number(r.years)} 年，'
+                                '到期本息 ${Fmt.money(r.maturity)}，利息 ${Fmt.money(r.interest)}',
+                            'Principal ${Fmt.money(r.principal)}, ${r.mode.label}, ${Fmt.number(r.years)} years, '
+                                'value at maturity ${Fmt.money(r.maturity)}, interest ${Fmt.money(r.interest)}',
+                          ),
                         );
                       },
                     ),
@@ -191,7 +238,7 @@ class _InterestPageState extends State<InterestPage> {
         children: <Widget>[
           IconButton(
             onPressed: () => Navigator.of(context).maybePop(),
-            tooltip: '返回',
+            tooltip: _s('返回', 'Back'),
             icon: Icon(Icons.arrow_back, size: 22, color: palette.textPrimary),
             constraints: const BoxConstraints.tightFor(width: 48, height: 48),
             padding: EdgeInsets.zero,
@@ -202,10 +249,13 @@ class _InterestPageState extends State<InterestPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '存款 / 理财利息',
+                  _s('存款 / 理财利息', 'Savings interest'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
                 ),
-                Text('单利 · 复利 · 到期本息', style: TextStyle(fontSize: 11, color: palette.textTertiary)),
+                Text(
+                  _s('单利 · 复利 · 到期本息', 'Simple · compound · value at maturity'),
+                  style: TextStyle(fontSize: 11, color: palette.textTertiary),
+                ),
               ],
             ),
           ),
