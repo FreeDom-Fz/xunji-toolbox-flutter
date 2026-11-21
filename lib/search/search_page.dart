@@ -5,6 +5,8 @@ import '../checkin/checkin_router.dart';
 import '../countdown/countdown_router.dart';
 import '../fit/fit_router.dart';
 import '../focus/focus_router.dart';
+import '../i18n/app_language.dart';
+import '../i18n/tr.dart';
 import '../ledger/ledger_router.dart';
 import '../memo/memo_router.dart';
 import '../mistake/mistake_router.dart';
@@ -20,6 +22,8 @@ import 'search_models.dart';
 import 'search_service.dart';
 
 /// 全局搜索页：各模块的标题与正文一处可查，点结果直接落到对应条目
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
 
@@ -99,7 +103,7 @@ class _SearchPageState extends State<SearchPage> {
         bottom: false,
         child: Column(
           children: <Widget>[
-            const ModuleTopBar(title: '搜索'),
+            ModuleTopBar(title: trText('搜索')),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Container(
@@ -130,7 +134,8 @@ class _SearchPageState extends State<SearchPage> {
                         decoration: InputDecoration(
                           isDense: true,
                           border: InputBorder.none,
-                          hintText: '搜索记录、账单、便签…',
+                          hintText: _s('搜索记录、账单、便签…',
+                              'Search records, bills, notes…'),
                           hintStyle: TextStyle(
                             fontSize: 14,
                             color: palette.textTertiary,
@@ -214,7 +219,8 @@ class _HistoryView extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              '输入关键词，搜全部记录',
+              _s('输入关键词，搜全部记录',
+                  'Type a keyword to search every record'),
               style: TextStyle(fontSize: 13, color: palette.textSecondary),
             ),
           ],
@@ -229,7 +235,7 @@ class _HistoryView extends StatelessWidget {
         Row(
           children: <Widget>[
             Text(
-              '最近搜索',
+              _s('最近搜索', 'Recent searches'),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
@@ -247,7 +253,7 @@ class _HistoryView extends StatelessWidget {
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: const TextStyle(fontSize: 12),
               ),
-              child: const Text('清空'),
+              child: Text(trText('清空')),
             ),
           ],
         ),
@@ -334,7 +340,8 @@ class _EmptyView extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '没有找到「${query.trim()}」',
+              _s('没有找到「${query.trim()}」',
+                  'Nothing found for “${query.trim()}”'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 15,
@@ -344,7 +351,8 @@ class _EmptyView extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '试试少一个字，或者搜商户名、科目、动作名',
+              _s('试试少一个字，或者搜商户名、科目、动作名',
+                  'Try one word fewer, or search a merchant, subject or action'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12, color: palette.textSecondary),
             ),
@@ -378,8 +386,9 @@ class _ResultList extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             results.length > shown
-                ? '找到 ${results.length} 条，先显示前 $shown 条'
-                : '找到 ${results.length} 条',
+                ? _s('找到 ${results.length} 条，先显示前 $shown 条',
+                    'Found ${results.length}; showing the first $shown')
+                : _s('找到 ${results.length} 条', 'Found ${results.length}'),
             style: TextStyle(fontSize: 12, color: palette.textTertiary),
           ),
         ),
@@ -662,7 +671,9 @@ Future<void> showHitSheet(
             child: Text(
               openLabel.isNotEmpty
                   ? openLabel
-                  : (doc.entryId.isEmpty ? '打开${doc.module.label}' : '打开这一条'),
+                  : (doc.entryId.isEmpty
+                      ? _s('打开${doc.module.label}', 'Open ${doc.module.label}')
+                      : _s('打开这一条', 'Open this item')),
             ),
           ),
         ),

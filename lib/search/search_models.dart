@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../i18n/app_language.dart';
+
+bool get _en => LanguageStore.instance.isEnglish;
+String _s(String zh, String en) => _en ? en : zh;
+
 /// 全局搜索与今日复盘共用的模型
 ///
 /// 这两个页面是「横切」的：只读各模块已有的 store，不接管它们的写入，
@@ -24,25 +29,25 @@ extension SearchModuleX on SearchModule {
   String get label {
     switch (this) {
       case SearchModule.cognition:
-        return '认知树';
+        return _s('认知树', 'Cognition tree');
       case SearchModule.memo:
-        return '极简便签';
+        return _s('极简便签', 'Notes');
       case SearchModule.ledger:
-        return '记账';
+        return _s('记账', 'Ledger');
       case SearchModule.focus:
-        return '学习专注';
+        return _s('学习专注', 'Focus');
       case SearchModule.work:
-        return '工时与工资';
+        return _s('工时与工资', 'Timesheet');
       case SearchModule.fit:
-        return '体重与训练';
+        return _s('体重与训练', 'Fitness');
       case SearchModule.checkin:
-        return '打卡';
+        return _s('打卡', 'Check-in');
       case SearchModule.countdown:
-        return '倒计时与纪念日';
+        return _s('倒计时与纪念日', 'Countdowns');
       case SearchModule.calc:
-        return '计算器';
+        return _s('计算器', 'Calculators');
       case SearchModule.mistake:
-        return '错题本';
+        return _s('错题本', 'Mistakes');
     }
   }
 
