@@ -643,10 +643,14 @@ class _SummaryCard extends StatelessWidget {
         ? _todoColor(brightness)
         : (snap.todoOpen > 0 ? warning : palette.textSecondary);
     final Color netTone = netCents > 0 ? positive : palette.textPrimary;
+    // 分格用的虚线：深色下压一点白，浅色下压一点墨，始终比正文淡、
+    // 又比卡片底明显——线只是分隔，不和指标数值抢注意力。
+    final Color dashTone = palette.textSecondary.withValues(
+      alpha: brightness == Brightness.dark ? 0.26 : 0.20,
+    );
 
     return Container(
       key: const ValueKey<String>('today_summary'),
-      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
       decoration: BoxDecoration(
         color: palette.surfaceContainer,
         borderRadius: BorderRadius.circular(18),
@@ -659,141 +663,148 @@ class _SummaryCard extends StatelessWidget {
               )
             : null,
       ),
-      child: Column(
-        children: <Widget>[
-          // 去掉 2×2 的网格线后，四格只剩留白分组，真机上容易糊成一片，
-          // 视线落不到单个指标上。改成四块内嵌微卡：靠底色差和缝隙分组，
-          // 不再用线，同时给每格一个可聚焦的边界。
-          //
-          // IntrinsicHeight + stretch：同一排两格必须等高。否则「结余」那格
-          // 的详情要缩字（「收 · 支」一行放不下），整格会矮几个像素，
-          // 左列两格一起比右列大，看着就是「条目/待办 比 专注/结余 更大」。
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Expanded(
-                  child: _SummaryMetric(
-                    key: const ValueKey<String>('today_summary_records'),
-                    icon: Icons.notes_rounded,
-                    tone: palette.brandBlueDark,
-                    // 一条都没有时数值降一档：四格里只有真正有数的指标该抢眼。
-                    valueColor: snap.entries.isNotEmpty
-                        ? palette.textPrimary
-                        : palette.textTertiary,
-                    label: tr(context, '条目'),
-                    value: '${snap.entries.length}',
-                    // 零条时「0 天有记录」读起来像坏数据，直接说没有。
-                    detail: activeDays > 0
-                        ? (en
-                              ? '$activeDays ${activeDays == 1 ? 'day' : 'days'} logged'
-                              : '$activeDays 天有记录')
-                        : (en
-                              ? 'Nothing logged yet'
-                              : '还没有记录'),
-                    onTap: onRecordsTap,
+      // 四格已并成一张卡：底色统一由外框给，格内不再各自铺底、不再留缝，
+      // 只用虚线把四格十字切开。Material 垫在中间是为了让每格的 InkWell
+      // 水波画在卡片底色之上，并被外框圆角裁住。
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            // IntrinsicHeight + stretch：同一排两格必须等高。否则「结余」那格
+            // 的详情要缩字（「收 · 支」一行放不下），整格会矮几个像素，
+            // 左列两格一起比右列大，看着就是「条目/待办 比 专注/结余 更大」。
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _SummaryMetric(
+                      key: const ValueKey<String>('today_summary_records'),
+                      icon: Icons.notes_rounded,
+                      tone: palette.brandBlueDark,
+                      // 一条都没有时数值降一档：四格里只有真正有数的指标该抢眼。
+                      valueColor: snap.entries.isNotEmpty
+                          ? palette.textPrimary
+                          : palette.textTertiary,
+                      label: tr(context, '条目'),
+                      value: '${snap.entries.length}',
+                      // 零条时「0 天有记录」读起来像坏数据，直接说没有。
+                      detail: activeDays > 0
+                          ? (en
+                                ? '$activeDays ${activeDays == 1 ? 'day' : 'days'} logged'
+                                : '$activeDays 天有记录')
+                          : (en
+                                ? 'Nothing logged yet'
+                                : '还没有记录'),
+                      onTap: onRecordsTap,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryMetric(
-                    key: const ValueKey<String>('today_summary_focus'),
-                    icon: Icons.timer_rounded,
-                    tone: focusTone,
-                    // 0 分钟再降一档：四格里只有真正有数的指标该抢眼。
-                    valueColor: snap.focusMinutes > 0
-                        ? palette.textPrimary
-                        : palette.textTertiary,
-                    label: tr(context, '专注'),
-                    value: _focusText(snap.focusMinutes),
-                    detail: en ? '$focusCount sessions' : '$focusCount 次',
-                    onTap: onFocusTap,
+                  _DashedDivider(vertical: true, color: dashTone),
+                  Expanded(
+                    child: _SummaryMetric(
+                      key: const ValueKey<String>('today_summary_focus'),
+                      icon: Icons.timer_rounded,
+                      tone: focusTone,
+                      // 0 分钟再降一档：四格里只有真正有数的指标该抢眼。
+                      valueColor: snap.focusMinutes > 0
+                          ? palette.textPrimary
+                          : palette.textTertiary,
+                      label: tr(context, '专注'),
+                      value: _focusText(snap.focusMinutes),
+                      detail: en ? '$focusCount sessions' : '$focusCount 次',
+                      onTap: onFocusTap,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Expanded(
-                  child: _SummaryMetric(
-                    key: const ValueKey<String>('today_summary_todo'),
-                    icon: Icons.checklist_rounded,
-                    tone: todoTone,
-                    valueColor: snap.todoDone > 0
-                        ? palette.textPrimary
-                        : palette.textTertiary,
-                    label: tr(context, '待办完成'),
-                    value: '${snap.todoDone}',
-                    // 「待处理」是这一格里唯一天天有数的一项，有待办就压深一级；
-                    // 点亮的是待处理，不是那个恒为 0 的「完成」。
-                    detail: en
-                        ? '${snap.todoOpen} open'
-                        : '待处理 ${snap.todoOpen} 项',
-                    detailColor: snap.todoOpen > 0 ? palette.textPrimary : null,
-                    onTap: onTodoTap,
+            _DashedDivider(vertical: false, color: dashTone),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Expanded(
+                    child: _SummaryMetric(
+                      key: const ValueKey<String>('today_summary_todo'),
+                      icon: Icons.checklist_rounded,
+                      tone: todoTone,
+                      valueColor: snap.todoDone > 0
+                          ? palette.textPrimary
+                          : palette.textTertiary,
+                      label: tr(context, '待办完成'),
+                      value: '${snap.todoDone}',
+                      // 「待处理」是这一格里唯一天天有数的一项，有待办就压深一级；
+                      // 点亮的是待处理，不是那个恒为 0 的「完成」。
+                      detail: en
+                          ? '${snap.todoOpen} open'
+                          : '待处理 ${snap.todoOpen} 项',
+                      detailColor: snap.todoOpen > 0
+                          ? palette.textPrimary
+                          : null,
+                      onTap: onTodoTap,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SummaryMetric(
-                    key: const ValueKey<String>('today_summary_balance'),
-                    icon: Icons.account_balance_wallet_rounded,
-                    tone: hasMoney ? netTone : palette.textSecondary,
-                    label: tr(context, '结余'),
-                    value: hasMoney ? _netText(netCents) : '—',
-                    detail: hasMoney ? '' : tr(context, '暂无收支'),
-                    detailWidget: hasMoney
-                        ? SizedBox(
-                            width: double.infinity,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text.rich(
-                                TextSpan(
-                                  children: <InlineSpan>[
-                                    if (snap.incomeCents > 0)
-                                      TextSpan(
-                                        text: en
-                                            ? 'In ¥${_plain(snap.incomeCents)}'
-                                            : '收 ¥${_plain(snap.incomeCents)}',
-                                        style: TextStyle(color: positive),
-                                      ),
-                                    if (snap.incomeCents > 0 &&
-                                        snap.expenseCents > 0)
-                                      TextSpan(
-                                        text: ' · ',
-                                        style: TextStyle(
-                                          color: palette.textSecondary,
+                  _DashedDivider(vertical: true, color: dashTone),
+                  Expanded(
+                    child: _SummaryMetric(
+                      key: const ValueKey<String>('today_summary_balance'),
+                      icon: Icons.account_balance_wallet_rounded,
+                      tone: hasMoney ? netTone : palette.textSecondary,
+                      label: tr(context, '结余'),
+                      value: hasMoney ? _netText(netCents) : '—',
+                      detail: hasMoney ? '' : tr(context, '暂无收支'),
+                      detailWidget: hasMoney
+                          ? SizedBox(
+                              width: double.infinity,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text.rich(
+                                  TextSpan(
+                                    children: <InlineSpan>[
+                                      if (snap.incomeCents > 0)
+                                        TextSpan(
+                                          text: en
+                                              ? 'In ¥${_plain(snap.incomeCents)}'
+                                              : '收 ¥${_plain(snap.incomeCents)}',
+                                          style: TextStyle(color: positive),
                                         ),
-                                      ),
-                                    if (snap.expenseCents > 0)
-                                      TextSpan(
-                                        text: en
-                                            ? 'Out ¥${_plain(snap.expenseCents)}'
-                                            : '支 ¥${_plain(snap.expenseCents)}',
-                                        style: TextStyle(
-                                          color: palette.textSecondary,
+                                      if (snap.incomeCents > 0 &&
+                                          snap.expenseCents > 0)
+                                        TextSpan(
+                                          text: ' · ',
+                                          style: TextStyle(
+                                            color: palette.textSecondary,
+                                          ),
                                         ),
-                                      ),
-                                  ],
+                                      if (snap.expenseCents > 0)
+                                        TextSpan(
+                                          text: en
+                                              ? 'Out ¥${_plain(snap.expenseCents)}'
+                                              : '支 ¥${_plain(snap.expenseCents)}',
+                                          style: TextStyle(
+                                            color: palette.textSecondary,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  softWrap: false,
                                 ),
-                                maxLines: 1,
-                                softWrap: false,
                               ),
-                            ),
-                          )
-                        : null,
-                    onTap: onBalanceTap,
+                            )
+                          : null,
+                      onTap: onBalanceTap,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -865,14 +876,6 @@ class _SummaryMetric extends StatelessWidget {
     // 跟着系统字号缩放，字放大时不至于被裁掉。
     final double detailLineHeight =
         MediaQuery.textScalerOf(context).scale(11.5) * 1.25;
-    // 微卡底色：深色在卡片底上叠一层薄白，浅色直接给纯白。
-    // 靠色差而不是描边分组，避免又回到表格线。
-    final Color tileColor = dark
-        ? Color.alphaBlend(
-            Colors.white.withValues(alpha: 0.05),
-            palette.surfaceContainer,
-          )
-        : Colors.white;
     final Widget body = Padding(
       padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
       child: Row(
@@ -955,30 +958,71 @@ class _SummaryMetric extends StatelessWidget {
         ],
       ),
     );
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(13),
-        // 浅色下白块叠在浅灰卡上靠对比已够，补一层极淡投影让块浮起来。
-        boxShadow: dark
-            ? null
-            : <BoxShadow>[
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-      ),
-      // 用 Material 承载底色与圆角：InkWell 的水波因此被圆角裁住，
-      // 也不会在测试环境里报 No Material widget found。
-      child: Material(
-        color: tileColor,
-        borderRadius: BorderRadius.circular(13),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? body : InkWell(onTap: onTap, child: body),
+    // 四格并进同一张卡后，格内不再铺底、不再投影：底色和圆角都归外框，
+    // 这里只负责水波。Material 透明，水波才画得出来也不会再叠一层白。
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(onTap: onTap, child: body),
+    );
+  }
+}
+
+/// 合并卡里的分格虚线：竖线切列、横线切行，十字交叉把四格分开。
+///
+/// 用虚线而不是实线或留白，是因为四格本来就是一张卡里的四个读数，
+/// 虚线只提示「这里是不同指标」，不像表格线那样把卡切成四个独立区块。
+class _DashedDivider extends StatelessWidget {
+  const _DashedDivider({required this.vertical, required this.color});
+
+  /// true 为竖线（切左右两列），false 为横线（切上下两行）。
+  final bool vertical;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: vertical ? 1 : double.infinity,
+      height: vertical ? double.infinity : 1,
+      child: CustomPaint(
+        painter: _DashedDividerPainter(vertical: vertical, color: color),
       ),
     );
   }
+}
+
+/// 虚线本体：4 段实、4 段空，线宽 1，两端对齐到整条线的末尾。
+class _DashedDividerPainter extends CustomPainter {
+  const _DashedDividerPainter({required this.vertical, required this.color});
+
+  final bool vertical;
+  final Color color;
+
+  static const double _dash = 4;
+  static const double _gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint paint = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    final double total = vertical ? size.height : size.width;
+    double at = 0;
+    while (at < total) {
+      final double end = at + _dash > total ? total : at + _dash;
+      if (vertical) {
+        final double x = size.width / 2;
+        canvas.drawLine(Offset(x, at), Offset(x, end), paint);
+      } else {
+        final double y = size.height / 2;
+        canvas.drawLine(Offset(at, y), Offset(end, y), paint);
+      }
+      at = end + _gap;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedDividerPainter oldDelegate) =>
+      oldDelegate.vertical != vertical || oldDelegate.color != color;
 }
 
 enum _TimelineFilter {
