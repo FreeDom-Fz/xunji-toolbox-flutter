@@ -13,12 +13,12 @@ import '../mistake/data/mistake_store.dart';
 import '../search/search_models.dart';
 import '../search/search_page.dart';
 import '../search/search_service.dart';
+import '../search/timeline_router.dart';
 import '../search/today_page.dart';
 import '../theme/app_theme.dart';
 import '../work/data/work_store.dart';
 import 'home_panels.dart';
 import 'module_catalog.dart';
-import 'cognition_tree_page.dart';
 import 'more_page.dart';
 import 'quick_access_store.dart';
 
@@ -384,14 +384,21 @@ class _HomePageState extends State<HomePage> {
   /// 「最近记录」的一行：先看这条记录自己带没带上下文。
   ///
   /// 认知树笔记带的是「树 id + 节点 id」，只把模块名传下去就必然落默认树，
-  /// 于是第二棵树里写的笔记点开看到的是默认树。这里带上树 id 直进那棵树；
+  /// 于是第二棵树里写的笔记点开看到的是默认树。这里带上树 id 直进那棵树，
+  /// 并接着压到那篇笔记的编辑页（返回一次落那棵树，再返回回首页）；
   /// 其余模块只有一份列表，仍走原来的模块入口。
   Future<void> _openEntry(BuildContext context, TodayEntry entry) async {
     if (entry.module == SearchModule.cognition && entry.parentId.isNotEmpty) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/cognition'),
-          builder: (_) => CognitionTreePage(initialTreeId: entry.parentId),
+      await openTimelineEntry(
+        context,
+        SearchDoc(
+          module: entry.module,
+          title: entry.text,
+          meta: entry.meta,
+          time: entry.time,
+          entryId: entry.entryId,
+          parentId: entry.parentId,
+          entryKind: entry.entryKind,
         ),
       );
       return;

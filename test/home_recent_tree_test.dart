@@ -5,6 +5,7 @@ import 'package:studyapp/data/tree_models.dart';
 import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
+import 'package:studyapp/pages/file_detail_page.dart';
 import 'package:studyapp/search/search_models.dart';
 import 'package:studyapp/search/search_service.dart';
 import 'package:studyapp/theme/theme_store.dart';
@@ -49,13 +50,19 @@ void main() {
     await tester.tap(row);
     await tester.pumpAndSettle();
 
+    // 点一下直接进编辑页，跳过树首页
+    expect(find.byType(FileDetailPage), findsOneWidget);
+    expect(find.text('第二棵树的笔记'), findsWidgets);
+
+    // 返回一次，落在笔记所属的那棵树，而不是默认树
+    Navigator.of(tester.element(find.byType(FileDetailPage))).pop();
+    await tester.pumpAndSettle();
     expect(find.byType(CognitionTreePage), findsOneWidget);
     expect(
       find.text('第二棵树'),
       findsWidgets,
-      reason: '点开的应该是第二棵树，而不是默认树',
+      reason: '下面那层应该是第二棵树，而不是默认树',
     );
-    expect(find.text('第二棵树的笔记'), findsWidgets);
     final TreeItem defaultTree = repo.find(defaultId)!;
     expect(
       find.text(defaultTree.name),
