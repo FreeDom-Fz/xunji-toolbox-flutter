@@ -4,6 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:studyapp/data/tree_models.dart';
 import 'package:studyapp/data/tree_repository.dart';
 import 'package:studyapp/main.dart';
+import 'package:studyapp/memo/data/memo_store.dart';
+import 'package:studyapp/memo/models/memo_models.dart';
+import 'package:studyapp/memo/pages/memo_page.dart';
 import 'package:studyapp/pages/cognition_tree_page.dart';
 import 'package:studyapp/pages/file_detail_page.dart';
 import 'package:studyapp/search/search_models.dart';
@@ -69,5 +72,40 @@ void main() {
       findsNothing,
       reason: '落到了默认树 ${defaultTree.name}',
     );
+  });
+
+  testWidgets('最近记录里其他类型的记录，去向与记录页时间线一致', (WidgetTester tester) async {
+    await MemoStore.instance.load();
+    const String memoId = 'recent_quick_1';
+    await MemoStore.instance.upsert(
+      MemoItem(
+        id: memoId,
+        kind: MemoKind.quick,
+        text: '最近记录里的一条随手记',
+        createdAt: DateTime.now(),
+        updatedAt: DateTime.now(),
+      ),
+    );
+
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    final List<TodayEntry> recent = SearchService.recentEntries();
+    final int index = recent.indexWhere((TodayEntry e) => e.entryId == memoId);
+    expect(index, isNot(-1), reason: '最近记录里应该有刚写的那条随手记');
+
+    final Finder row = find.byKey(ValueKey<String>('home_recent_memo_$index'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    // 便签列表带着 focusId 打开：进去就定位并高亮那一条，而不是只停列表顶部
+    final MemoPage page = tester.widget<MemoPage>(find.byType(MemoPage));
+    expect(page.focusId, memoId);
+
+    // 定位高亮 1.5 秒后自己熄灭，跑完它再收尾，别留悬着的定时器
+    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pumpAndSettle();
   });
 }

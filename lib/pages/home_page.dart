@@ -375,35 +375,26 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Future<void> _openModule(BuildContext context, String key) async {
-    final AppModule? module = moduleByKey(key);
-    if (module == null) return;
-    await module.open(context);
-  }
-
-  /// 「最近记录」的一行：先看这条记录自己带没带上下文。
+  /// 「最近记录」的一行，去向与记录页时间线完全一致（同一个
+  /// [openTimelineEntry]）：便签定位到那一条并高亮、日记直开详情、
+  /// 账单定位到那一笔、打卡是「首页 + 详情」两层、认知树靠 parentId
+  /// 落回它所属的那棵树再压编辑页。
   ///
-  /// 认知树笔记带的是「树 id + 节点 id」，只把模块名传下去就必然落默认树，
-  /// 于是第二棵树里写的笔记点开看到的是默认树。这里带上树 id 直进那棵树，
-  /// 并接着压到那篇笔记的编辑页（返回一次落那棵树，再返回回首页）；
-  /// 其余模块只有一份列表，仍走原来的模块入口。
+  /// 以前这里只传模块名，于是所有行都停在模块首页——第二棵树里的笔记
+  /// 点开看到的还是默认树。
   Future<void> _openEntry(BuildContext context, TodayEntry entry) async {
-    if (entry.module == SearchModule.cognition && entry.parentId.isNotEmpty) {
-      await openTimelineEntry(
-        context,
-        SearchDoc(
-          module: entry.module,
-          title: entry.text,
-          meta: entry.meta,
-          time: entry.time,
-          entryId: entry.entryId,
-          parentId: entry.parentId,
-          entryKind: entry.entryKind,
-        ),
-      );
-      return;
-    }
-    await _openModule(context, entry.module.name);
+    await openTimelineEntry(
+      context,
+      SearchDoc(
+        module: entry.module,
+        title: entry.text,
+        meta: entry.meta,
+        time: entry.time,
+        entryId: entry.entryId,
+        parentId: entry.parentId,
+        entryKind: entry.entryKind,
+      ),
+    );
   }
 }
 
