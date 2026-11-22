@@ -16,7 +16,13 @@ import 'folder_detail_page.dart';
 
 /// 认知树主页：顶栏（返回 / 树名 / 功能选项 / 设置）+ 搜索栏 + 卡片流
 class CognitionTreePage extends StatefulWidget {
-  const CognitionTreePage({super.key});
+  const CognitionTreePage({super.key, this.initialTreeId});
+
+  /// 从首页「最近记录」、记录页时间线这类横向入口点进来时带上的树 id。
+  ///
+  /// 以前这些入口只把「认知树」模块名传下去，页面一律落到默认树，于是
+  /// 第二棵树里写的笔记点开看到的是默认树的内容。为空时才落默认树。
+  final String? initialTreeId;
 
   @override
   State<CognitionTreePage> createState() => _CognitionTreePageState();
@@ -26,8 +32,20 @@ class _CognitionTreePageState extends State<CognitionTreePage> {
   final TreeRepository _repo = TreeRepository.instance;
   final TextEditingController _search = TextEditingController();
 
-  late String _treeId =
-      _repo.find(_repo.defaultTreeId)?.id ?? _repo.trees.first.id;
+  late String _treeId = _initialTreeId();
+
+  /// 带了有效树 id 就用它，否则落默认树；树被删掉时也不能空指针
+  String _initialTreeId() {
+    final String? wanted = widget.initialTreeId;
+    if (wanted != null && wanted.isNotEmpty) {
+      final TreeItem? hit = _repo.find(wanted);
+      if (hit != null) {
+        return hit.id;
+      }
+    }
+    return _repo.find(_repo.defaultTreeId)?.id ?? _repo.trees.first.id;
+  }
+
   String _query = '';
   bool _mindmap = false;
 

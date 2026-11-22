@@ -1,0 +1,66 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:studyapp/data/tree_models.dart';
+import 'package:studyapp/data/tree_repository.dart';
+import 'package:studyapp/main.dart';
+import 'package:studyapp/pages/cognition_tree_page.dart';
+import 'package:studyapp/search/search_models.dart';
+import 'package:studyapp/search/search_service.dart';
+import 'package:studyapp/theme/theme_store.dart';
+
+/// 认知树有多棵树时，首页「最近记录」点非默认树的笔记，必须进那棵树。
+///
+/// 以前的链路是「最近记录 → 模块名 → 写死 CognitionTreePage()」，
+/// 树 id 在数据层就已经带着（TodayEntry.parentId），只是没往下传，
+/// 所以第二棵树里写的笔记点开看到的永远是默认树。
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await TreeRepository.instance.init();
+    ThemeStore.instance.mode.value = ThemeMode.light;
+  });
+
+  testWidgets('最近记录里第二棵树的笔记，点开落在那棵树上', (WidgetTester tester) async {
+    final TreeRepository repo = TreeRepository.instance;
+    final String defaultId = repo.defaultTreeId;
+    final TreeItem second = await repo.addTree('第二棵树');
+    final TreeNode node = await repo.addNode(
+      second.id,
+      null,
+      TreeNode.typeFile,
+      '第二棵树的笔记',
+    );
+    await repo.updateFile(second.id, node.id, '第二棵树的笔记', '这条只写在第二棵树里。');
+
+    await tester.pumpWidget(const XunjiApp());
+    await tester.pumpAndSettle();
+
+    // 先确认数据层把树 id 带出来了：否则下面的断言只是在测一个空 id
+    final List<TodayEntry> recent = SearchService.recentEntries();
+    final int index = recent.indexWhere((TodayEntry e) => e.parentId == second.id);
+    expect(index, isNot(-1), reason: '最近记录里应该有第二棵树那条笔记');
+
+    final Finder row = find.byKey(ValueKey<String>('home_recent_cognition_$index'));
+    await tester.ensureVisible(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CognitionTreePage), findsOneWidget);
+    expect(
+      find.text('第二棵树'),
+      findsWidgets,
+      reason: '点开的应该是第二棵树，而不是默认树',
+    );
+    expect(find.text('第二棵树的笔记'), findsWidgets);
+    final TreeItem defaultTree = repo.find(defaultId)!;
+    expect(
+      find.text(defaultTree.name),
+      findsNothing,
+      reason: '落到了默认树 ${defaultTree.name}',
+    );
+  });
+}

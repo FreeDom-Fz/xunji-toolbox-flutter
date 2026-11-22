@@ -18,6 +18,7 @@ import '../theme/app_theme.dart';
 import '../work/data/work_store.dart';
 import 'home_panels.dart';
 import 'module_catalog.dart';
+import 'cognition_tree_page.dart';
 import 'more_page.dart';
 import 'quick_access_store.dart';
 
@@ -347,7 +348,7 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                       child: _RecentList(
                         palette: palette,
-                        onOpenModule: _openModule,
+                        onOpenEntry: _openEntry,
                       ),
                     ),
                   ],
@@ -378,6 +379,24 @@ class _HomePageState extends State<HomePage> {
     final AppModule? module = moduleByKey(key);
     if (module == null) return;
     await module.open(context);
+  }
+
+  /// 「最近记录」的一行：先看这条记录自己带没带上下文。
+  ///
+  /// 认知树笔记带的是「树 id + 节点 id」，只把模块名传下去就必然落默认树，
+  /// 于是第二棵树里写的笔记点开看到的是默认树。这里带上树 id 直进那棵树；
+  /// 其余模块只有一份列表，仍走原来的模块入口。
+  Future<void> _openEntry(BuildContext context, TodayEntry entry) async {
+    if (entry.module == SearchModule.cognition && entry.parentId.isNotEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/cognition'),
+          builder: (_) => CognitionTreePage(initialTreeId: entry.parentId),
+        ),
+      );
+      return;
+    }
+    await _openModule(context, entry.module.name);
   }
 }
 
@@ -490,10 +509,10 @@ class _QuickItem extends StatelessWidget {
 }
 
 class _RecentList extends StatelessWidget {
-  const _RecentList({required this.palette, required this.onOpenModule});
+  const _RecentList({required this.palette, required this.onOpenEntry});
 
   final AppPalette palette;
-  final Future<void> Function(BuildContext context, String key) onOpenModule;
+  final Future<void> Function(BuildContext context, TodayEntry entry) onOpenEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -534,7 +553,7 @@ class _RecentList extends StatelessWidget {
             key: ValueKey<String>('home_recent_${latest[i].module.name}_$i'),
             palette: palette,
             entry: latest[i],
-            onTap: () => onOpenModule(context, latest[i].module.name),
+            onTap: () => onOpenEntry(context, latest[i]),
           ),
         ],
       ],

@@ -13,6 +13,7 @@ import '../memo/memo_router.dart';
 import '../mistake/mistake_router.dart';
 import '../pages/cognition_tree_page.dart';
 import '../pages/file_detail_page.dart';
+import '../pages/folder_detail_page.dart';
 import '../work/work_router.dart';
 import 'search_models.dart';
 
@@ -24,8 +25,8 @@ import 'search_models.dart';
 /// - 账单：进账单页，定位到这一笔滚到中间并亮 1.5 秒；
 /// - 打卡：进打卡首页，再压打卡详情，返回一次落打卡首页；
 /// - 专注：只进专注首页，不带这次记录的任何内容；
-/// - 认知树文件：进认知树首页，再压文件编辑页——返回一次回认知树首页，
-///   再返回一次回软件主页；
+/// - 认知树文件：进这条记录所属的那棵树，再压文件编辑页——返回一次回那棵树，
+///   再返回一次回软件主页（以前不管哪棵树都落默认树，第二棵树的笔记点开是空的）；
 /// - 体重 / 训练：只进模块首页。
 ///
 /// 「进模块首页再压详情」统一用连续两次 push 完成：差一次 await 就会卡在
@@ -65,7 +66,9 @@ Future<void> openTimelineEntry(BuildContext context, SearchDoc doc) async {
         await Navigator.of(context).push(
           MaterialPageRoute<void>(
             settings: const RouteSettings(name: '/cognition'),
-            builder: (_) => const CognitionTreePage(),
+            builder: (_) => CognitionTreePage(
+              initialTreeId: doc.parentId.isEmpty ? null : doc.parentId,
+            ),
           ),
         );
         return;
@@ -74,8 +77,12 @@ Future<void> openTimelineEntry(BuildContext context, SearchDoc doc) async {
         context,
         homeName: '/cognition',
         children: <WidgetBuilder>[
-          (_) => const CognitionTreePage(),
-          (_) => FileDetailPage(treeId: doc.parentId, nodeId: doc.entryId),
+          (_) => CognitionTreePage(
+            initialTreeId: doc.parentId.isEmpty ? null : doc.parentId,
+          ),
+          (_) => doc.entryKind == 'folder'
+              ? FolderDetailPage(treeId: doc.parentId, folderId: doc.entryId)
+              : FileDetailPage(treeId: doc.parentId, nodeId: doc.entryId),
         ],
       );
       return;
