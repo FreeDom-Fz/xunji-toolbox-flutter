@@ -135,14 +135,34 @@ class _DataExportPageState extends State<DataExportPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              for (final DataExportFormat format in DataExportFormat.values) ...<Widget>[
-                Expanded(child: _formatButton(palette, kind, format, busy)),
-                if (format == DataExportFormat.csv) const SizedBox(width: 8),
-              ],
-            ],
-          ),
+          // 每类能出的格式不一样（两到三种），按两个一行折下去，窄屏不挤
+          for (int i = 0; i < DataExportService.formatsOf(kind).length; i += 2)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _formatButton(
+                      palette,
+                      kind,
+                      DataExportService.formatsOf(kind)[i],
+                      busy,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DataExportService.formatsOf(kind).length > i + 1
+                        ? _formatButton(
+                            palette,
+                            kind,
+                            DataExportService.formatsOf(kind)[i + 1],
+                            busy,
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -194,6 +214,8 @@ class _DataExportPageState extends State<DataExportPage> {
         return Icons.event_note_rounded;
       case DataExportKind.mistake:
         return Icons.menu_book_rounded;
+      case DataExportKind.tax:
+        return Icons.calculate_rounded;
     }
   }
 }

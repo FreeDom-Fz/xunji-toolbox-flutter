@@ -82,11 +82,16 @@ class _TaxHistoryPageState extends State<TaxHistoryPage> {
               style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: palette.textPrimary),
             ),
           ),
-          IconButton(
-            onPressed: _openExportSheet,
-            tooltip: taxTr('导出'),
-            icon: Icon(Icons.ios_share_rounded, size: 21, color: palette.textPrimary),
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          PopupMenuButton<String>(
+            key: const ValueKey<String>('tax_history_more'),
+            tooltip: taxTr('更多'),
+            onSelected: (String value) {
+              if (value == 'clear') _clearAll();
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(value: 'clear', child: Text(taxTr('清空全部记录'))),
+            ],
+            icon: Icon(Icons.more_horiz_rounded, size: 21, color: palette.textPrimary),
             padding: EdgeInsets.zero,
           ),
           const SizedBox(width: 4),
@@ -362,57 +367,6 @@ class _TaxHistoryPageState extends State<TaxHistoryPage> {
     if (ok == true) {
       await TaxStore.instance.deleteRecord(record.id);
     }
-  }
-
-  Future<void> _openExportSheet() async {
-    final List<TaxRecord> records = TaxStore.instance.records.value;
-    final AppPalette palette = paletteOf(context);
-    if (records.isEmpty) {
-      _toast(taxTr('还没有记录可导出'));
-      return;
-    }
-    await showAppSheet<void>(
-      context,
-      title: taxIsEn
-          ? 'Export ${records.length} ${records.length == 1 ? 'record' : 'records'}'
-          : '导出 ${records.length} 条记录',
-      children: [
-        SheetRow(
-          title: taxTr('导出 CSV（Excel / WPS 可打开）'),
-          subtitle: taxTr('长表格式：时间 / 计算器 / 账本 / 备注 / 项目 / 数值'),
-          showChevron: false,
-          onTap: () async {
-            Navigator.of(context).pop();
-            final String? path = await TaxExport.shareCsv(records);
-            if (mounted) _toast(path == null ? taxTr('导出失败，分享面板没起来') : taxTr('已生成 CSV，选择接收位置'));
-          },
-        ),
-        SheetRow(
-          title: taxTr('导出纯文本明细'),
-          subtitle: taxTr('含算式与政策提示，方便核对'),
-          showChevron: false,
-          onTap: () async {
-            Navigator.of(context).pop();
-            final String? path = await TaxExport.shareTxt(records);
-            if (mounted) _toast(path == null ? taxTr('导出失败，分享面板没起来') : taxTr('已生成文本，选择接收位置'));
-          },
-        ),
-        SheetGap(),
-        SheetRow(
-          title: taxTr('清空全部记录'),
-          danger: true,
-          showChevron: false,
-          onTap: () {
-            Navigator.of(context).pop();
-            _clearAll();
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-          child: Text(taxTr('数据只存在本机，导出由你自己选目标'), style: TextStyle(fontSize: 11, color: palette.textTertiary)),
-        ),
-      ],
-    );
   }
 
   Future<void> _clearAll() async {

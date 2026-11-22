@@ -6,7 +6,6 @@ import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/spring_reorder_list.dart';
-import '../data/memo_export.dart';
 import '../data/memo_store.dart';
 import '../engine/memo_engine.dart';
 import '../models/memo_models.dart';
@@ -374,68 +373,6 @@ class _MemoPageState extends State<MemoPage> {
       ),
     );
     if (picked != null && mounted) setState(() => _sort = picked);
-  }
-
-  Future<void> _openExportSheet() async {
-    final AppPalette palette = paletteOf(context);
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: palette.sheetBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (BuildContext context) => SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _grabber(palette),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  _s('导出', 'Export'),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            MemoSheetChoice(
-              label: _s('JSON 备份', 'JSON backup'),
-              subtitle: _s(
-                '完整字段，含回收站；导出文件是明文',
-                'All fields, trash included; the file is not encrypted',
-              ),
-              onTap: () async {
-                Navigator.of(context).pop();
-                final String? path = await MemoExport.shareBackup(_store);
-                if (path == null && mounted) {
-                  _toast(_s('导出没成功，稍后再试', 'Export failed, try again later'));
-                }
-              },
-            ),
-            MemoSheetChoice(
-              label: _s('CSV 表格', 'CSV table'),
-              subtitle: _s(
-                '给表格工具看，类型 / 内容 / 时间列',
-                'For spreadsheet apps: kind, content, time',
-              ),
-              onTap: () async {
-                Navigator.of(context).pop();
-                final String? path = await MemoExport.shareCsv(_store);
-                if (path == null && mounted) {
-                  _toast(_s('导出没成功，稍后再试', 'Export failed, try again later'));
-                }
-              },
-            ),
-            const SizedBox(height: 10),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _grabber(AppPalette palette) => Center(
@@ -942,11 +879,6 @@ class _MemoPageState extends State<MemoPage> {
                               icon: Icons.restore_from_trash_outlined,
                               tooltip: _s('回收站', 'Trash'),
                               onTap: _openTrash,
-                            ),
-                            MemoIconAction(
-                              icon: Icons.ios_share_rounded,
-                              tooltip: _s('导出', 'Export'),
-                              onTap: _openExportSheet,
                             ),
                             TextButton(
                               key: const ValueKey<String>('memo_select_enter'),

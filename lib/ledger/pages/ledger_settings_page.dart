@@ -155,12 +155,6 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
             ),
             _row(
               palette,
-              icon: Icons.table_chart_outlined,
-              title: tr(context, '导出 CSV'),
-              onTap: _exportCsv,
-            ),
-            _row(
-              palette,
               icon: Icons.backup_outlined,
               title: tr(context, '备份到文件'),
               onTap: _exportBackup,
@@ -979,18 +973,6 @@ class _LedgerSettingsPageState extends State<LedgerSettingsPage> {
   Future<void> _openImport() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LedgerImportPage()));
     if (mounted) setState(() {});
-  }
-
-  Future<void> _exportCsv() async {
-    if (_store.totalEntryCount == 0) {
-      _toast(tr(context, '还没有流水'));
-      return;
-    }
-    final String? path = await LedgerExport.shareCsv(_store.allEntries, _store);
-    if (!mounted) return;
-    _toast(path == null
-        ? tr(context, '导出失败，看看系统分享面板是否被拦')
-        : tr(context, '已导出 CSV（全部账本），选个应用保存或发送'));
   }
 
   Future<void> _exportBackup() async {

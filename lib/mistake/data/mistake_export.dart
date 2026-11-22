@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import '../data/mistake_store.dart';
 import '../models/mistake_models.dart';
+import '../services/mistake_native.dart';
 import '../../export/export_writer.dart';
 import '../../i18n/app_language.dart';
+import '../../services/transfer_service.dart';
 
 /// 错题本导出：CSV 给表格工具看，JSON 保留完整字段与重做日志
 ///
@@ -115,5 +117,33 @@ class MistakeExport {
       fileName: en ? 'Xunji-Mistakes-backup-${ExportWriter.stamp()}.json' : '寻烬-错题本备份-${ExportWriter.stamp()}.json',
       mime: 'application/json',
     );
+  }
+
+  /// 整包 zip：题目 JSON + 全部图片，换手机可整体恢复。
+  /// 导出数据页与错题本共用，原来这段逻辑长在错题本页面里。
+  static Future<String?> shareZip(MistakeStore store) async {
+    final List<String> images = <String>[];
+    for (final MistakeItem e in store.allItems) {
+      if (e.promptImage.isNotEmpty) images.add(e.promptImage);
+      if (e.answerImage.isNotEmpty) images.add(e.answerImage);
+    }
+    final bool en = LanguageStore.instance.isEnglish;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final DateTime now = DateTime.now();
+    final String fileName = en
+        ? 'Xunji-Mistakes-${now.year}${two(now.month)}${two(now.day)}.zip'
+        : '寻烬-错题本-${now.year}${two(now.month)}${two(now.day)}.zip';
+    final String? path = await MistakeNative.exportZip(
+      json: store.backupJson(),
+      images: images,
+      fileName: fileName,
+    );
+    if (path == null) return null;
+    final bool ok = await TransferService.shareFile(
+      path: path,
+      mime: 'application/zip',
+      title: fileName,
+    );
+    return ok ? path : null;
   }
 }

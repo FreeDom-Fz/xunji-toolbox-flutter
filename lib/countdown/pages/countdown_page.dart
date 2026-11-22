@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../i18n/app_language.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/app_toast.dart';
 import '../../widgets/simple_sheet.dart';
 import '../../widgets/spring_reorder_list.dart';
-import '../data/countdown_export.dart';
 import '../data/countdown_lunar.dart';
 import '../data/countdown_store.dart';
 import '../engine/countdown_engine.dart';
@@ -107,16 +105,6 @@ class _CountdownPageState extends State<CountdownPage> {
                   icon: Icon(Icons.inventory_2_outlined, size: 20, color: palette.textSecondary),
                   constraints: const BoxConstraints.tightFor(width: 40, height: 40),
                   padding: EdgeInsets.zero,
-                ),
-                PopupMenuButton<String>(
-                  key: const ValueKey<String>('cd_export_menu'),
-                  tooltip: _s('导出', 'Export'),
-                  onSelected: _export,
-                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                    PopupMenuItem<String>(value: 'csv', child: Text(_s('导出 CSV（表格）', 'Export CSV (table)'))),
-                    PopupMenuItem<String>(value: 'json', child: Text(_s('导出 JSON 备份', 'Export JSON backup'))),
-                  ],
-                  icon: Icon(Icons.ios_share_rounded, size: 20, color: palette.textSecondary),
                 ),
                 IconButton(
                   key: const ValueKey<String>('cd_add'),
@@ -506,22 +494,5 @@ class _CountdownPageState extends State<CountdownPage> {
     if (ok != true) return;
     await _store.remove(e.id);
     await CountdownReminder.sync(_store);
-  }
-
-  Future<void> _export(String kind) async {
-    final String? path = kind == 'csv'
-        ? await CountdownExport.shareCsv(_store)
-        : await CountdownExport.shareBackup(_store);
-    if (!mounted) return;
-    AppToast.show(context,
-      SnackBar(
-        content: Text(
-          path == null
-              ? _s('导出没成功，稍后再试', 'Export failed, try again later')
-              : _s('已生成文件，选择保存位置或分享', 'File created. Choose where to save it or share it'),
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 }

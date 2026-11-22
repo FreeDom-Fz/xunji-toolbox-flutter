@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../i18n/app_language.dart';
-import '../../services/transfer_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
 import '../../widgets/module_ui.dart';
@@ -150,12 +149,6 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
         ),
         SheetSection(_s('备份与存储', 'Backup and storage')),
         SheetRow(
-          title: _s('导出 zip 备份', 'Export a zip backup'),
-          subtitle: _s('题目 JSON + 全部图片，换手机可整包恢复（当前 $_bytesText）', 'Question JSON plus every image; restores whole on a new phone (now $_bytesText)'),
-          onTap: () => Navigator.of(context).pop('export'),
-        ),
-        SheetGap(),
-        SheetRow(
           title: _s('从 zip 恢复', 'Restore from a zip'),
           subtitle: _s('整体替换当前题库；恢复前建议先导出一份', 'Replaces the whole bank; export a copy first'),
           onTap: () => Navigator.of(context).pop('import'),
@@ -179,9 +172,7 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
       ],
     );
     if (!mounted || action == null) return;
-    if (action == 'export') {
-      await _export();
-    } else if (action == 'import') {
+    if (action == 'import') {
       await _import();
     } else if (action == 'cleanup') {
       final int removed = await MistakeStorage.cleanupUnused(MistakeStore.instance.allItems);
@@ -197,37 +188,6 @@ class _MistakeBookPageState extends State<MistakeBookPage> {
         ),
       );
     }
-  }
-
-  Future<void> _export() async {
-    final List<String> images = <String>[];
-    for (final MistakeItem e in MistakeStore.instance.allItems) {
-      if (e.promptImage.isNotEmpty) images.add(e.promptImage);
-      if (e.answerImage.isNotEmpty) images.add(e.answerImage);
-    }
-    final DateTime now = DateTime.now();
-    String two(int v) => v.toString().padLeft(2, '0');
-    final String fileName = _en
-        ? 'Xunji-Mistakes-${now.year}${two(now.month)}${two(now.day)}.zip'
-        : '寻烬-错题本-${now.year}${two(now.month)}${two(now.day)}.zip';
-    final String? path = await MistakeNative.exportZip(
-      json: MistakeStore.instance.backupJson(),
-      images: images,
-      fileName: fileName,
-    );
-    if (!mounted) return;
-    if (path == null) {
-      AppToast.show(context, SnackBar(content: Text(_s('打包失败，稍后再试', 'Packaging failed; try again later'))));
-      return;
-    }
-    final bool ok = await TransferService.shareFile(path: path, mime: 'application/zip', title: fileName);
-    if (!mounted) return;
-    AppToast.show(
-      context,
-      SnackBar(
-        content: Text(ok ? _s('备份已生成，选个应用存下来', 'Backup created; choose an app to save it') : _s('文件生成了，但分享面板没打开', 'File created but the share sheet did not open')),
-      ),
-    );
   }
 
   Future<void> _import() async {
