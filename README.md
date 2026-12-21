@@ -2,6 +2,12 @@
 
 原生 Java 版的完整重写：同一套三 Tab 布局、轻底浮条底栏、主页置顶标题栏 + 圆形扩散换肤、认知树三层结构，改用 Flutter/Dart 实现。
 
+## 下载
+
+不想自己编译的话，直接装打包好的：**[Releases](https://github.com/FreeDom-Fz/xunji-toolbox-flutter/releases/latest)** 里的 `xunji-toolbox-1.1.4.apk`（74.6 MB，Android，允许「安装未知来源应用」即可）。
+
+注意那是 **debug 签名**的包——`android/app/build.gradle.kts` 里 `signingConfig` 还是模板默认的 debug key。只适合自己装或给信任的人装，不能当防篡改的正式分发渠道。
+
 ## 版权与许可
 
 本项目以 **GNU General Public License v3.0** 发布，全文见 [LICENSE](LICENSE)。
