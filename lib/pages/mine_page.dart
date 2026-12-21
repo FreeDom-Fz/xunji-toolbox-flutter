@@ -205,7 +205,9 @@ class _Board extends StatelessWidget {
                   _AboutTile(
                     icon: Icons.refresh,
                     title: tr(context, '检查更新'),
-                    note: tr(context, '更新检查稍后接入'),
+                    note: tr(context, '在 GitHub 查看最新版本'),
+                    external: true,
+                    onTap: () => _openReleases(context),
                   ),
                   _AboutTile(
                     brand: FontAwesomeIcons.github,
@@ -704,8 +706,8 @@ class _GlanceCell extends StatelessWidget {
 
 /// 「关于」卡里的一行：图标底 + 标题（可带一句说明）+ 右侧箭头。
 ///
-/// [onTap] 为空时整行不可点——检查更新、项目开源这轮只是占位，
-/// 挂上水波却什么都不发生，比不能点更糟；等真接上功能，补一个回调就行。
+/// [onTap] 为空时整行不可点——挂上水波却什么都不发生，比不能点更糟；
+/// 现在检查更新、项目开源都接了外链，留空只作以后加行的默认。
 /// [external] 为真时右侧换成外链图标，提示「点了会跳出 App」。
 ///
 /// 图标两种来源：Material 的 [icon]，或品牌图标 [brand]（Font Awesome）。
@@ -885,12 +887,17 @@ class _Card extends StatelessWidget {
   }
 }
 
-/// 源码地址：仓库建好之前这一行是「源码地址待补」的死行，现在挂上真链接。
-///
+/// 开源仓库地址：仓库建好之前这一行是「源码地址待补」的死行，现在挂上真链接。
+/// 发版页取它的 `/releases`，「检查更新」指过去看变更。
+const String _kRepoUrl = 'https://github.com/FreeDom-Fz/xunji-toolbox-flutter';
+
+Future<void> _openRepo(BuildContext context) => _openExternal(context, _kRepoUrl);
+
+Future<void> _openReleases(BuildContext context) => _openExternal(context, '$_kRepoUrl/releases');
+
 /// 与「关于我们」同一套：走 [LinkService] 的系统外链通道，打不开就提示，
 /// 不静默失败——点了没反应比不能点更糟。
-Future<void> _openRepo(BuildContext context) async {
-  const String url = 'https://github.com/FreeDom-Fz/xunji-toolbox-flutter';
+Future<void> _openExternal(BuildContext context, String url) async {
   final bool opened = await LinkService.openUrl(url);
   if (opened || !context.mounted) return;
   AppToast.show(context,

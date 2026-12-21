@@ -113,7 +113,9 @@ void main() {
     expect(find.text('关于我们'), findsOneWidget);
     expect(find.text('检查更新'), findsOneWidget);
     expect(find.text('项目开源'), findsOneWidget);
-    expect(find.text('更新检查稍后接入'), findsOneWidget);
+    // 两行都接了外链：更新指向 Releases，开源指向仓库
+    expect(find.text('在 GitHub 查看最新版本'), findsOneWidget);
+    expect(find.text('更新检查稍后接入'), findsNothing);
 
     // 仓库建好之后这一行接了真链接，「待补」的占位不该再出现
     expect(find.text('源码地址待补'), findsNothing);
