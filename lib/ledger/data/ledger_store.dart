@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../util/app_clock.dart';
 import '../models/ledger_models.dart';
 import 'ledger_breakdown.dart';
 import 'ledger_defaults.dart';
@@ -233,12 +234,12 @@ class LedgerStore extends ChangeNotifier {
     final String trimmed = name.trim();
     final String bookName =
         trimmed.isEmpty ? (LanguageStore.instance.isEnglish ? 'Book ${_books.length + 1}' : '账本 ${_books.length + 1}') : trimmed;
-    final String id = 'bk_${DateTime.now().microsecondsSinceEpoch}';
+    final String id = 'bk_${appNow().microsecondsSinceEpoch}';
     final LedgerBook book = LedgerBook(
       id: id,
       name: bookName,
       order: _books.length,
-      createdAt: DateTime.now().toIso8601String(),
+      createdAt: appNow().toIso8601String(),
     );
     _books.add(book);
     for (final LedgerAccount a in defaultAccounts()) {
@@ -449,7 +450,7 @@ class LedgerStore extends ChangeNotifier {
   int? get daysSinceBackup {
     final DateTime? at = _lastBackupAt;
     if (at == null) return null;
-    return DateTime.now().difference(at).inDays;
+    return appNow().difference(at).inDays;
   }
 
   /// 该不该提示备份：有流水，且从没备份过 / 距上次 ≥ [backupDueDays] 天
@@ -464,7 +465,7 @@ class LedgerStore extends ChangeNotifier {
 
   /// 记下「刚刚导出过备份」
   Future<void> markBackedUp({DateTime? at}) async {
-    _lastBackupAt = at ?? DateTime.now();
+    _lastBackupAt = at ?? appNow();
     await _save();
   }
 
@@ -497,7 +498,7 @@ class LedgerStore extends ChangeNotifier {
 
   void _applyEmpty() {
     _books = <LedgerBook>[
-      LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: DateTime.now().toIso8601String()),
+      LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: appNow().toIso8601String()),
     ];
     _activeBookId = defaultBookId;
     _entries = <LedgerEntry>[];
@@ -544,7 +545,7 @@ class LedgerStore extends ChangeNotifier {
     } else {
       // v1：旧数据整体归入默认账本
       _books = <LedgerBook>[
-        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: DateTime.now().toIso8601String()),
+        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: appNow().toIso8601String()),
       ];
     }
 
@@ -572,7 +573,7 @@ class LedgerStore extends ChangeNotifier {
   void _normalize() {
     if (_books.isEmpty) {
       _books = <LedgerBook>[
-        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: DateTime.now().toIso8601String()),
+        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: appNow().toIso8601String()),
       ];
     }
     // 保证每个账本在 _books 里都有对应项
@@ -805,7 +806,7 @@ class LedgerStore extends ChangeNotifier {
 
   /// 近 N 个月（含本月）的收支合计
   List<LedgerMonthTotal> trend({int months = 6, DateTime? endMonth, bool allBooks = false}) {
-    final DateTime end = endMonth ?? DateTime.now();
+    final DateTime end = endMonth ?? appNow();
     final List<LedgerMonthTotal> out = <LedgerMonthTotal>[];
     for (int i = months - 1; i >= 0; i--) {
       final DateTime start = DateTime(end.year, end.month - i, 1);
@@ -831,14 +832,14 @@ class LedgerStore extends ChangeNotifier {
     String? bookId,
   }) async {
     final LedgerEntry entry = LedgerEntry(
-      id: 'e${DateTime.now().microsecondsSinceEpoch}${(_seq++ % 1000)}',
+      id: 'e${appNow().microsecondsSinceEpoch}${(_seq++ % 1000)}',
       bookId: bookId ?? _activeBookId,
       type: type,
       amountCents: amountCents,
       categoryId: categoryId,
       accountId: accountId,
       toAccountId: toAccountId,
-      time: time ?? DateTime.now(),
+      time: time ?? appNow(),
       note: note,
       tags: tags,
       recurringId: recurringId,
@@ -924,7 +925,7 @@ class LedgerStore extends ChangeNotifier {
   }) async {
     final int order = categoriesOf(type, includeHidden: true).length;
     final LedgerCategory c = LedgerCategory(
-      id: 'cat_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'cat_${appNow().microsecondsSinceEpoch}',
       name: name,
       type: type,
       iconKey: iconKey,
@@ -1015,7 +1016,7 @@ class LedgerStore extends ChangeNotifier {
 
   Future<LedgerAccount> addAccount({required String name, required String iconKey, int initialCents = 0}) async {
     final LedgerAccount a = LedgerAccount(
-      id: 'acc_${DateTime.now().microsecondsSinceEpoch}',
+      id: 'acc_${appNow().microsecondsSinceEpoch}',
       name: name,
       iconKey: iconKey,
       initialCents: initialCents,
@@ -1101,7 +1102,7 @@ class LedgerStore extends ChangeNotifier {
   /// 规则各自归自己的账本，生成的流水不回填到当前账本。
   Future<int> materializeRecurring({DateTime? now}) async {
     if (!_loaded) return 0;
-    final DateTime today = now ?? DateTime.now();
+    final DateTime today = now ?? appNow();
     int created = 0;
     for (int i = 0; i < _recurring.length; i++) {
       final RecurringRule rule = _recurring[i];
@@ -1112,7 +1113,7 @@ class LedgerStore extends ChangeNotifier {
       for (final DateTime date in due) {
         if (created >= 400) break;
         final LedgerEntry entry = LedgerEntry(
-          id: 'e${DateTime.now().microsecondsSinceEpoch}${(_seq++ % 1000)}r',
+          id: 'e${appNow().microsecondsSinceEpoch}${(_seq++ % 1000)}r',
           bookId: rule.bookId,
           type: rule.type,
           amountCents: rule.amountCents,
@@ -1193,7 +1194,7 @@ class LedgerStore extends ChangeNotifier {
       'app': '寻烬工具箱',
       'kind': 'ledger-backup',
       'version': 2,
-      'exportedAt': DateTime.now().toIso8601String(),
+      'exportedAt': appNow().toIso8601String(),
       'books': _books.map((LedgerBook b) => b.toJson()).toList(),
       'activeBook': _activeBookId,
       'entries': _entries.map((LedgerEntry e) => e.toJson()).toList(),
@@ -1243,7 +1244,7 @@ class LedgerStore extends ChangeNotifier {
 
     if (books.isEmpty || version < 2) {
       _books = <LedgerBook>[
-        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: DateTime.now().toIso8601String()),
+        LedgerBook(id: defaultBookId, name: defaultBookName, order: 0, createdAt: appNow().toIso8601String()),
       ];
     } else {
       _books = books;

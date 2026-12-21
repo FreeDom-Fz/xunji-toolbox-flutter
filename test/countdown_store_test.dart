@@ -16,6 +16,10 @@ CountdownEvent _event(String id, DateTime target, {CountdownMode mode = Countdow
   return CountdownEvent(id: id, title: '条目 $id', target: target, mode: mode, createdAt: DateTime(2026, 1, 1));
 }
 
+/// 「今天 + days 天」。日期不能写死某个月：跑测试那天一旦越过那个月，
+/// 倒计时就成了过去式，载入时被自动归档，断言全部落空。
+DateTime _in(int days) => DateTime.now().add(Duration(days: days));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -34,8 +38,8 @@ void main() {
   group('增删改与持久化', () {
     test('新增后能读回，新建排在最前', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)));
-      await s.upsert(_event('b', DateTime(2026, 12, 2)));
+      await s.upsert(_event('a', _in(1)));
+      await s.upsert(_event('b', _in(2)));
       expect(s.activeEvents.first.id, 'b');
       s.resetForTest();
       await s.load();
@@ -44,7 +48,7 @@ void main() {
 
     test('删除会同时把数据落盘', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)));
+      await s.upsert(_event('a', _in(1)));
       await s.remove('a');
       s.resetForTest();
       await s.load();
@@ -53,7 +57,7 @@ void main() {
 
     test('归档与恢复', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)));
+      await s.upsert(_event('a', _in(1)));
       await s.setArchived('a', true);
       expect(s.activeEvents, isEmpty);
       expect(s.archivedEvents.length, 1);
@@ -63,9 +67,9 @@ void main() {
 
     test('手动排序按传入顺序重排 sortIndex', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)));
-      await s.upsert(_event('b', DateTime(2026, 12, 2)));
-      await s.upsert(_event('c', DateTime(2026, 12, 3)));
+      await s.upsert(_event('a', _in(1)));
+      await s.upsert(_event('b', _in(2)));
+      await s.upsert(_event('c', _in(3)));
       await s.reorder(<String>['c', 'a', 'b']);
       expect(s.activeEvents.map((CountdownEvent e) => e.id).toList(), <String>['c', 'a', 'b']);
     });
@@ -112,7 +116,7 @@ void main() {
   group('导出', () {
     test('CSV 带 BOM 与表头，字段按引号转义', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)).copyWith(title: '妈妈"生日"', note: '买花'));
+      await s.upsert(_event('a', _in(1)).copyWith(title: '妈妈"生日"', note: '买花'));
       final String csv = CountdownExport.buildCsv(s);
       expect(csv.startsWith('\uFEFF'), isTrue);
       expect(csv.contains('"标题"'), isTrue);
@@ -122,7 +126,7 @@ void main() {
 
     test('JSON 备份能重新解析', () async {
       final CountdownStore s = CountdownStore.instance;
-      await s.upsert(_event('a', DateTime(2026, 12, 1)));
+      await s.upsert(_event('a', _in(1)));
       final Object? decoded = jsonDecode(s.buildBackupJson());
       expect(decoded, isA<Map<String, Object?>>());
       expect((decoded as Map<String, Object?>)['version'], 1);

@@ -4,6 +4,7 @@ import '../../i18n/app_language.dart';
 import '../../i18n/tr.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
+import '../../util/app_clock.dart';
 import '../data/ledger_breakdown.dart';
 import '../data/ledger_fixed.dart';
 import '../data/ledger_icons.dart';
@@ -36,8 +37,8 @@ enum _StatsMode { month, year }
 class _LedgerStatsPageState extends State<LedgerStatsPage> {
   final LedgerStore _store = LedgerStore.instance;
   late final DateTime _initialMonth = DateTime(
-    (widget.initialMonth ?? DateTime.now()).year,
-    (widget.initialMonth ?? DateTime.now()).month,
+    (widget.initialMonth ?? appNow()).year,
+    (widget.initialMonth ?? appNow()).month,
     1,
   );
 
@@ -96,7 +97,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   String get _rangeLabel {
     if (_mode == _StatsMode.year) return _yearText(_month);
     if (_spanMonths == 1) return L.monthLabel(_rangeTo);
-    final bool endsThisMonth = _rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month;
+    final bool endsThisMonth = _rangeTo.year == appNow().year && _rangeTo.month == appNow().month;
     if (endsThisMonth) return _en ? 'Last $_spanMonths months' : '近 $_spanMonths 个月';
     return _ymRange(_rangeFrom, _rangeTo);
   }
@@ -104,7 +105,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   /// 区间明细，例如「2026 年 9 月 – 11 月」
   String get _rangeDetail {
     if (_mode == _StatsMode.year) {
-      final int endMonth = _month.year == DateTime.now().year ? DateTime.now().month : 12;
+      final int endMonth = _month.year == appNow().year ? appNow().month : 12;
       return _en
           ? '${L.monthShort(DateTime(_month.year, 1, 1))} – ${L.monthShort(DateTime(_month.year, endMonth, 1))} ${_month.year}'
           : '${_month.year} 年 1 月 – $endMonth 月';
@@ -200,7 +201,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
     final Map<String, int> totals = _store.categoryTotals(_pieType, from, to, allBooks: _allBooks);
     final LedgerBreakdown split = LedgerBreakdown.of(_store, from: from, to: to, allBooks: _allBooks);
     // 趋势的点数 = 区间长度；年视图只画今年已过的月份（往年画满 12 个月），避免把未来月份画成 0
-    final int trendMonths = yearMode ? (_month.year == DateTime.now().year ? DateTime.now().month : 12) : _spanMonths;
+    final int trendMonths = yearMode ? (_month.year == appNow().year ? appNow().month : 12) : _spanMonths;
     final DateTime trendEnd = yearMode ? DateTime(_month.year, trendMonths, 1) : _rangeTo;
     final List<LedgerMonthTotal> trend = _store.trend(months: trendMonths, endMonth: trendEnd, allBooks: _allBooks);
 
@@ -310,7 +311,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
                     : _s('${_month.year} 年 1–$trendMonths 月趋势', '${_month.year} · Jan–${L.monthShort(DateTime(_month.year, trendMonths, 1))}'))
                 : (_spanMonths == 1
                       ? _s('${_rangeTo.month} 月趋势', '${L.monthShort(_rangeTo)} trend')
-                      : (_rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month
+                      : (_rangeTo.year == appNow().year && _rangeTo.month == appNow().month
                             ? _s('近 $_spanMonths 个月趋势', 'Last $_spanMonths months')
                             : _s('$_spanMonths 个月趋势', '$_spanMonths months'))),
             trailing: yearMode ? null : _trendRangeToggle(palette),
@@ -447,7 +448,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
     final String label;
     if (_spanMonths == 1) {
       label = _s('本月', 'This month');
-    } else if (_rangeTo.year == DateTime.now().year && _rangeTo.month == DateTime.now().month) {
+    } else if (_rangeTo.year == appNow().year && _rangeTo.month == appNow().month) {
       label = _s('$_spanMonths 个月', '$_spanMonths months');
     } else if (_rangeFrom.year == _rangeTo.year) {
       label = _s('${_rangeFrom.month}–${_rangeTo.month} 月', '${L.monthShort(_rangeFrom)}–${L.monthShort(_rangeTo)}');
@@ -480,7 +481,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
 
   /// 选一个具体月份（底部列表，最多回溯 36 个月）
   Future<DateTime?> _pickOneMonth(AppPalette palette, {required DateTime value, required String title}) async {
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     final DateTime oldest = DateTime(now.year - 3, now.month, 1);
     final List<DateTime> months = <DateTime>[];
     DateTime cursor = _monthOf(now);
@@ -562,7 +563,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
   Future<void> _pickRange(AppPalette palette) async {
     DateTime pickFrom = _rangeFrom;
     DateTime pickTo = _rangeTo;
-    final DateTime now = _monthOf(DateTime.now());
+    final DateTime now = _monthOf(appNow());
 
     final (DateTime, DateTime)? picked = await showModalBottomSheet<(DateTime, DateTime)>(
       context: context,
@@ -2037,7 +2038,7 @@ class _LedgerStatsPageState extends State<LedgerStatsPage> {
 
   /// 年视图下的预算：上限 = 月预算 × 已过月数，口径与区间一致
   Widget _yearBudgetBlock(AppPalette palette, LedgerBreakdown s) {
-    final int monthsCount = _month.year == DateTime.now().year ? DateTime.now().month : 12;
+    final int monthsCount = _month.year == appNow().year ? appNow().month : 12;
     final int months = monthsCount <= 0 ? 1 : monthsCount;
     final int avg = s.consumptionCents ~/ months;
     final int monthly = _store.budget.totalCents;

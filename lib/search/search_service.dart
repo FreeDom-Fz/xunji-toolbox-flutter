@@ -7,6 +7,7 @@ import '../countdown/data/countdown_store.dart';
 import '../countdown/engine/countdown_engine.dart';
 import '../countdown/models/countdown_models.dart';
 import '../data/note_doc.dart';
+import '../util/app_clock.dart';
 import '../data/tree_models.dart';
 import '../data/tree_repository.dart';
 import '../fit/data/fit_store.dart';
@@ -354,7 +355,7 @@ class SearchService {
   }
 
   static void _collectCheckin(List<SearchDoc> out) {
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     for (final CheckInHabit habit in CheckInStore.instance.habits) {
       final CheckInStats stats = CheckInEngine.stats(habit, now);
       final DateTime? last = habit.lastChecked;
@@ -382,7 +383,7 @@ class SearchService {
     final CountdownStore store = CountdownStore.instance;
     for (final CountdownEvent e in store.allEvents) {
       final DateTime target = e.target;
-      final String dayText = CountdownEngine.sameDay(target, DateTime.now())
+      final String dayText = CountdownEngine.sameDay(target, appNow())
           ? _s('今天', 'Today')
           : _en
               ? '${CountdownEngine.dateTextOf(target)} (${CountdownEngine.weekdayLabel(target)})'
@@ -414,7 +415,7 @@ class SearchService {
   }
 
   static void _collectMistake(List<SearchDoc> out) {
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     for (final MistakeItem item in MistakeStore.instance.allItems) {
       final String status = MistakeEngine.statusText(item, now);
       final String title = item.title.trim().isEmpty
@@ -478,7 +479,7 @@ class SearchService {
     int lookbackDays = 14,
   }) {
     const Set<String> keep = <String>{'quick', 'diary', 'note'};
-    final DateTime base = day ?? DateTime.now();
+    final DateTime base = day ?? appNow();
     final DateTime first = DateTime(base.year, base.month, base.day);
     final List<TodayEntry> out = <TodayEntry>[];
     for (int i = 0; i < lookbackDays && out.length < take; i++) {
@@ -496,7 +497,7 @@ class SearchService {
   /// 区间汇总 + 时间线。[day] 是区间起点，[end] 是右开的结束日期；
   /// 不传 [end] 就是单日。周/月复盘传 7 天或整月的区间，口径和单日完全一致。
   static TodaySnapshot today({DateTime? day, DateTime? end}) {
-    final DateTime now = day ?? DateTime.now();
+    final DateTime now = day ?? appNow();
     final DateTime start = DateTime(now.year, now.month, now.day);
     final DateTime finish = end == null
         ? start.add(const Duration(days: 1))
@@ -771,9 +772,9 @@ class SearchService {
         ),
       );
     }
-    final DateTime asOf = finish.isBefore(DateTime.now())
+    final DateTime asOf = finish.isBefore(appNow())
         ? finish
-        : DateTime.now();
+        : appNow();
     final int mistakeDue = mistakes.due(now: asOf).length;
 
     // 倒计时：区间内正好是目标日 / 纪念日

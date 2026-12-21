@@ -11,6 +11,7 @@ import '../focus/focus_router.dart';
 import '../ledger/data/ledger_store.dart';
 import '../ledger/ledger_router.dart';
 import '../ledger/models/ledger_models.dart';
+import '../util/app_clock.dart';
 import '../memo/data/memo_store.dart';
 import '../memo/memo_router.dart';
 import '../mistake/data/mistake_store.dart';
@@ -80,7 +81,7 @@ class _TodayPageState extends State<TodayPage> {
   @override
   void initState() {
     super.initState();
-    _day = widget.day ?? DateTime.now();
+    _day = widget.day ?? appNow();
     _merged.addListener(_onChanged);
     _ensureLoaded();
   }
@@ -89,7 +90,7 @@ class _TodayPageState extends State<TodayPage> {
   void didUpdateWidget(covariant TodayPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.day != widget.day) {
-      _day = widget.day ?? DateTime.now();
+      _day = widget.day ?? appNow();
     }
   }
 
@@ -108,7 +109,7 @@ class _TodayPageState extends State<TodayPage> {
       context: context,
       initialDate: _day,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      lastDate: appNow(),
       helpText: tr(context, '选择记录日期'),
       cancelText: tr(context, '取消'),
       confirmText: tr(context, '确定'),
@@ -148,7 +149,7 @@ class _TodayPageState extends State<TodayPage> {
   /// 当前区间不写副标题：Tab 已经说明「今日 / 本周 / 本月」，
   /// 再写「今天 / 本月」只是重复；只有翻到历史日期时才需要把区间补出来。
   String? get _contextLabel {
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     switch (_range) {
       case _RecordRange.day:
         if (_sameDay(_day, now)) return null;
@@ -174,7 +175,7 @@ class _TodayPageState extends State<TodayPage> {
   String get _emptyTitle {
     switch (_range) {
       case _RecordRange.day:
-        return widget.day == null && _sameDay(_day, DateTime.now())
+        return widget.day == null && _sameDay(_day, appNow())
             ? tr(context, '今天还没有记录')
             : tr(context, '这一天还没有记录');
       case _RecordRange.week:
@@ -190,7 +191,7 @@ class _TodayPageState extends State<TodayPage> {
     final String scope;
     switch (_range) {
       case _RecordRange.day:
-        scope = widget.day == null && _sameDay(_day, DateTime.now())
+        scope = widget.day == null && _sameDay(_day, appNow())
             ? tr(context, '今天')
             : tr(context, '这一天');
       case _RecordRange.week:
@@ -203,7 +204,7 @@ class _TodayPageState extends State<TodayPage> {
       final String scopeEn;
       switch (_range) {
         case _RecordRange.day:
-          scopeEn = widget.day == null && _sameDay(_day, DateTime.now())
+          scopeEn = widget.day == null && _sameDay(_day, appNow())
               ? 'today'
               : 'this day';
         case _RecordRange.week:
@@ -233,7 +234,7 @@ class _TodayPageState extends State<TodayPage> {
   }
 
   bool get _rangeIsCurrent {
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     switch (_range) {
       case _RecordRange.day:
         return _sameDay(_day, now);
@@ -1260,7 +1261,7 @@ class _PeriodTimeline extends StatelessWidget {
       groups.last.entries.add(entry);
     }
 
-    final DateTime now = DateTime.now();
+    final DateTime now = appNow();
     return Column(
       children: <Widget>[
         for (int g = 0; g < groups.length; g++)

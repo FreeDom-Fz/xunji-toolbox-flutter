@@ -6,6 +6,7 @@ import 'package:studyapp/ledger/data/ledger_store.dart';
 import 'package:studyapp/ledger/models/ledger_models.dart';
 import 'package:studyapp/ledger/pages/ledger_page.dart';
 import 'package:studyapp/ledger/pages/ledger_stats_page.dart';
+import 'package:studyapp/util/app_clock.dart';
 
 LedgerEntry entry({
   required String id,
@@ -34,6 +35,11 @@ LedgerEntry entry({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // 把「现在」钉在夹具所在的那一天：区间默认值、近 N 个月起止、「较 X 月」同环比、
+  // 记账页只列当月、记录页的本周/本月，全从 appNow() 取。不钉死就会随真实日期漂移，
+  // 跑测试那天一过夹具月份，断言集体失配，和被改的代码没关系。
+  debugNowOverride = () => DateTime(2026, 11, 20, 10);
+  tearDownAll(() => debugNowOverride = null);
   final DateTime from = DateTime(2026, 11, 1);
   final DateTime to = DateTime(2026, 12, 1);
 
@@ -186,7 +192,7 @@ void main() {
     });
 
     testWidgets('点分类行 / 商户行只看这个区间里的流水', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(
           id: 'd1',
@@ -297,7 +303,7 @@ void main() {
     });
 
     testWidgets('从统计页下钻能进到同一区间的流水列表', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(
           id: 'n1',
@@ -333,7 +339,7 @@ void main() {
 
   group('月视图 / 年视图', () {
     testWidgets('区间筛选作用于整页，年视图按整年汇总', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(id: 'y1', type: EntryType.expense, cents: 1200, time: DateTime(now.year, 1, 10, 8), note: '一月'),
         entry(id: 'y2', type: EntryType.expense, cents: 800, time: DateTime(now.year, 3, 10, 8), note: '三月'),
@@ -414,7 +420,7 @@ void main() {
     });
 
     testWidgets('可以手选起止月，任意固定窗口也作用于整页', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(id: 'r1', type: EntryType.expense, cents: 800, time: DateTime(now.year, 3, 10, 8), note: '三月'),
         entry(id: 'r2', type: EntryType.expense, cents: 300, time: DateTime(now.year, 9, 10, 8), note: '九月'),
@@ -466,7 +472,7 @@ void main() {
     });
 
     testWidgets('记住上次选的区间：重开统计页还是那个跨度', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(id: 'm1', type: EntryType.expense, cents: 800, time: DateTime(now.year, 9, 10, 8), note: '九月'),
         entry(id: 'm2', type: EntryType.expense, cents: 500, time: DateTime(now.year, 11, 10, 8), note: '十一月'),
@@ -496,7 +502,7 @@ void main() {
 
   group('区间预算按月累计', () {
     testWidgets('跨 3 个月时上限是月预算 × 3，逐项给已用、剩余与月均', (WidgetTester tester) async {
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       await seed(<LedgerEntry>[
         entry(
           id: 'b1',
@@ -540,7 +546,7 @@ void main() {
 
   group('主页预算', () {
     testWidgets('预算只按真实消费算，人情与退款原单不占额度', (WidgetTester tester) async {
-      final DateTime month = DateTime(DateTime.now().year, DateTime.now().month, 1);
+      final DateTime month = DateTime(appNow().year, appNow().month, 1);
       await seed(<LedgerEntry>[
         entry(
           id: 'p1',

@@ -6,6 +6,7 @@ import '../../i18n/app_language.dart';
 import '../../i18n/tr.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_toast.dart';
+import '../../util/app_clock.dart';
 import '../data/ledger_breakdown.dart';
 import '../data/ledger_export.dart';
 import '../data/ledger_icons.dart';
@@ -55,7 +56,7 @@ class LedgerPage extends StatefulWidget {
 class LedgerPageState extends State<LedgerPage> {
   final LedgerStore _store = LedgerStore.instance;
 
-  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month, 1);
+  DateTime _month = DateTime(appNow().year, appNow().month, 1);
   _Range _range = _Range.month;
   EntryType? _type;
   String _categoryId = '';
@@ -1558,7 +1559,7 @@ class LedgerPageState extends State<LedgerPage> {
   Future<void> _batchDate() async {
     final DateTime? d = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: appNow(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
       helpText: tr(context, '统一改到哪一天'),

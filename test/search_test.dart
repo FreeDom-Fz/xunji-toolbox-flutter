@@ -19,6 +19,7 @@ import 'package:studyapp/search/search_service.dart';
 import 'package:studyapp/search/today_page.dart';
 import 'package:studyapp/theme/app_theme.dart';
 import 'package:studyapp/work/data/work_store.dart';
+import 'package:studyapp/util/app_clock.dart';
 
 /// build33：全局搜索与今日复盘
 ///
@@ -29,6 +30,11 @@ import 'package:studyapp/work/data/work_store.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // 把「现在」钉在夹具所在的那一天：区间默认值、近 N 个月起止、「较 X 月」同环比、
+  // 记账页只列当月、记录页的本周/本月，全从 appNow() 取。不钉死就会随真实日期漂移，
+  // 跑测试那天一过夹具月份，断言集体失配，和被改的代码没关系。
+  debugNowOverride = () => DateTime(2026, 11, 20, 21);
+  tearDownAll(() => debugNowOverride = null);
   final DateTime day = DateTime(2026, 11, 14, 12);
   final DateTime other = DateTime(2026, 11, 13, 21, 30);
 
@@ -462,7 +468,7 @@ void main() {
     });
 
     testWidgets('当前区间记录很少时给出补记入口', (WidgetTester tester) async {
-      await tester.pumpWidget(app(TodayPage(day: DateTime.now())));
+      await tester.pumpWidget(app(TodayPage(day: appNow())));
       await tester.pumpAndSettle();
 
       expect(
@@ -477,7 +483,7 @@ void main() {
     testWidgets('大金额结余单行显示，长标题截断为一行', (WidgetTester tester) async {
       const String longTitle = '中国电信 · 为190****9254充值30.0元，谨防诈骗';
       final LedgerStore store = LedgerStore.instance;
-      final DateTime now = DateTime.now();
+      final DateTime now = appNow();
       final LedgerEntry income = await store.addEntry(
         type: EntryType.income,
         amountCents: 24030,

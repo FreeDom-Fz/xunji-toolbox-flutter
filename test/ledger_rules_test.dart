@@ -8,6 +8,7 @@ import 'package:studyapp/ledger/data/ledger_store.dart';
 import 'package:studyapp/ledger/models/ledger_models.dart';
 import 'package:studyapp/ledger/pages/ledger_page.dart';
 import 'package:studyapp/ledger/pages/ledger_settings_page.dart';
+import 'package:studyapp/util/app_clock.dart';
 
 LedgerEntry e({
   required String id,
@@ -47,7 +48,12 @@ BillRow row(String peer, {int cents = 1200}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final LedgerStore store = LedgerStore.instance;
+
+  // 把「现在」钉在夹具所在的那一天：区间默认值、近 N 个月起止、「较 X 月」同环比、
+  // 记账页只列当月、记录页的本周/本月，全从 appNow() 取。不钉死就会随真实日期漂移，
+  // 跑测试那天一过夹具月份，断言集体失配，和被改的代码没关系。
+  debugNowOverride = () => DateTime(2026, 11, 20, 10);
+  tearDownAll(() => debugNowOverride = null);  final LedgerStore store = LedgerStore.instance;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues(<String, Object>{});

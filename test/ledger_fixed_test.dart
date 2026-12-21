@@ -6,6 +6,7 @@ import 'package:studyapp/ledger/data/ledger_fixed.dart';
 import 'package:studyapp/ledger/data/ledger_store.dart';
 import 'package:studyapp/ledger/models/ledger_models.dart';
 import 'package:studyapp/ledger/pages/ledger_page.dart';
+import 'package:studyapp/util/app_clock.dart';
 
 LedgerEntry entry({
   required String id,
@@ -34,6 +35,11 @@ LedgerEntry entry({
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // 把「现在」钉在夹具所在的那一天：区间默认值、近 N 个月起止、「较 X 月」同环比、
+  // 记账页只列当月、记录页的本周/本月，全从 appNow() 取。不钉死就会随真实日期漂移，
+  // 跑测试那天一过夹具月份，断言集体失配，和被改的代码没关系。
+  debugNowOverride = () => DateTime(2026, 11, 20, 10);
+  tearDownAll(() => debugNowOverride = null);
   final DateTime now = DateTime(2026, 11, 13, 10);
 
   setUp(() async {
@@ -426,7 +432,7 @@ void main() {
       await seed(<LedgerEntry>[
         entry(id: 'b2', type: EntryType.expense, cents: 300, time: DateTime(2026, 11, 3, 8), note: '莲洁超市 · 面包'),
       ]);
-      await LedgerStore.instance.markBackedUp(at: DateTime.now().subtract(const Duration(days: 31)));
+      await LedgerStore.instance.markBackedUp(at: appNow().subtract(const Duration(days: 31)));
       expect(LedgerStore.instance.backupDue, isTrue);
     });
   });
@@ -543,7 +549,7 @@ void main() {
     });
 
     testWidgets('区间下的分类预算按「月预算 × 月数」给上限', (WidgetTester tester) async {
-      final DateTime today = DateTime.now();
+      final DateTime today = appNow();
       await seed(<LedgerEntry>[
         entry(
           id: 'c1',
@@ -603,7 +609,7 @@ void main() {
 
     testWidgets('该备份时主页顶部给提示条，点「稍后」收起', (WidgetTester tester) async {
       await seed(<LedgerEntry>[
-        entry(id: 'h1', type: EntryType.expense, cents: 300, time: DateTime.now(), note: '莲洁超市 · 面包'),
+        entry(id: 'h1', type: EntryType.expense, cents: 300, time: appNow(), note: '莲洁超市 · 面包'),
       ]);
       await tester.pumpWidget(const MaterialApp(home: LedgerPage(initialFrom: null, initialTo: null)));
       await tester.pumpAndSettle();
