@@ -12,9 +12,11 @@ import '../review/review_models.dart';
 import '../review/review_service.dart';
 import '../review/year_review_page.dart';
 import '../search/search_service.dart';
+import '../services/link_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/seed_store.dart';
 import '../theme/theme_store.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/simple_sheet.dart';
 import 'about_page.dart';
 import 'app_permissions_page.dart';
@@ -208,8 +210,9 @@ class _Board extends StatelessWidget {
                   _AboutTile(
                     brand: FontAwesomeIcons.github,
                     title: tr(context, '项目开源'),
-                    note: tr(context, '源码地址待补'),
+                    note: 'github.com/FreeDom-Fz/xunji-toolbox-flutter',
                     external: true,
+                    onTap: () => _openRepo(context),
                   ),
                 ],
               ),
@@ -880,6 +883,22 @@ class _Card extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// 源码地址：仓库建好之前这一行是「源码地址待补」的死行，现在挂上真链接。
+///
+/// 与「关于我们」同一套：走 [LinkService] 的系统外链通道，打不开就提示，
+/// 不静默失败——点了没反应比不能点更糟。
+Future<void> _openRepo(BuildContext context) async {
+  const String url = 'https://github.com/FreeDom-Fz/xunji-toolbox-flutter';
+  final bool opened = await LinkService.openUrl(url);
+  if (opened || !context.mounted) return;
+  AppToast.show(context,
+      SnackBar(
+        content: Text(tr(context, '打不开浏览器，地址是 $url')),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
 }
 
 /// 语言选择：点一项即切换并关闭弹层，不需要确认按钮
