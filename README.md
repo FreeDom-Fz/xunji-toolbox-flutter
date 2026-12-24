@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="寻烬工具箱">
+<img src="assets/hero.png" alt="寻烬工具箱：十二个模块 · 一个 APK · 数据不出手机" width="100%">
 
 # 寻烬工具箱
 
@@ -15,6 +15,8 @@
 
 **认知树笔记 · 记账 · 打卡 · 专注 · 便签 · 工时工资 · 体重训练 · 错题本 · 倒计时 · 计算器 · 财税 · 保险箱**<br>
 <sub>A fully offline 12-module Android toolbox. No account, no network, no upload.</sub>
+
+一个纯本地、离线优先的 Android 工具箱：记账、打卡、专注、便签、错题本、财税、保险箱等十二个模块装进一个 APK，0 账号、0 联网、0 上传，数据只留在你手机上。
 
 **[⬇ 下载 APK](https://github.com/FreeDom-Fz/xunji-toolbox-flutter/releases/latest)** · [十二个模块](#十二个模块) · [工程结构](#工程结构) · [已知边界](#已知边界)
 
